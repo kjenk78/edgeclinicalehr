@@ -7,7 +7,7 @@
 <meta name="description" content="EdgeClinical EHR — an outpatient practice EHR concept and interactive fictional-data workspace preview.">
 <title>EdgeClinical EHR | Care first. Work simpler.</title>
 <link rel="stylesheet" href="style.css">
-<script src="app.js" defer></script>
+<script src="edge-auth.js"></script><script src="app.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -80,7 +80,7 @@
     <input id="staff-password" type="password" name="password" autocomplete="current-password" required>
     <button type="submit" class="button primary large full" id="staff-login">Login</button><p class="login-account-status" id="staff-account-status" role="status" hidden></p>
     </form>
-    <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="staff-reset-help">Forgot your password?</button><p id="staff-reset-help" hidden>Password reset will be available once production authentication is configured.</p></div>
+    <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="staff-reset-help">Forgot your password?</button><p id="staff-reset-help" hidden>Enter your email above, then select "Forgot your password?" again.</p></div>
   </div>
   <div class="login-bottom"><p class="login-switch">If you are a patient, <button type="button" data-switch-login="patient">click here</button>.</p><p class="login-switch"><button type="button" data-switch-login="admin">Administrator login</button></p></div>
 </dialog>
@@ -96,7 +96,7 @@
     <input id="patient-password" type="password" name="password" autocomplete="current-password" required>
     <button type="submit" class="button primary large full" id="patient-login">Login</button><p class="login-account-status" id="patient-account-status" role="status" hidden></p>
     </form>
-    <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="patient-reset-help">Forgot your password?</button><p id="patient-reset-help" hidden>Password reset will be available once production authentication is configured.</p></div>
+    <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="patient-reset-help">Forgot your password?</button><p id="patient-reset-help" hidden>Enter your email above, then select "Forgot your password?" again.</p></div>
   </div>
   <div class="login-bottom"><p class="login-switch">If you are practice staff, <button type="button" data-switch-login="staff">click here</button>.</p></div>
 </dialog>
@@ -105,14 +105,15 @@
   <div class="login-content">
     <h2 id="admin-login-title">Administrator login</h2>
     <p>Manage clinics, staff access and organization settings.</p><div class="login-scope">Organization administrator · All clinic locations</div>
-    <div class="demo-notice"><strong>Fictional-data preview</strong><span>Production authentication is not connected. The fields below are examples only; do not enter real credentials or patient information.</span></div>
+    <form id="admin-login-form" class="login-form" novalidate>
     <label for="admin-email" class="login-label">Work email</label>
-    <input id="admin-email" readonly value="demo.admin@example.invalid" type="email">
+    <input id="admin-email" type="email" name="email" autocomplete="username" required>
     <label for="admin-password" class="login-label">Password</label>
-    <input id="admin-password" readonly type="password" value="examplepassword" autocomplete="off">
-    <a class="button primary large full" href="workspace.html#demo=admin">Login</a>
-    <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="admin-reset-help">Forgot your password?</button><p id="admin-reset-help" hidden>Password reset will be available once production authentication is configured.</p></div>
+    <input id="admin-password" type="password" name="password" autocomplete="current-password" required>
+    <button type="submit" class="button primary large full" id="admin-login">Login</button><p class="login-account-status" id="admin-account-status" role="status" hidden></p>
+    </form>
+    <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="admin-reset-help">Forgot your password?</button><p id="admin-reset-help" hidden>Enter your email above, then select "Forgot your password?" again.</p></div>
   </div>
-  <div class="login-bottom"><p class="login-switch">If you are practice staff, <button type="button" data-switch-login="staff">click here</button>.</p><p class="login-sample-note">Explore with sample identities. No real clinical information.</p></div>
+  <div class="login-bottom"><p class="login-switch">If you are practice staff, <button type="button" data-switch-login="staff">click here</button>.</p><p class="login-sample-note"><a href="workspace.html#demo=admin">Explore the administrator demo</a></p></div>
 </dialog>
 </body></html>

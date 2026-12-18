@@ -1,66 +1,111 @@
-// Static delivery for the fictional-data prototype only.
-// Google Cloud Run handles TLS and (when configured) IAM authentication.
+// EdgeClinical EHR server.
+// - Public site and the browser-only demo (fictional data).
+// - Real accounts: /app workspace, /activate, and a JSON API that checks the
+//   signed-in user on every request and scopes records by clinic and patient.
+// Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync } from "node:fs";
+import { session, loadDb, saveRecords, invite, activateOwner, HttpError } from "./lib/api.mjs";
+import { isMock } from "./lib/identity.mjs";
 
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be a valid TCP port");
 }
 
-const asset = (name, contentType) => ({
-  body: readFileSync(new URL("./dist/" + name, import.meta.url)),
-  contentType
-});
-const home = asset("index.html", "text/html; charset=utf-8");
+const file = name => readFileSync(new URL("./dist/" + name, import.meta.url));
+const asset = (name, contentType) => ({ body: file(name), contentType });
+const HTML = "text/html; charset=utf-8", JS = "text/javascript; charset=utf-8";
+
+// The real workspace is the same app as the demo, but its main script only runs
+// after edge-app.js has loaded the signed-in person's records from the server.
+const workspaceSource = file("workspace.html").toString("utf8");
+const mainStart = workspaceSource.lastIndexOf("<script>");
+if (mainStart < 0) throw new Error("workspace.html has no inline script");
+const realWorkspace = Buffer.from(
+  workspaceSource.slice(0, mainStart) +
+  '<script src="/edge-auth.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  workspaceSource.slice(mainStart + "<script>".length)
+);
+
+const home = asset("index.html", HTML);
 const assets = new Map([
   ["/", home],
   ["/index.html", home],
-  ["/workspace.html", asset("workspace.html", "text/html; charset=utf-8")],
+  ["/workspace.html", asset("workspace.html", HTML)],
+  ["/app", { body: realWorkspace, contentType: HTML, private: true }],
+  ["/activate", { ...asset("activate.html", HTML), private: true }],
   ["/style.css", asset("style.css", "text/css; charset=utf-8")],
-  ["/app.js", asset("app.js", "text/javascript; charset=utf-8")],
-  ["/health", {body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8"}],
-  ["/healthz", {body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8"}],
+  ["/app.js", asset("app.js", JS)],
+  ["/edge-auth.js", asset("edge-auth.js", JS)],
+  ["/edge-app.js", asset("edge-app.js", JS)],
+  ["/health", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
+  ["/healthz", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
 ]);
 
 // Public address. Other custom domains (www, edgeehr.com) redirect here.
 const CANONICAL_HOST = "edgeclinicalehr.com";
 const REDIRECT_HOSTS = new Set(["www.edgeclinicalehr.com", "edgeehr.com", "www.edgeehr.com"]);
+
 const headers = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
-  "X-Robots-Tag": "noindex, nofollow"
+  "Strict-Transport-Security": "max-age=31536000"
 };
 
-const server = http.createServer((request, response) => {
+function readBody(req, limit = 25 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on("data", c => { size += c.length; if (size > limit) { reject(new HttpError(413, "Request too large.")); req.destroy(); } else chunks.push(c); });
+    req.on("end", () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {}); } catch { reject(new HttpError(400, "Invalid JSON.")); } });
+    req.on("error", reject);
+  });
+}
+
+async function handleApi(req, path) {
+  if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock };
+  if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
+  const me = await session(req);
+  if (path === "/api/session" && req.method === "GET") return { me, db: await loadDb(me) };
+  if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));
+  if (path === "/api/invite" && req.method === "POST") return invite(me, await readBody(req));
+  throw new HttpError(404, "Not found.");
+}
+
+const server = http.createServer(async (request, response) => {
   const send = (code, body, contentType = "text/plain; charset=utf-8", extra = {}) => {
-    response.writeHead(code, {
-      ...headers,
-      ...extra,
-      "Content-Type": contentType,
-      "Content-Length": body.length
-    });
+    response.writeHead(code, { ...headers, ...extra, "Content-Type": contentType, "Content-Length": body.length });
     response.end(request.method === "HEAD" ? undefined : body);
   };
-  if (!["GET", "HEAD"].includes(request.method)) {
-    return send(405, Buffer.from("Method not allowed\n"), undefined, {"Allow": "GET, HEAD"});
-  }
-
   const host = String(request.headers.host || "").toLowerCase().replace(/:\d+$/, "");
   if (REDIRECT_HOSTS.has(host)) {
     const target = "https://" + CANONICAL_HOST + (request.url || "/");
-    return send(301, Buffer.from("Moved to " + target + "\n"), undefined, {"Location": target});
+    return send(301, Buffer.from("Moved to " + target + "\n"), undefined, { "Location": target });
+  }
+  const path = (request.url || "").split("?")[0];
+
+  if (path.startsWith("/api/")) {
+    try {
+      const result = await handleApi(request, path);
+      return send(200, Buffer.from(JSON.stringify(result)), "application/json; charset=utf-8");
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500;
+      if (status === 500) console.error(e);
+      return send(status, Buffer.from(JSON.stringify({ error: status === 500 ? "Server error. Please try again." : e.message })), "application/json; charset=utf-8");
+    }
   }
 
-  // Serve only the explicitly-listed prototype files. No arbitrary filesystem access.
-  const path = (request.url || "").split("?")[0];
+  if (!["GET", "HEAD"].includes(request.method)) {
+    return send(405, Buffer.from("Method not allowed\n"), undefined, { "Allow": "GET, HEAD" });
+  }
+  // Serve only the explicitly-listed files. No arbitrary filesystem access.
   const entry = assets.get(path);
   if (!entry) return send(404, Buffer.from("Not found\n"));
-  send(200, entry.body, entry.contentType);
+  send(200, entry.body, entry.contentType, entry.private ? { "X-Robots-Tag": "noindex, nofollow" } : {});
 });
 server.listen(port, "0.0.0.0", () => {
-  console.log("EdgeClinical fictional-data preview listening on port " + port);
+  console.log("EdgeClinical EHR listening on port " + port + (isMock ? " (local test mode)" : ""));
 });
 process.on("SIGTERM", () => server.close(() => process.exit(0)));

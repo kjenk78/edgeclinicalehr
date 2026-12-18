@@ -1,0 +1,115 @@
+"use strict";
+// Boots the workspace with real records from the server, and saves changes
+// back record by record. Nothing real is written to localStorage.
+window.EdgeSync = (() => {
+  let baseline = null, timer = null, saving = null, pending = false, failed = false;
+  const collections = db => Object.keys(db).filter(k => Array.isArray(db[k]));
+
+  async function keyOf(item) {
+    if (typeof item.id === "string" && item.id) return item.id;
+    const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(JSON.stringify(item)));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+  }
+  async function snapshot(db) {
+    const snap = { colls: {}, settings: JSON.stringify(db.settings || {}) };
+    for (const c of collections(db)) {
+      snap.colls[c] = new Map();
+      for (const item of db[c]) snap.colls[c].set(await keyOf(item), JSON.stringify(item));
+    }
+    return snap;
+  }
+
+  function status(text, kind = "") {
+    let el = document.getElementById("edge-save-status");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "edge-save-status";
+      el.setAttribute("role", "status");
+      el.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:9999;padding:7px 12px;border-radius:8px;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.15);background:#fff;color:#1f3b36";
+      document.body.append(el);
+    }
+    el.textContent = text;
+    el.style.background = kind === "error" ? "#fde8e8" : "#fff";
+    el.style.color = kind === "error" ? "#8a1c1c" : "#1f3b36";
+    el.hidden = !text;
+  }
+
+  async function flush() {
+    if (saving) { pending = true; return saving; }
+    const db = window.db_ref?.();
+    if (!db || !baseline) return;
+    saving = (async () => {
+      const next = await snapshot(db);
+      const upserts = [], deletes = [];
+      for (const c of Object.keys(next.colls)) {
+        const before = baseline.colls[c] || new Map();
+        for (const [id, json] of next.colls[c]) if (before.get(id) !== json) upserts.push({ coll: c, item: JSON.parse(json) });
+        for (const id of before.keys()) if (!next.colls[c].has(id)) deletes.push({ coll: c, id });
+      }
+      const body = { upserts, deletes };
+      if (next.settings !== baseline.settings && window.EDGE_REAL.me.kind === "admin") body.settings = JSON.parse(next.settings);
+      if (!upserts.length && !deletes.length && !body.settings) { if (!failed) status(""); return; }
+      status("Saving…");
+      try {
+        await EdgeAuth.api("/api/records", { method: "POST", body: JSON.stringify(body) });
+        baseline = next; failed = false;
+        status("All changes saved");
+        setTimeout(() => { if (!saving && !failed) status(""); }, 2500);
+      } catch (e) {
+        failed = true;
+        if (e.status === 401) { location.replace("/#staff-login"); return; }
+        status("Changes not saved: " + e.message + " Reload the page to see the saved version.", "error");
+      }
+    })();
+    try { await saving; } finally {
+      saving = null;
+      if (pending) { pending = false; flush(); }
+    }
+  }
+
+  // Called by the workspace whenever it would have saved to localStorage.
+  function schedule() {
+    const db = window.db_ref?.();
+    if (!db) return;
+    if (!baseline) { snapshot(db).then(s => { baseline ||= s; }); return; } // first call: data as loaded
+    clearTimeout(timer);
+    timer = setTimeout(flush, 600);
+  }
+
+  async function invite(kind, recordId, email) {
+    clearTimeout(timer);
+    await flush();
+    if (failed) throw new Error("Save the record first.");
+    return EdgeAuth.api("/api/invite", { method: "POST", body: JSON.stringify({ kind, recordId, email }) });
+  }
+
+  window.addEventListener("beforeunload", e => { if (timer || saving || failed) { flush(); e.preventDefault(); } });
+  return { schedule, flush, invite };
+})();
+
+(async () => {
+  const fail = msg => {
+    document.body.innerHTML = '<main style="max-width:520px;margin:15vh auto;font:16px/1.5 system-ui,sans-serif;padding:0 20px;color:#1f3b36"><h1 style="font-size:24px">EdgeClinical EHR</h1><p>' +
+      msg.replace(/[<&]/g, c => ({ "<": "&lt;", "&": "&amp;" })[c]) + '</p><p><a href="/#staff-login">Back to sign in</a></p></main>';
+  };
+  if (!EdgeAuth.isSignedIn()) { location.replace("/#staff-login"); return; }
+  try {
+    const { me, db } = await EdgeAuth.api("/api/session");
+    window.EDGE_REAL = { me, db };
+  } catch (e) {
+    if (e.status === 401) { EdgeAuth.signOut(); location.replace("/#staff-login"); return; }
+    return fail(e.message || "Unable to open your workspace.");
+  }
+  const main = document.getElementById("edge-main");
+  const s = document.createElement("script");
+  s.textContent = main.textContent + "\nwindow.db_ref=()=>db;EdgeSync.schedule();";
+  document.body.append(s);
+
+  // Sign-out control.
+  const out = document.createElement("button");
+  out.type = "button";
+  out.textContent = "Sign out";
+  out.style.cssText = "position:fixed;right:14px;top:10px;z-index:9999;padding:6px 12px;border-radius:8px;border:1px solid #c9d8d4;background:#fff;color:#1f3b36;font:600 13px system-ui,sans-serif;cursor:pointer";
+  out.addEventListener("click", async () => { await EdgeSync.flush(); EdgeAuth.signOut(); location.replace("/"); });
+  document.body.append(out);
+})();

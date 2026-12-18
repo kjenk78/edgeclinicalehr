@@ -1,5 +1,7 @@
 **
 !Dockerfile
 !server.mjs
+!lib/
+!lib/**
 !dist/
 !dist/**

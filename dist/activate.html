@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Set your password | EdgeClinical EHR</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#eef4f2;margin:0;padding:24px}
+  .activate{width:100%;max-width:440px;background:#fff;border-radius:18px;box-shadow:0 20px 60px rgba(20,60,52,.15);overflow:hidden}
+  .activate .login-content{display:flex;flex-direction:column}
+  .activate input{width:100%}
+  .pw-rules{font-size:14px;color:#5b6f6a;margin:6px 0 14px}
+  .msg{margin-top:12px;font-size:15px}
+  .msg.error{color:#a12626}
+</style>
+</head>
+<body>
+<main class="activate">
+  <div class="login-header"><a href="/" class="brand"><span class="brand-symbol small"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26S4.5 19.1 4.5 12.3c0-7.6 8.7-9.1 11.5-3.9 2.8-5.2 11.5-3.7 11.5 3.9C27.5 19.1 16 26 16 26Z"/><path d="M5.8 16h5.7l2.3-5.3 3.5 9.1 2.3-3.8h6.5"/></svg></span><span>EdgeClinical <small>E H R</small></span></a></div>
+  <div class="login-content">
+    <h2>Set your password</h2>
+    <p id="intro">Checking your link…</p>
+    <form id="set-form" hidden novalidate>
+      <label class="login-label" for="pw1">New password</label>
+      <input id="pw1" type="password" autocomplete="new-password" required>
+      <label class="login-label" for="pw2">Confirm password</label>
+      <input id="pw2" type="password" autocomplete="new-password" required>
+      <p class="pw-rules">At least 12 characters. A short phrase you'll remember works well.</p>
+      <button type="submit" class="button primary large full" id="set-btn">Set password and sign in</button>
+    </form>
+    <p class="msg" id="msg" role="status"></p>
+  </div>
+</main>
+<script src="/edge-auth.js"></script>
+<script>
+"use strict";
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const code = q.get("oobCode") || "";
+  const intro = document.getElementById("intro"), form = document.getElementById("set-form"), msg = document.getElementById("msg");
+  const show = (text, error = false) => { msg.textContent = text; msg.className = "msg" + (error ? " error" : ""); };
+  if (!code) { intro.textContent = "This page needs the link from your activation email."; return; }
+  let email = "";
+  try { email = (await EdgeAuth.checkCode(code)).email; }
+  catch (e) { intro.textContent = e.message; return; }
+  intro.textContent = "Choose a password for " + email + ".";
+  form.hidden = false;
+  document.getElementById("pw1").focus();
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const a = document.getElementById("pw1").value, b = document.getElementById("pw2").value;
+    if (a.length < 12) return show("Use at least 12 characters.", true);
+    if (a !== b) return show("The two passwords don't match.", true);
+    const btn = document.getElementById("set-btn"); btn.disabled = true; show("Saving…");
+    try {
+      await EdgeAuth.setPassword(code, a);
+      await EdgeAuth.signIn(email, a);
+      show("Password set. Opening your workspace…");
+      location.replace("/app");
+    } catch (e) { btn.disabled = false; show(e.message, true); }
+  });
+})();
+</script>
+</body>
+</html>

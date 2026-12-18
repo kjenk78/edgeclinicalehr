@@ -55,33 +55,49 @@ function resetLogin(mode) {
   if (form) form.reset();
   showLoginStatus(mode, "");
 }
-// Sign in by email. The clinic comes from the account's assignment, so no clinic is chosen here.
-function signIn(mode) {
+const isDemoEmail = email => email.endsWith("@example.invalid");
+// Sign in. Demo addresses (@example.invalid) open the browser-only demo;
+// every other address signs in to a real account checked by the server.
+async function signIn(mode) {
   const email = document.getElementById(mode + "-email").value.trim().toLowerCase();
   const password = document.getElementById(mode + "-password").value;
   if (!email || !password) return showLoginStatus(mode, "Enter your email and password.");
-  const db = directory();
-  const account = accountsFor(mode, db).find(a => accountEmail(a) === email);
-  if (!account) return showLoginStatus(mode, "We couldn't find an account with that email. Contact your practice administrator.");
-  const clinic = db.clinics.find(c => c.id === account.clinic);
-  const message = accountStatus(mode, account, clinic);
-  if (message) return showLoginStatus(mode, message);
-  showLoginStatus(mode, "");
-  location.href = "workspace.html#" + new URLSearchParams({demo: mode, account: account.id});
+  if (isDemoEmail(email)) {
+    if (mode === "admin") { location.href = "workspace.html#demo=admin"; return; }
+    const db = directory();
+    const account = accountsFor(mode, db).find(a => accountEmail(a) === email);
+    if (!account) return showLoginStatus(mode, "We couldn't find an account with that email. Contact your practice administrator.");
+    const clinic = db.clinics.find(c => c.id === account.clinic);
+    const message = accountStatus(mode, account, clinic);
+    if (message) return showLoginStatus(mode, message);
+    showLoginStatus(mode, "");
+    location.href = "workspace.html#" + new URLSearchParams({demo: mode, account: account.id});
+    return;
+  }
+  const button = document.getElementById(mode + "-login");
+  button.disabled = true;
+  showLoginStatus(mode, "Signing in…");
+  try {
+    await EdgeAuth.signIn(email, password);
+    location.href = "/app";
+  } catch (err) {
+    showLoginStatus(mode, err.message);
+  } finally {
+    button.disabled = false;
+  }
 }
-for (const mode of ["staff","patient"]) {
+for (const mode of ["staff","patient","admin"]) {
   document.getElementById(mode + "-login-form").addEventListener("submit", event => {
     event.preventDefault();
     signIn(mode);
   });
 }
 
-
 function openLogin(mode, trigger = null) {
   if (trigger) opener = trigger;
   const next = loginDialogs[mode];
   if (!next) return;
-  if (mode !== "admin") resetLogin(mode);
+  resetLogin(mode);
   Object.values(loginDialogs).forEach(dialog => {
     if (dialog !== next && dialog.open) dialog.close();
   });
@@ -108,10 +124,19 @@ Object.values(loginDialogs).forEach(dialog => {
     }
   });
   const helpButton = dialog.querySelector("[data-reset-help]");
-  helpButton.addEventListener("click", () => {
+  helpButton.addEventListener("click", async () => {
     const help = document.getElementById(helpButton.getAttribute("aria-controls"));
-    help.hidden = !help.hidden;
-    helpButton.setAttribute("aria-expanded", String(!help.hidden));
+    const mode = help.id.replace("-reset-help", "");
+    const email = document.getElementById(mode + "-email").value.trim().toLowerCase();
+    help.hidden = false;
+    helpButton.setAttribute("aria-expanded", "true");
+    if (!email) { help.textContent = 'Enter your email above, then select "Forgot your password?" again.'; return; }
+    if (isDemoEmail(email)) { help.textContent = "Demo accounts don't have passwords to reset."; return; }
+    help.textContent = "Sending…";
+    try {
+      await EdgeAuth.sendPasswordEmail(email);
+      help.textContent = "If an account exists for " + email + ", we've emailed a link to reset the password.";
+    } catch (err) { help.textContent = err.message; }
   });
 });
 const tabs = [...document.querySelectorAll("[role=tab]")];

@@ -1,0 +1,230 @@
+{
+"clinic": {
+"id": "CLINIC_ID",
+"name": "Main clinic",
+"specialty": "Outpatient care",
+"address": "",
+"supervision": true,
+"scheduling": {
+"timezone": "America/Chicago",
+"step": 15,
+"lead": 60,
+"horizon": 60,
+"online": true,
+"hours": [
+{
+"open": false,
+"periods": [
+{
+"start": "08:00",
+"end": "12:00"
+},
+{
+"start": "13:00",
+"end": "17:00"
+}
+]
+},
+{
+"open": true,
+"periods": [
+{
+"start": "08:00",
+"end": "12:00"
+},
+{
+"start": "13:00",
+"end": "17:00"
+}
+]
+},
+{
+"open": true,
+"periods": [
+{
+"start": "08:00",
+"end": "12:00"
+},
+{
+"start": "13:00",
+"end": "17:00"
+}
+]
+},
+{
+"open": true,
+"periods": [
+{
+"start": "08:00",
+"end": "12:00"
+},
+{
+"start": "13:00",
+"end": "17:00"
+}
+]
+},
+{
+"open": true,
+"periods": [
+{
+"start": "08:00",
+"end": "12:00"
+},
+{
+"start": "13:00",
+"end": "17:00"
+}
+]
+},
+{
+"open": true,
+"periods": [
+{
+"start": "08:00",
+"end": "12:00"
+},
+{
+"start": "13:00",
+"end": "17:00"
+}
+]
+},
+{
+"open": false,
+"periods": [
+{
+"start": "08:00",
+"end": "12:00"
+},
+{
+"start": "13:00",
+"end": "17:00"
+}
+]
+}
+],
+"types": [
+{
+"id": "initial",
+"name": "Initial evaluation",
+"duration": 60,
+"online": true,
+"active": true,
+"modes": [
+"In person",
+"Telehealth"
+]
+},
+{
+"id": "followup",
+"name": "Follow-up",
+"duration": 30,
+"online": true,
+"active": true,
+"modes": [
+"In person",
+"Telehealth"
+]
+},
+{
+"id": "therapy",
+"name": "Psychotherapy",
+"duration": 50,
+"online": true,
+"active": true,
+"modes": [
+"In person",
+"Telehealth"
+]
+},
+{
+"id": "wellness",
+"name": "Annual wellness",
+"duration": 45,
+"online": true,
+"active": true,
+"modes": [
+"In person"
+]
+},
+{
+"id": "other",
+"name": "Other",
+"duration": 30,
+"online": false,
+"active": true,
+"modes": [
+"In person",
+"Telehealth"
+]
+}
+],
+"providers": [],
+"blocks": []
+},
+"credentialAccess": {
+"subadmins": false,
+"history": []
+},
+"integrations": {},
+"portalVisibility": {
+"defaults": {
+"appointments": true,
+"booking": true,
+"intake": true,
+"messaging": true,
+"refills": false,
+"summaries": true,
+"results": true,
+"medications": false,
+"allergies": false,
+"vaccines": false,
+"vitals": false,
+"diagnoses": false,
+"balance": false,
+"financeDocs": false
+},
+"history": []
+},
+"access": {
+"status": "Active",
+"history": []
+}
+},
+"settings": {
+"sms": true,
+"email": true,
+"template": "Reminder: you have an upcoming appointment at your clinic. Please contact the office if you need to reschedule.",
+"dosespot": false,
+"video": false
+},
+"collections": [
+"clinics",
+"patients",
+"appointments",
+"notes",
+"claims",
+"reminders",
+"staff",
+"audit",
+"orders",
+"patientCharges",
+"patientPayments",
+"financeDocs",
+"stockItems",
+"stockLots",
+"stockMoves",
+"dispenses",
+"tasks",
+"threads",
+"providerCredentials",
+"rxOrders",
+"officeRequests",
+"portalSummaries",
+"portalFinanceReleases",
+"patientCredits",
+"recordReleases",
+"migrationArchives"
+]
+}
