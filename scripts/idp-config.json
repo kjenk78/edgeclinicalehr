@@ -1,0 +1,13 @@
+{
+  "signIn": {"email": {"enabled": true, "passwordRequired": true}},
+  "client": {"permissions": {"disabledUserSignup": true, "disabledUserDeletion": true}},
+  "authorizedDomains": ["localhost", "__PROJECT__.firebaseapp.com", "__HOST__", "edgeclinicalehr.com", "edgeehr.com"],
+  "notification": {"sendEmail": {
+    "callbackUri": "https://__HOST__/activate",
+    "resetPasswordTemplate": {
+      "senderDisplayName": "EdgeClinical EHR",
+      "subject": "Set up your EdgeClinical EHR account",
+      "bodyFormat": "HTML",
+      "body": "<p>Hello,</p><p>Use the link below to set your EdgeClinical EHR password for %EMAIL%.</p><p><a href=\"%LINK%\">Set my password</a></p><p>The link can be used once and expires soon. If you were not expecting this email, you can ignore it.</p><p>EdgeClinical EHR</p>"
+    }}}
+}

@@ -50,7 +50,7 @@ const REDIRECT_HOSTS = new Set(["www.edgeclinicalehr.com", "edgeehr.com", "www.e
 const headers = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
+  "Referrer-Policy": "strict-origin",
   "X-Frame-Options": "DENY",
   "Strict-Transport-Security": "max-age=31536000"
 };
