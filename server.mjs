@@ -7,6 +7,7 @@ import http from "node:http";
 import { readFileSync } from "node:fs";
 import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, HttpError } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
+import { contact } from "./lib/contact.mjs";
 
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -67,6 +68,7 @@ async function handleApi(req, path) {
   if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
   if (path === "/api/password-reset" && req.method === "POST") return passwordReset(await readBody(req, 4096));
+  if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
   if (path === "/api/session" && req.method === "GET") return { me, db: await loadDb(me) };
   if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));
@@ -89,6 +91,7 @@ const server = http.createServer(async (request, response) => {
   if (path === "/workspace.html") return send(302, Buffer.from("Moved to /app\n"), undefined, { "Location": "/app" });
   // Direct links that open a sign-in screen (share these with staff and patients).
   const SIGN_IN_LINKS = { "/clinic-sign-in": "staff", "/patient-sign-in": "patient", "/admin-sign-in": "admin" };
+  if (path.replace(/\/+$/, "").toLowerCase() === "/contact") return send(302, Buffer.from("Opening contact form\n"), undefined, { "Location": "/#contact" });
   const screen = SIGN_IN_LINKS[path.replace(/\/+$/, "").toLowerCase()];
   if (screen) return send(302, Buffer.from("Opening sign in\n"), undefined, { "Location": "/#" + screen + "-login" });
 

@@ -118,3 +118,34 @@ nav.querySelectorAll("a,button").forEach(a=>a.addEventListener("click",closeMenu
 
 const loginHash = {"#admin-login":"admin","#staff-login":"staff","#patient-login":"patient"};
 if (loginHash[location.hash]) openLogin(loginHash[location.hash]);
+
+// Contact us form (footer).
+(() => {
+  const dlg = document.getElementById("contact-dialog"), form = document.getElementById("contact-form"),
+    status = document.getElementById("contact-status"), send = document.getElementById("contact-send");
+  if (!dlg || !form) return;
+  let opened = 0;
+  const show = (msg, ok) => { status.hidden = false; status.textContent = msg; status.style.color = ok ? "#1f6b55" : "#a33b2a"; };
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-contact]")) { e.preventDefault(); status.hidden = true; opened = Date.now(); dlg.showModal(); document.getElementById("contact-name").focus(); }
+    if (e.target.closest("[data-close-contact]")) dlg.close();
+  });
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  form.addEventListener("input", () => { if (!status.hidden && status.style.color !== "rgb(31, 107, 85)") status.hidden = true; });
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(form));
+    if (!d.name.trim()) return show("Enter your name.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email.trim())) return show("Enter a valid email address.");
+    if (d.message.trim().length < 5) return show("Enter a message.");
+    send.disabled = true; send.textContent = "Sending…";
+    try {
+      const r = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...d, elapsed: Date.now() - opened }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Your message couldn\u2019t be sent. Please try again.");
+      form.reset(); show("Thanks. Your message was sent, and we\u2019ll reply by email.", true);
+    } catch (err) { show(err.message || "Your message couldn\u2019t be sent. Please email support@edgeclinicalehr.com."); }
+    finally { send.disabled = false; send.textContent = "Send message"; }
+  });
+  if (location.hash === "#contact") { opened = Date.now(); dlg.showModal(); }
+})();

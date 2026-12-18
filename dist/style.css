@@ -110,3 +110,10 @@ dialog::backdrop{background:#112d31a0;backdrop-filter:blur(4px)}
 
 .login-form{display:contents}
 .login-form > .login-label:first-child{margin-top:14px}
+
+.footer-bottom .footer-contact{background:none;border:0;padding:0;font:inherit;color:#26745f;font-weight:650;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.footer-bottom a{color:#26745f;font-weight:650}
+.contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.optional{font-weight:500;color:var(--muted)}
+.contact-form select,.contact-form textarea{width:100%;background:#f7faf8;border:1px solid #dce7df;padding:12px 13px;border-radius:7px;margin-bottom:17px;color:#385750;font:inherit;font-size:15px}.contact-form textarea{resize:vertical;min-height:110px}
+.contact-note{font-size:13px;color:var(--muted);margin:-8px 0 14px}.contact-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+#contact-dialog{width:min(640px,calc(100vw - 24px))}#contact-dialog .login-content{max-height:calc(100vh - 120px);overflow:auto}
+@media(max-width:560px){.contact-grid{grid-template-columns:1fr}}
