@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173c41">
+<meta name="description" content="EdgeClinical EHR — an outpatient practice EHR concept and interactive fictional-data workspace preview.">
+<title>EdgeClinical EHR | Care first. Work simpler.</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header"><div class="nav-shell">
+<a href="#home" class="brand" aria-label="EdgeClinical EHR home"><span class="brand-symbol"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26S4.5 19.1 4.5 12.3c0-7.6 8.7-9.1 11.5-3.9 2.8-5.2 11.5-3.7 11.5 3.9C27.5 19.1 16 26 16 26Z"/><path d="M5.8 16h5.7l2.3-5.3 3.5 9.1 2.3-3.8h6.5"/></svg></span><span>EdgeClinical <small>E H R</small></span></a>
+<button class="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="top-navigation"><span></span><span></span><span></span></button>
+<nav id="top-navigation" aria-label="Main navigation"><a href="#platform">Platform</a><a href="#specialties">Specialties</a><a href="#patient-access">Patient experience</a><a href="#faq">FAQ</a><button class="mobile-patient" data-access="patient">Patient portal</button></nav>
+<div class="header-actions"><button class="quiet-button" data-access="patient">Patient portal</button><button class="button primary" data-access="staff">Staff sign in</button></div>
+</div></header>
+<main id="main">
+<section class="hero" id="home"><div class="container hero-layout">
+<div class="hero-content"><div class="kicker"><span class="kicker-dot"></span> An EHR designed for outpatient care</div>
+<h1>Care first.<br><span>Work simpler.</span></h1>
+<p class="hero-description">A thoughtfully organized clinical workspace that brings patient visits, documentation, scheduling and practice operations together.</p>
+<div class="hero-actions"><button class="button primary large" data-access="staff">Explore EHR demo</button><a href="#platform" class="button secondary large">Discover the platform</a></div>
+<p class="hero-note"><span class="tiny-icon">✓</span> Explore with sample patients and fictional data.</p>
+</div>
+<div class="hero-visual" aria-label="Illustration of the EdgeClinical clinical dashboard">
+<div class="workspace-window">
+<div class="browser-strip"><span class="window-dots"><i></i><i></i><i></i></span><span class="workspace-address">EdgeClinical / Practice workspace</span><span class="mini-label">Demo</span></div>
+<div class="mock-app">
+<aside class="mock-side"><div class="mock-brand"><span class="mock-mark">✚</span> <b>EdgeClinical</b></div><small>WORKSPACE</small><div class="mock-nav active"><span>▦</span> Overview</div><div class="mock-nav"><span>▱</span> Work inbox <i>4</i></div><div class="mock-nav"><span>▣</span> Schedule</div><div class="mock-nav"><span>♧</span> Patients</div><div class="mock-nav"><span>▤</span> Encounters</div><div class="mock-nav"><span>☑</span> Review queue</div><small>PRACTICE</small><div class="mock-nav"><span>◫</span> Billing</div><div class="mock-nav"><span>◷</span> Reports</div></aside>
+<div class="mock-main"><div class="mock-top"><div><small>Current clinic</small><b>Willow Creek Family Medicine</b></div><span class="mock-avatar">KJ</span></div>
+<div class="mock-body"><div class="mock-heading"><div><small>YOUR PRACTICE AT A GLANCE</small><h2>Good morning, Dr. Jenkins</h2><p>Here's what's happening in your practice today.</p></div><span class="mock-cta">+ New appointment</span></div>
+<div class="mock-stats"><div><span>Today's appointments</span><strong>12</strong><small>3 upcoming</small></div><div><span>Awaiting review</span><strong>4</strong><small>Open work items</small></div><div><span>Ready for check-in</span><strong>3</strong><small>Patient arrivals</small></div></div>
+<div class="mock-panel"><div class="mock-panel-head"><b>Today's schedule</b><span>View schedule</span></div><div class="mock-table"><div class="mock-table-head"><span>Time</span><span>Patient / visit</span><span>Status</span></div><div><span>9:00 AM</span><span><b>Alex Morgan</b><small>Follow-up</small></span><span class="pill green">Checked in</span></div><div><span>9:30 AM</span><span><b>Casey Reed</b><small>Telehealth</small></span><span class="pill blue">Scheduled</span></div><div><span>10:00 AM</span><span><b>Jordan Taylor</b><small>Initial evaluation</small></span><span class="pill gold">Upcoming</span></div></div></div>
+<div class="mock-bottom"><span><b>Work inbox</b><small>Medication refill request</small></span><span class="pill green">New</span></div>
+</div></div></div>
+</div>
+<div class="floating-note"><span class="float-icon">✓</span><div><b>Visit workflow</b><small>Check-in · Encounter · Checkout</small></div></div>
+<div class="visual-caption">Illustrative clinical workspace · fictional patient data</div>
+</div></div></section>
+<section class="workflow-strip"><div class="container strip-inner"><p>Designed around the whole visit</p><div><span class="strip-icon">▣</span> Scheduling</div><div><span class="strip-icon">✚</span> Clinical care</div><div><span class="strip-icon">▤</span> Documentation</div><div><span class="strip-icon">◫</span> Billing</div><div><span class="strip-icon">♧</span> Patient engagement</div></div></section>
+<section class="section container" id="platform"><div class="section-heading"><p class="eyebrow">THE PLATFORM</p><h2>One connected practice workspace.</h2><p>Move seamlessly between patient care and practice management, with workflows designed to keep important information within reach.</p></div>
+<div class="product-tabs" role="tablist" aria-label="Platform workflows"><button id="tab-clinical" class="active" role="tab" aria-selected="true" aria-controls="platform-clinical" data-tab="clinical">Clinical workspace</button><button id="tab-practice" role="tab" aria-selected="false" aria-controls="platform-practice" data-tab="practice" tabindex="-1">Practice management</button><button id="tab-patient" role="tab" aria-selected="false" aria-controls="platform-patient" data-tab="patient" tabindex="-1">Patient experience</button></div>
+<div id="platform-clinical" class="product-panel" role="tabpanel" aria-labelledby="tab-clinical">
+<div class="product-copy"><h3>More time for the patient.<br>Less switching between screens.</h3><p>Document visits in a structured encounter composer while keeping the patient's chart, medication history and prior notes close at hand.</p><ul class="check-list"><li>Initial evaluations and focused follow-ups</li><li>Structured SOAP notes, exam and screening tools</li><li>Medication and diagnostic ordering workflows</li><li>Encounter-linked telehealth preview</li><li>Signature locking and supervisory review queues</li></ul><button class="text-link" data-access="staff">Open clinical workspace demo</button></div>
+<div class="feature-visual note-preview"><div class="preview-header"><span class="preview-icon">▤</span><div><b>Encounter composer</b><small>Casey Reed · Follow-up</small></div><span class="pill blue">Draft</span></div><div class="preview-tabs"><span>Patient chart</span><span class="selected">Encounter</span></div><div class="preview-section"><span class="section-letter">S</span><div><b>Subjective</b><p>Chief concern, history, reported symptoms</p><div class="preview-lines"><i></i><i></i></div></div></div><div class="preview-section"><span class="section-letter">O</span><div><b>Objective</b><p>Exam, vitals, structured screenings</p><span class="preview-chip">PHQ-9</span><span class="preview-chip">GAD-7</span><span class="preview-chip">C-SSRS</span></div></div><div class="preview-section"><span class="section-letter">A</span><div><b>Assessment</b><p>Clinical reasoning and diagnosis selection</p></div></div><div class="preview-section"><span class="section-letter">P</span><div><b>Plan</b><p>Treatment, testing, medications and follow-up</p></div></div><div class="preview-foot"><span>Sample note layout</span><span class="mock-cta">Sign &amp; lock note</span></div></div>
+</div>
+<div id="platform-practice" class="product-panel" role="tabpanel" aria-labelledby="tab-practice" hidden>
+<div class="product-copy"><h3>Keep your practice moving.</h3><p>Coordinate staff, scheduling and financial workflows in one clinic-specific environment.</p><ul class="check-list"><li>Clinic hours, appointment templates and calendars</li><li>Staff work inbox, refill requests and care follow-up</li><li>Charges, copays, invoices, superbills and adjustments</li><li>Inventory, access permissions and reporting</li></ul><button class="text-link" data-access="staff">Open practice workspace demo</button></div><div class="feature-visual practice-preview"><div class="preview-header"><span class="preview-icon">▣</span><div><b>Practice operations</b><small>Fictional clinic · Today</small></div><span class="pill green">Active</span></div><div class="practice-metrics"><div><small>Appointments</small><strong>12</strong></div><div><small>Open inbox</small><strong>4</strong></div><div><small>Checkout</small><strong>2</strong></div></div><div class="operations-row"><span class="operation-icon">▱</span><div><b>Refill request</b><small>Assigned to clinical provider</small></div><span class="pill green">New</span></div><div class="operations-row"><span class="operation-icon">◫</span><div><b>Patient payment account</b><small>Post copay or cash payment</small></div><span class="pill blue">Ready</span></div><div class="operations-row"><span class="operation-icon">☑</span><div><b>Clinical review queue</b><small>Assigned supervising physician</small></div><span class="pill gold">Pending</span></div><div class="preview-foot">Illustrative practice workflows</div></div>
+</div>
+<div id="platform-patient" class="product-panel" role="tabpanel" aria-labelledby="tab-patient" hidden>
+<div class="product-copy"><h3>A smoother experience before and after the visit.</h3><p>Give patients a convenient way to participate in their care, with clinic-configured portal visibility and pre-visit workflows.</p><ul class="check-list"><li>Self-scheduling and appointment management</li><li>Health history, intake and assigned screening questionnaires</li><li>Clinic messages and refill requests</li><li>Care summaries and selected chart information</li></ul><button class="text-link" data-access="patient">Explore patient portal preview</button></div><div class="feature-visual patient-preview"><div class="preview-header"><span class="preview-icon">♧</span><div><b>Patient portal</b><small>Sample patient experience</small></div></div><div class="patient-welcome"><span class="mock-avatar">AM</span><div><h3>Welcome, Alex</h3><p>Your care, all in one place.</p></div></div><div class="patient-next"><span>Upcoming appointment</span><h3>Follow-up visit</h3><p>Willow Creek Family Medicine</p><span class="mock-cta">Start pre-visit check-in</span></div><div class="patient-actions"><div>▣<b>Book a visit</b></div><div>▱<b>Message clinic</b></div><div>▤<b>Care summaries</b></div><div>✚<b>Refill request</b></div></div><div class="preview-foot">Illustrative portal; visibility controlled by clinic</div></div>
+</div>
+</section>
+<section class="specialty-section" id="specialties"><div class="container section"><div class="section-heading left"><p class="eyebrow">FLEXIBLE CLINICAL WORKFLOWS</p><h2>Built to adapt to your specialty.</h2><p>Relevant documentation and assessment support for the different ways clinicians deliver outpatient care.</p></div><div class="specialty-grid">
+<article><span class="specialty-icon">✚</span><h3>Family practice</h3><p>Comprehensive visits, chronic care, preventive services, vaccines and follow-up documentation.</p></article>
+<article><span class="specialty-icon">◉</span><h3>Psychiatry</h3><p>Initial evaluations, medication management, mental status exams and structured screening results.</p></article>
+<article><span class="specialty-icon">▱</span><h3>Psychotherapy</h3><p>Session documentation, interventions, treatment goals, time and follow-up planning.</p></article>
+<article><span class="specialty-icon">◷</span><h3>Weight management</h3><p>Longitudinal measurements, treatment follow-up and on-site dispensing workflow.</p></article>
+</div></div></section>
+<section class="section container access-section" id="patient-access"><div class="access-copy"><p class="eyebrow">TWO EXPERIENCES. ONE PRACTICE.</p><h2>The right workspace for everyone.</h2><p>Separate entry points keep staff workflows and patient activities easy to find. The current preview uses sample identities; production authentication is not connected yet.</p></div><div class="access-cards">
+<article class="access-card"><span class="access-symbol">✚</span><div><h3>Practice staff</h3><p>Providers, nurses, administrators and front-office teams.</p></div><button class="button primary" data-access="staff">Staff sign in</button></article>
+<article class="access-card"><span class="access-symbol mint">♧</span><div><h3>Patients</h3><p>Access your clinic's portal and manage appointments.</p></div><button class="button secondary" data-access="patient">Patient portal</button><a class="text-link" href="workspace.html#book=c1">Try appointment booking</a></article>
+</div></section>
+<section class="section faq-section" id="faq"><div class="container faq-layout"><div class="section-heading left"><p class="eyebrow">COMMON QUESTIONS</p><h2>Before you get started.</h2><p>Learn how the EdgeClinical preview works.</p></div><div class="faq-list"><details><summary>Can a practice manage more than one clinic?</summary><p>The demo includes separate clinic workspaces along with clinic-specific scheduling, patient records and access settings.</p></details><details><summary>What can patients do in the portal?</summary><p>Based on clinic-configured visibility, patients can preview appointments, intake forms, messaging, refill requests and care summaries.</p></details><details><summary>Can the EHR be used to prescribe or submit insurance claims?</summary><p>The prototype includes medication ordering and billing workflows, but live e-prescribing, claims submission and external integrations require implementation and validation.</p></details><details><summary>Is real patient data supported in this preview?</summary><p>No. This is a fictional-data demonstration. It is not a production clinical system, does not provide authenticated logins, and must not be used to store protected health information.</p></details></div></div></section>
+<section class="final-cta"><div class="container final-cta-inner"><div><h2>A clearer view of your practice.</h2><p>See how EdgeClinical brings the visit together, from check-in to checkout.</p></div><button class="button light large" data-access="staff">Explore the EHR demo</button></div></section>
+</main>
+<footer><div class="container footer-top"><a href="#home" class="brand"><span class="brand-symbol"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26S4.5 19.1 4.5 12.3c0-7.6 8.7-9.1 11.5-3.9 2.8-5.2 11.5-3.7 11.5 3.9C27.5 19.1 16 26 16 26Z"/><path d="M5.8 16h5.7l2.3-5.3 3.5 9.1 2.3-3.8h6.5"/></svg></span><span>EdgeClinical <small>E H R</small></span></a><p>Thoughtfully designed around outpatient care.</p><nav aria-label="Footer"><a href="#platform">Platform</a><a href="#specialties">Specialties</a><button data-access="staff">Staff access</button><button data-access="patient">Patient access</button><button data-access="admin">Administrator login</button></nav></div><div class="container footer-bottom"><span>© 2026 EdgeClinical EHR</span><span>Private concept preview · Fictional data only</span></div></footer>
+<dialog id="staff-login-dialog" class="login-dialog" aria-labelledby="staff-login-title">
+  <div class="login-header"><a href="#home" class="brand"><span class="brand-symbol small"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26S4.5 19.1 4.5 12.3c0-7.6 8.7-9.1 11.5-3.9 2.8-5.2 11.5-3.7 11.5 3.9C27.5 19.1 16 26 16 26Z"/><path d="M5.8 16h5.7l2.3-5.3 3.5 9.1 2.3-3.8h6.5"/></svg></span><span>EdgeClinical <small>E H R</small></span></a><button type="button" class="close-button" data-close-login aria-label="Close practice staff login">×</button></div>
+  <div class="login-content">
+    <h2 id="staff-login-title">Practice staff login</h2>
+    <p>Sign in to your practice workspace.</p>
+    <div class="demo-notice"><strong>Fictional-data preview</strong><span>Production authentication is not connected. The fields below are examples only; do not enter real credentials or patient information.</span></div>
+    <label for="staff-account" class="login-label">Sample account</label>
+    <select id="staff-account" class="login-account" aria-describedby="staff-account-help"></select>
+    <p class="login-account-help" id="staff-account-help">Each account is assigned to its clinic by the practice.</p>
+    <label for="staff-clinic" class="login-label">Assigned clinic location</label>
+    <input id="staff-clinic" readonly value="" type="text">
+    <label for="staff-email" class="login-label">Work email</label>
+    <input id="staff-email" readonly value="demo.staff@example.invalid" type="email">
+    <label for="staff-password" class="login-label">Password</label>
+    <input id="staff-password" readonly type="password" value="examplepassword" autocomplete="off">
+    <button type="button" class="button primary large full" id="staff-login" disabled>Login</button><p class="login-account-status" id="staff-account-status" role="status" hidden></p>
+    <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="staff-reset-help">Forgot your password?</button><p id="staff-reset-help" hidden>Password reset will be available once production authentication is configured.</p></div>
+  </div>
+  <div class="login-bottom"><p class="login-switch">If you are a patient, <button type="button" data-switch-login="patient">click here</button>.</p><p class="login-switch"><button type="button" data-switch-login="admin">Administrator login</button></p><p class="login-sample-note">Explore with sample identities. No real clinical information.</p></div>
+</dialog>
+<dialog id="patient-login-dialog" class="login-dialog" aria-labelledby="patient-login-title">
+  <div class="login-header"><a href="#home" class="brand"><span class="brand-symbol small"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26S4.5 19.1 4.5 12.3c0-7.6 8.7-9.1 11.5-3.9 2.8-5.2 11.5-3.7 11.5 3.9C27.5 19.1 16 26 16 26Z"/><path d="M5.8 16h5.7l2.3-5.3 3.5 9.1 2.3-3.8h6.5"/></svg></span><span>EdgeClinical <small>E H R</small></span></a><button type="button" class="close-button" data-close-login aria-label="Close patient portal login">×</button></div>
+  <div class="login-content">
+    <h2 id="patient-login-title">Patient portal login</h2>
+    <p>Sign in to access your clinic appointments and care information.</p>
+    <div class="demo-notice"><strong>Fictional-data preview</strong><span>Production authentication is not connected. The fields below are examples only; do not enter real credentials or patient information.</span></div>
+    <label for="patient-account" class="login-label">Sample account</label>
+    <select id="patient-account" class="login-account" aria-describedby="patient-account-help"></select>
+    <p class="login-account-help" id="patient-account-help">Each account is assigned to its clinic by the practice.</p>
+    <label for="patient-clinic" class="login-label">Assigned clinic location</label>
+    <input id="patient-clinic" readonly value="" type="text">
+    <label for="patient-email" class="login-label">Email address</label>
+    <input id="patient-email" readonly value="demo.patient@example.invalid" type="email">
+    <label for="patient-password" class="login-label">Password</label>
+    <input id="patient-password" readonly type="password" value="examplepassword" autocomplete="off">
+    <button type="button" class="button primary large full" id="patient-login" disabled>Login</button><p class="login-account-status" id="patient-account-status" role="status" hidden></p>
+    <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="patient-reset-help">Forgot your password?</button><p id="patient-reset-help" hidden>Password reset will be available once production authentication is configured.</p></div>
+  </div>
+  <div class="login-bottom"><p class="login-switch">If you are practice staff, <button type="button" data-switch-login="staff">click here</button>.</p><p class="login-sample-note">Explore with sample identities. No real clinical information.</p></div>
+</dialog>
+<dialog id="admin-login-dialog" class="login-dialog" aria-labelledby="admin-login-title">
+  <div class="login-header"><a href="#home" class="brand"><span class="brand-symbol small"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26S4.5 19.1 4.5 12.3c0-7.6 8.7-9.1 11.5-3.9 2.8-5.2 11.5-3.7 11.5 3.9C27.5 19.1 16 26 16 26Z"/><path d="M5.8 16h5.7l2.3-5.3 3.5 9.1 2.3-3.8h6.5"/></svg></span><span>EdgeClinical <small>E H R</small></span></a><button type="button" class="close-button" data-close-login aria-label="Close administrator login">×</button></div>
+  <div class="login-content">
+    <h2 id="admin-login-title">Administrator login</h2>
+    <p>Manage clinics, staff access and organization settings.</p><div class="login-scope">Organization administrator · All clinic locations</div>
+    <div class="demo-notice"><strong>Fictional-data preview</strong><span>Production authentication is not connected. The fields below are examples only; do not enter real credentials or patient information.</span></div>
+    <label for="admin-email" class="login-label">Work email</label>
+    <input id="admin-email" readonly value="demo.admin@example.invalid" type="email">
+    <label for="admin-password" class="login-label">Password</label>
+    <input id="admin-password" readonly type="password" value="examplepassword" autocomplete="off">
+    <a class="button primary large full" href="workspace.html#demo=admin">Login</a>
+    <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="admin-reset-help">Forgot your password?</button><p id="admin-reset-help" hidden>Password reset will be available once production authentication is configured.</p></div>
+  </div>
+  <div class="login-bottom"><p class="login-switch">If you are practice staff, <button type="button" data-switch-login="staff">click here</button>.</p><p class="login-sample-note">Explore with sample identities. No real clinical information.</p></div>
+</dialog>
+</body></html>
