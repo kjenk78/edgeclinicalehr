@@ -1,5 +1,5 @@
 // EdgeClinical EHR server.
-// - Public site and the browser-only demo (fictional data).
+// - Public site.
 // - Real accounts: /app workspace, /activate, and a JSON API that checks the
 //   signed-in user on every request and scopes records by clinic and patient.
 // Google Cloud Run handles TLS.
@@ -32,7 +32,6 @@ const home = asset("index.html", HTML);
 const assets = new Map([
   ["/", home],
   ["/index.html", home],
-  ["/workspace.html", asset("workspace.html", HTML)],
   ["/app", { body: realWorkspace, contentType: HTML, private: true }],
   ["/activate", { ...asset("activate.html", HTML), private: true }],
   ["/style.css", asset("style.css", "text/css; charset=utf-8")],
@@ -86,6 +85,8 @@ const server = http.createServer(async (request, response) => {
     return send(301, Buffer.from("Moved to " + target + "\n"), undefined, { "Location": target });
   }
   const path = (request.url || "").split("?")[0];
+  // The browser-only demo has been retired; old links open the real workspace.
+  if (path === "/workspace.html") return send(302, Buffer.from("Moved to /app\n"), undefined, { "Location": "/app" });
 
   if (path.startsWith("/api/")) {
     try {

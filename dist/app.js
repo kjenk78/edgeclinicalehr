@@ -5,46 +5,6 @@ const loginDialogs = {
   admin: document.getElementById("admin-login-dialog")
 };
 let opener = null;
-const demoDirectory = {
-  clinics: [
-    { id: "c1", name: "Willow Creek Family Medicine" },
-    { id: "c2", name: "Willow Behavioral Health" },
-    { id: "c3", name: "Willow Wellness Clinic" }
-  ],
-  staff: [
-    { id: "u1", clinic: "c1", name: "Dr. K. Jenkins", role: "Clinician" },
-    { id: "u2", clinic: "c1", name: "Dr. Taylor", role: "Supervisor" },
-    { id: "u3", clinic: "c1", name: "Avery (front desk)", role: "Front desk" },
-    { id: "u4", clinic: "c1", name: "Billing specialist", role: "Billing" },
-    { id: "u5", clinic: "c2", name: "Dr. R. Patel", role: "Clinician" },
-    { id: "u6", clinic: "c3", name: "Dr. M. Lewis", role: "Clinician" }
-  ],
-  patients: [
-    ["p1","c1","Alex Morgan","alex"], ["p2","c1","Jordan Taylor","jordan"],
-    ["p3","c1","Casey Reed","casey"], ["p4","c1","Morgan Patel","morgan"],
-    ["p5","c1","Avery Chen","avery"], ["p6","c2","Jamie Wilson","jamie"],
-    ["p7","c2","Drew Parker","drew"], ["p8","c3","Riley Brooks","riley"]
-  ].map(([id,clinic,name,email]) => ({id,clinic,name,email:email+"@example.invalid",portalAccess:{status:"Enabled"}}))
-};
-const directory = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem("careflow-ehr-demo-v3") || "null");
-    if (saved && Array.isArray(saved.clinics) && Array.isArray(saved.staff) && Array.isArray(saved.patients)) return saved;
-  } catch {}
-  return demoDirectory;
-};
-function accountsFor(mode, db) {
-  const list = mode === "staff" ? db.staff : db.patients;
-  return list.filter(account => db.clinics.some(c => c.id === account.clinic) && (mode === "patient" || !["Administrator","Patient"].includes(account.role)));
-}
-function accountStatus(mode, account, clinic) {
-  if (!account || !clinic) return "This account isn't assigned to a clinic yet. Contact your practice administrator.";
-  if (clinic.access?.status === "Suspended") return "This clinic's access is suspended.";
-  if (mode === "staff" && account.access?.status === "Suspended") return "This staff account is suspended.";
-  if (mode === "patient" && account.portalAccess?.status !== "Enabled") return "Patient portal access is " + (account.portalAccess?.status || "Pending").toLowerCase() + ". Contact your clinic.";
-  return "";
-}
-const accountEmail = account => String(account.email || account.id + "@example.invalid").trim().toLowerCase();
 function showLoginStatus(mode, message) {
   const status = document.getElementById(mode + "-account-status");
   status.textContent = message;
@@ -55,25 +15,11 @@ function resetLogin(mode) {
   if (form) form.reset();
   showLoginStatus(mode, "");
 }
-const isDemoEmail = email => email.endsWith("@example.invalid");
-// Sign in. Demo addresses (@example.invalid) open the browser-only demo;
-// every other address signs in to a real account checked by the server.
+// Sign in to a real account. The server checks every request against the account's clinic and role.
 async function signIn(mode) {
   const email = document.getElementById(mode + "-email").value.trim().toLowerCase();
   const password = document.getElementById(mode + "-password").value;
   if (!email || !password) return showLoginStatus(mode, "Enter your email and password.");
-  if (isDemoEmail(email)) {
-    if (mode === "admin") { location.href = "workspace.html#demo=admin"; return; }
-    const db = directory();
-    const account = accountsFor(mode, db).find(a => accountEmail(a) === email);
-    if (!account) return showLoginStatus(mode, "We couldn't find an account with that email. Contact your practice administrator.");
-    const clinic = db.clinics.find(c => c.id === account.clinic);
-    const message = accountStatus(mode, account, clinic);
-    if (message) return showLoginStatus(mode, message);
-    showLoginStatus(mode, "");
-    location.href = "workspace.html#" + new URLSearchParams({demo: mode, account: account.id});
-    return;
-  }
   const button = document.getElementById(mode + "-login");
   button.disabled = true;
   showLoginStatus(mode, "Signing in…");
@@ -131,7 +77,6 @@ Object.values(loginDialogs).forEach(dialog => {
     help.hidden = false;
     helpButton.setAttribute("aria-expanded", "true");
     if (!email) { help.textContent = 'Enter your email above, then select "Forgot your password?" again.'; return; }
-    if (isDemoEmail(email)) { help.textContent = "Demo accounts don't have passwords to reset."; return; }
     help.textContent = "Sending…";
     try {
       await EdgeAuth.sendPasswordEmail(email, mode);

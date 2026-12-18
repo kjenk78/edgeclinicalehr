@@ -105,11 +105,10 @@ window.EdgeSync = (() => {
   s.textContent = main.textContent + "\nwindow.db_ref=()=>db;EdgeSync.schedule();";
   document.body.append(s);
 
-  // Sign-out control.
-  const out = document.createElement("button");
-  out.type = "button";
-  out.textContent = "Sign out";
-  out.style.cssText = "position:fixed;right:14px;top:10px;z-index:9999;padding:6px 12px;border-radius:8px;border:1px solid #c9d8d4;background:#fff;color:#1f3b36;font:600 13px system-ui,sans-serif;cursor:pointer";
-  out.addEventListener("click", async () => { await EdgeSync.flush(); EdgeAuth.signOut(); location.replace("/"); });
-  document.body.append(out);
+  // Sign out (button rendered in the workspace top bar).
+  document.addEventListener("click", async ev => {
+    if (!ev.target.closest("#edgeSignOut")) return;
+    try { await EdgeSync.flush(); } catch {}
+    EdgeAuth.signOut(); location.replace("/");
+  });
 })();
