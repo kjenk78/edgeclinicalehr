@@ -87,6 +87,10 @@ const server = http.createServer(async (request, response) => {
   const path = (request.url || "").split("?")[0];
   // The browser-only demo has been retired; old links open the real workspace.
   if (path === "/workspace.html") return send(302, Buffer.from("Moved to /app\n"), undefined, { "Location": "/app" });
+  // Direct links that open a sign-in screen (share these with staff and patients).
+  const SIGN_IN_LINKS = { "/clinic-sign-in": "staff", "/patient-sign-in": "patient", "/admin-sign-in": "admin" };
+  const screen = SIGN_IN_LINKS[path.replace(/\/+$/, "").toLowerCase()];
+  if (screen) return send(302, Buffer.from("Opening sign in\n"), undefined, { "Location": "/#" + screen + "-login" });
 
   if (path.startsWith("/api/")) {
     try {
