@@ -59,7 +59,7 @@ gcloud run services proxy edgeclinical-ehr-preview --project="$PROJECT_ID" --reg
 
 Open http://localhost:8080 on the same computer. Alternatively configure Identity-Aware Proxy for authorized browser users through Google Cloud Console. Cloud Run IAM/IAP access is not the EHR's clinical authentication system.
 
-Check the landing page, separate staff and patient login popups, assigned clinic workflow, administrator console, and browser-local demo data. The `/healthz` route returns `ok` when the container is responding.
+Check the landing page, separate staff and patient login popups, assigned clinic workflow, administrator console, and browser-local demo data. The `/health` route returns `ok` when the container is responding. (Cloud Run reserves paths ending in `z`, so `/healthz` is not reachable there.)
 
 ## 5. Cost and deployment guardrails
 

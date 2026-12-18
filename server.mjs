@@ -19,8 +19,13 @@ const assets = new Map([
   ["/workspace.html", asset("workspace.html", "text/html; charset=utf-8")],
   ["/style.css", asset("style.css", "text/css; charset=utf-8")],
   ["/app.js", asset("app.js", "text/javascript; charset=utf-8")],
+  ["/health", {body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8"}],
   ["/healthz", {body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8"}],
 ]);
+
+// Public address. Other custom domains (www, edgeehr.com) redirect here.
+const CANONICAL_HOST = "edgeclinicalehr.com";
+const REDIRECT_HOSTS = new Set(["www.edgeclinicalehr.com", "edgeehr.com", "www.edgeehr.com"]);
 const headers = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -41,6 +46,12 @@ const server = http.createServer((request, response) => {
   };
   if (!["GET", "HEAD"].includes(request.method)) {
     return send(405, Buffer.from("Method not allowed\n"), undefined, {"Allow": "GET, HEAD"});
+  }
+
+  const host = String(request.headers.host || "").toLowerCase().replace(/:\d+$/, "");
+  if (REDIRECT_HOSTS.has(host)) {
+    const target = "https://" + CANONICAL_HOST + (request.url || "/");
+    return send(301, Buffer.from("Moved to " + target + "\n"), undefined, {"Location": target});
   }
 
   // Serve only the explicitly-listed prototype files. No arbitrary filesystem access.
