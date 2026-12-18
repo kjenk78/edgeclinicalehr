@@ -10,7 +10,11 @@ const templates={
 "Psychotherapy":["Reported concerns","Observed behavior","Clinician formulation","Interventions and follow-up"],
 "Telehealth":["Reported history","Remote observations","Clinician assessment","Plan and precautions"]};
 let active=null;
-function permitted(){return page==="composer"&&noteDraft&&canEdit()&&!locked(noteDraft)&&!sessionBlocked();}
+function enabled(){return !window.EDGE_REAL && !external && C()?.id===clinicId && C().edgeScribeEnabled===true;}
+function adminAllowed(){return !window.EDGE_REAL && orgAdmin() && !external;}
+window.edgeScribeEnabled=enabled;
+window.edgeScribeAdminPanel=function(){if(!adminAllowed())return "";return panel("Optional clinical features","AI Scribe is off by default. Providers may always document manually.","",'<div class="panel-body">'+db.clinics.map(c=>'<div class="row" style="margin-bottom:12px"><strong>'+esc(c.name)+'</strong><span>'+(c.edgeScribeEnabled===true?"Enabled":"Disabled")+'</span><button type="button" class="btn small" data-edge-scribe-toggle="'+esc(c.id)+'">'+(c.edgeScribeEnabled===true?"Disable":"Enable")+' AI Scribe</button></div>').join("")+'<small>Fictional-data preview only. No AI service or audio recording is connected.</small></div>');};
+function permitted(){return enabled()&&page==="composer"&&noteDraft&&canEdit()&&!locked(noteDraft)&&!sessionBlocked();}
 function open(){
 if(!permitted())return;
 captured();
@@ -40,5 +44,5 @@ for(const k of ["s","o","a","p"]){const v=q("#es-"+k).value.trim();if(v)noteDraf
 close();render();toast("Reviewed fictional scribe text appended to unsigned encounter. Save draft when ready.");
 };
 }
-document.addEventListener("click",e=>{const b=e.target.closest("[data-edge-scribe]");if(b){e.preventDefault();open();}});
+document.addEventListener("click",e=>{const toggle=e.target.closest("[data-edge-scribe-toggle]");if(toggle){e.preventDefault();if(!adminAllowed())return;const c=db.clinics.find(c=>c.id===toggle.dataset.edgeScribeToggle);if(!c)return;const next=c.edgeScribeEnabled!==true;if(!recordTransaction(()=>{c.edgeScribeEnabled=next;db.audit.unshift({clinic:c.id,time:new Date().toISOString(),role,msg:"AI Scribe preview "+(next?"enabled":"disabled")});}))return;render();toast("AI Scribe "+(next?"enabled":"disabled")+" for "+c.name);return;}const b=e.target.closest("[data-edge-scribe]");if(b){e.preventDefault();open();}});
 })();
