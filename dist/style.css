@@ -107,3 +107,6 @@ dialog::backdrop{background:#112d31a0;backdrop-filter:blur(4px)}
 
 /* Keep the assigned-account sign-in compact without hiding its safety notice. */
 .login-dialog:has(.login-account) .login-header{padding-block:14px}.login-dialog:has(.login-account) .login-content{padding-block:18px 15px}.login-dialog:has(.login-account) .demo-notice{padding-block:9px;margin:12px 0 13px}.login-dialog:has(.login-account) .login-content input{padding-block:10px;margin-bottom:12px}.login-dialog:has(.login-account) .login-account-help{margin:5px 0 10px}.login-dialog:has(.login-account) .login-footer{margin-top:10px}.login-dialog:has(.login-account) .login-bottom{padding-block:10px}.login-dialog:has(.login-account) .login-switch{margin-bottom:5px}
+
+.login-form{display:contents}
+.login-form > .login-label:first-child{margin-top:14px}

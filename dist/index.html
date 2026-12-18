@@ -73,40 +73,32 @@
   <div class="login-content">
     <h2 id="staff-login-title">Practice staff login</h2>
     <p>Sign in to your practice workspace.</p>
-    <div class="demo-notice"><strong>Fictional-data preview</strong><span>Production authentication is not connected. The fields below are examples only; do not enter real credentials or patient information.</span></div>
-    <label for="staff-account" class="login-label">Sample account</label>
-    <select id="staff-account" class="login-account" aria-describedby="staff-account-help"></select>
-    <p class="login-account-help" id="staff-account-help">Each account is assigned to its clinic by the practice.</p>
-    <label for="staff-clinic" class="login-label">Assigned clinic location</label>
-    <input id="staff-clinic" readonly value="" type="text">
+    <form id="staff-login-form" class="login-form" novalidate>
     <label for="staff-email" class="login-label">Work email</label>
-    <input id="staff-email" readonly value="demo.staff@example.invalid" type="email">
+    <input id="staff-email" type="email" name="email" autocomplete="username" required>
     <label for="staff-password" class="login-label">Password</label>
-    <input id="staff-password" readonly type="password" value="examplepassword" autocomplete="off">
-    <button type="button" class="button primary large full" id="staff-login" disabled>Login</button><p class="login-account-status" id="staff-account-status" role="status" hidden></p>
+    <input id="staff-password" type="password" name="password" autocomplete="current-password" required>
+    <button type="submit" class="button primary large full" id="staff-login">Login</button><p class="login-account-status" id="staff-account-status" role="status" hidden></p>
+    </form>
     <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="staff-reset-help">Forgot your password?</button><p id="staff-reset-help" hidden>Password reset will be available once production authentication is configured.</p></div>
   </div>
-  <div class="login-bottom"><p class="login-switch">If you are a patient, <button type="button" data-switch-login="patient">click here</button>.</p><p class="login-switch"><button type="button" data-switch-login="admin">Administrator login</button></p><p class="login-sample-note">Explore with sample identities. No real clinical information.</p></div>
+  <div class="login-bottom"><p class="login-switch">If you are a patient, <button type="button" data-switch-login="patient">click here</button>.</p><p class="login-switch"><button type="button" data-switch-login="admin">Administrator login</button></p></div>
 </dialog>
 <dialog id="patient-login-dialog" class="login-dialog" aria-labelledby="patient-login-title">
   <div class="login-header"><a href="#home" class="brand"><span class="brand-symbol small"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26S4.5 19.1 4.5 12.3c0-7.6 8.7-9.1 11.5-3.9 2.8-5.2 11.5-3.7 11.5 3.9C27.5 19.1 16 26 16 26Z"/><path d="M5.8 16h5.7l2.3-5.3 3.5 9.1 2.3-3.8h6.5"/></svg></span><span>EdgeClinical <small>E H R</small></span></a><button type="button" class="close-button" data-close-login aria-label="Close patient portal login">×</button></div>
   <div class="login-content">
     <h2 id="patient-login-title">Patient portal login</h2>
     <p>Sign in to access your clinic appointments and care information.</p>
-    <div class="demo-notice"><strong>Fictional-data preview</strong><span>Production authentication is not connected. The fields below are examples only; do not enter real credentials or patient information.</span></div>
-    <label for="patient-account" class="login-label">Sample account</label>
-    <select id="patient-account" class="login-account" aria-describedby="patient-account-help"></select>
-    <p class="login-account-help" id="patient-account-help">Each account is assigned to its clinic by the practice.</p>
-    <label for="patient-clinic" class="login-label">Assigned clinic location</label>
-    <input id="patient-clinic" readonly value="" type="text">
+    <form id="patient-login-form" class="login-form" novalidate>
     <label for="patient-email" class="login-label">Email address</label>
-    <input id="patient-email" readonly value="demo.patient@example.invalid" type="email">
+    <input id="patient-email" type="email" name="email" autocomplete="username" required>
     <label for="patient-password" class="login-label">Password</label>
-    <input id="patient-password" readonly type="password" value="examplepassword" autocomplete="off">
-    <button type="button" class="button primary large full" id="patient-login" disabled>Login</button><p class="login-account-status" id="patient-account-status" role="status" hidden></p>
+    <input id="patient-password" type="password" name="password" autocomplete="current-password" required>
+    <button type="submit" class="button primary large full" id="patient-login">Login</button><p class="login-account-status" id="patient-account-status" role="status" hidden></p>
+    </form>
     <div class="login-footer"><button type="button" data-reset-help aria-expanded="false" aria-controls="patient-reset-help">Forgot your password?</button><p id="patient-reset-help" hidden>Password reset will be available once production authentication is configured.</p></div>
   </div>
-  <div class="login-bottom"><p class="login-switch">If you are practice staff, <button type="button" data-switch-login="staff">click here</button>.</p><p class="login-sample-note">Explore with sample identities. No real clinical information.</p></div>
+  <div class="login-bottom"><p class="login-switch">If you are practice staff, <button type="button" data-switch-login="staff">click here</button>.</p></div>
 </dialog>
 <dialog id="admin-login-dialog" class="login-dialog" aria-labelledby="admin-login-title">
   <div class="login-header"><a href="#home" class="brand"><span class="brand-symbol small"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26S4.5 19.1 4.5 12.3c0-7.6 8.7-9.1 11.5-3.9 2.8-5.2 11.5-3.7 11.5 3.9C27.5 19.1 16 26 16 26Z"/><path d="M5.8 16h5.7l2.3-5.3 3.5 9.1 2.3-3.8h6.5"/></svg></span><span>EdgeClinical <small>E H R</small></span></a><button type="button" class="close-button" data-close-login aria-label="Close administrator login">×</button></div>

@@ -38,65 +38,50 @@ function accountsFor(mode, db) {
   return list.filter(account => db.clinics.some(c => c.id === account.clinic) && (mode === "patient" || !["Administrator","Patient"].includes(account.role)));
 }
 function accountStatus(mode, account, clinic) {
-  if (!account || !clinic) return "No sample account is available. Ask your administrator to assign a clinic.";
+  if (!account || !clinic) return "This account isn't assigned to a clinic yet. Contact your practice administrator.";
   if (clinic.access?.status === "Suspended") return "This clinic's access is suspended.";
   if (mode === "staff" && account.access?.status === "Suspended") return "This staff account is suspended.";
   if (mode === "patient" && account.portalAccess?.status !== "Enabled") return "Patient portal access is " + (account.portalAccess?.status || "Pending").toLowerCase() + ". Contact your clinic.";
   return "";
 }
-function refreshLogin(mode, populate = false) {
-  const choice = document.getElementById(mode + "-account");
-  if (!choice) return;
-  const db = directory(), accounts = accountsFor(mode,db);
-  if (populate) {
-    const previous = choice.value;
-    choice.replaceChildren();
-    for (const clinic of db.clinics) {
-      const members = accounts.filter(a => a.clinic === clinic.id);
-      if (!members.length) continue;
-      const group = document.createElement("optgroup");
-      group.label = clinic.name;
-      for (const account of members) {
-        const option = document.createElement("option");
-        option.value = account.id;
-        option.textContent = account.name + (mode === "staff" ? " · " + account.role : "") + (accountStatus(mode,account,clinic) ? " · Access unavailable" : "");
-        group.append(option);
-      }
-      choice.append(group);
-    }
-    const defaultAccount = accounts.find(a => !accountStatus(mode,a,db.clinics.find(c => c.id===a.clinic)));
-    if (accounts.some(a => a.id === previous)) choice.value = previous;
-    else if (defaultAccount) choice.value = defaultAccount.id;
-    choice.disabled = accounts.length === 0;
-  }
-  const account = accounts.find(a => a.id === choice.value), clinic = db.clinics.find(c => c.id === account?.clinic);
-  document.getElementById(mode + "-clinic").value = clinic?.name || "Not assigned";
-  document.getElementById(mode + "-email").value = account ? account.email || account.id+"@example.invalid" : "";
-  const message = accountStatus(mode,account,clinic);
-  const status = document.getElementById(mode+"-account-status");
+const accountEmail = account => String(account.email || account.id + "@example.invalid").trim().toLowerCase();
+function showLoginStatus(mode, message) {
+  const status = document.getElementById(mode + "-account-status");
   status.textContent = message;
   status.hidden = !message;
-  document.getElementById(mode + "-login").disabled = !!message;
-  return { account, clinic, message };
+}
+function resetLogin(mode) {
+  const form = document.getElementById(mode + "-login-form");
+  if (form) form.reset();
+  showLoginStatus(mode, "");
+}
+// Sign in by email. The clinic comes from the account's assignment, so no clinic is chosen here.
+function signIn(mode) {
+  const email = document.getElementById(mode + "-email").value.trim().toLowerCase();
+  const password = document.getElementById(mode + "-password").value;
+  if (!email || !password) return showLoginStatus(mode, "Enter your email and password.");
+  const db = directory();
+  const account = accountsFor(mode, db).find(a => accountEmail(a) === email);
+  if (!account) return showLoginStatus(mode, "We couldn't find an account with that email. Contact your practice administrator.");
+  const clinic = db.clinics.find(c => c.id === account.clinic);
+  const message = accountStatus(mode, account, clinic);
+  if (message) return showLoginStatus(mode, message);
+  showLoginStatus(mode, "");
+  location.href = "workspace.html#" + new URLSearchParams({demo: mode, account: account.id});
 }
 for (const mode of ["staff","patient"]) {
-  document.getElementById(mode+"-account").addEventListener("change",()=>refreshLogin(mode));
-  document.getElementById(mode+"-login").addEventListener("click",()=>{
-    const result = refreshLogin(mode);
-    if (result?.account && !result.message) location.href = "workspace.html#" + new URLSearchParams({demo:mode,account:result.account.id});
+  document.getElementById(mode + "-login-form").addEventListener("submit", event => {
+    event.preventDefault();
+    signIn(mode);
   });
 }
-window.addEventListener("storage",event => {
-  if (event.key === "careflow-ehr-demo-v3") {
-    for (const mode of ["staff","patient"]) if (loginDialogs[mode].open) refreshLogin(mode,true);
-  }
-});
+
 
 function openLogin(mode, trigger = null) {
   if (trigger) opener = trigger;
   const next = loginDialogs[mode];
   if (!next) return;
-  refreshLogin(mode, true);
+  if (mode !== "admin") resetLogin(mode);
   Object.values(loginDialogs).forEach(dialog => {
     if (dialog !== next && dialog.open) dialog.close();
   });
