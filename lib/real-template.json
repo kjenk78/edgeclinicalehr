@@ -226,6 +226,8 @@
     "patientCredits",
     "recordReleases",
     "migrationArchives",
-    "formTemplates"
+    "formTemplates",
+    "signRequests",
+    "signedForms"
   ]
 }

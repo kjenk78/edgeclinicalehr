@@ -83,8 +83,18 @@ window.EdgeSync = (() => {
     return EdgeAuth.api("/api/invite", { method: "POST", body: JSON.stringify({ kind, recordId, email }) });
   }
 
+  // Take in records the server just wrote (e.g. a signed form) without re-sending them.
+  function accept(coll, item) {
+    const db = window.db_ref?.();
+    if (!db || !item?.id) return;
+    db[coll] ??= [];
+    const i = db[coll].findIndex(x => x.id === item.id);
+    if (i >= 0) db[coll][i] = item; else db[coll].push(item);
+    if (baseline) { baseline.colls[coll] ??= new Map(); baseline.colls[coll].set(item.id, JSON.stringify(item)); }
+  }
+
   window.addEventListener("beforeunload", e => { if (timer || saving || failed) { flush(); e.preventDefault(); } });
-  return { schedule, flush, invite };
+  return { schedule, flush, invite, accept };
 })();
 
 (async () => {
