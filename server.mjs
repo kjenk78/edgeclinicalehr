@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync } from "node:fs";
-import { session, loadDb, saveRecords, invite, activateOwner, HttpError } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, HttpError } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 
 const port = Number(process.env.PORT || "8080");
@@ -67,6 +67,7 @@ function readBody(req, limit = 25 * 1024 * 1024) {
 async function handleApi(req, path) {
   if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
+  if (path === "/api/password-reset" && req.method === "POST") return passwordReset(await readBody(req, 4096));
   const me = await session(req);
   if (path === "/api/session" && req.method === "GET") return { me, db: await loadDb(me) };
   if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));

@@ -68,11 +68,8 @@ window.EdgeAuth = (() => {
   }
 
   async function sendPasswordEmail(email, mode = "staff") {
-    const c = await config();
-    if (c.mock) return;
-    const continueUrl = location.origin + "/#" + mode + "-login";
-    try { await identity("accounts:sendOobCode", { requestType: "PASSWORD_RESET", email: email.trim(), continueUrl }); }
-    catch (e) { if (!/incorrect/.test(e.message)) throw e; } // don't reveal whether the email exists
+    const res = await fetch("/api/password-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim(), mode }) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Couldn't send the email. Please try again.");
   }
   const checkCode = oobCode => identity("accounts:resetPassword", { oobCode });
   const setPassword = (oobCode, newPassword) => identity("accounts:resetPassword", { oobCode, newPassword });
