@@ -1,0 +1,7 @@
+{
+  "notification": {
+    "sendEmail": {
+      "callbackUri": "https://__HOST__/activate"
+    }
+  }
+}

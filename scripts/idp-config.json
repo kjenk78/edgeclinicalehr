@@ -17,14 +17,5 @@
     "__HOST__",
     "edgeclinicalehr.com",
     "edgeehr.com"
-  ],
-  "notification": {
-    "sendEmail": {
-      "callbackUri": "https://__HOST__/activate",
-      "resetPasswordTemplate": {
-        "senderDisplayName": "EdgeClinical EHR",
-        "subject": "Set up your EdgeClinical EHR account"
-      }
-    }
-  }
+  ]
 }

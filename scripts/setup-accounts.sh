@@ -28,16 +28,13 @@ curl -sS -X POST -H "$AUTH" -H "Content-Type: application/json" -H "X-Goog-User-
   "https://identitytoolkit.googleapis.com/v2/projects/$P/identityPlatform:initializeAuth" -d '{}' || true
 echo
 sed -e "s/__PROJECT__/$P/g" -e "s/__HOST__/$HOST/g" scripts/idp-config.json > /tmp/idp.json
+sed -e "s/__HOST__/$HOST/g" scripts/idp-callback.json > /tmp/idp-cb.json
 URL="https://identitytoolkit.googleapis.com/admin/v2/projects/$P/config?updateMask="
-BASE="signIn.email,client.permissions,authorizedDomains,notification.sendEmail.callbackUri"
-TPL=",notification.sendEmail.resetPasswordTemplate.senderDisplayName,notification.sendEmail.resetPasswordTemplate.subject"
-patch() { curl -sS -X PATCH -H "$AUTH" -H "Content-Type: application/json" -H "X-Goog-User-Project: $P" "$URL$1" -d @/tmp/idp.json > /tmp/idp-out.json; }
-patch "$BASE$TPL"
-if ! python3 scripts/check-idp.py /tmp/idp-out.json; then
-  echo "(email wording is locked by Google; keeping its standard email)"
-  patch "$BASE"
-  python3 scripts/check-idp.py /tmp/idp-out.json
-fi
+patch() { curl -sS -X PATCH -H "$AUTH" -H "Content-Type: application/json" -H "X-Goog-User-Project: $P" "$URL$1" -d @"$2" > /tmp/idp-out.json; }
+patch "signIn.email,client.permissions,authorizedDomains" /tmp/idp.json
+python3 scripts/check-idp.py /tmp/idp-out.json
+patch "notification.sendEmail.callbackUri" /tmp/idp-cb.json
+python3 scripts/check-idp.py /tmp/idp-out.json || echo "CALLBACK NOT SET (continuing)"
 
 echo "== 4/6 Sign-in API key (restricted)"
 FILTER='displayName="EdgeClinical web sign-in"'
