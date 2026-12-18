@@ -134,7 +134,7 @@ Object.values(loginDialogs).forEach(dialog => {
     if (isDemoEmail(email)) { help.textContent = "Demo accounts don't have passwords to reset."; return; }
     help.textContent = "Sending…";
     try {
-      await EdgeAuth.sendPasswordEmail(email);
+      await EdgeAuth.sendPasswordEmail(email, mode);
       help.textContent = "If an account exists for " + email + ", we've emailed a link to reset the password.";
     } catch (err) { help.textContent = err.message; }
   });

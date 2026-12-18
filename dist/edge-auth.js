@@ -67,10 +67,11 @@ window.EdgeAuth = (() => {
     return j;
   }
 
-  async function sendPasswordEmail(email) {
+  async function sendPasswordEmail(email, mode = "staff") {
     const c = await config();
     if (c.mock) return;
-    try { await identity("accounts:sendOobCode", { requestType: "PASSWORD_RESET", email: email.trim() }); }
+    const continueUrl = location.origin + "/#" + mode + "-login";
+    try { await identity("accounts:sendOobCode", { requestType: "PASSWORD_RESET", email: email.trim(), continueUrl }); }
     catch (e) { if (!/incorrect/.test(e.message)) throw e; } // don't reveal whether the email exists
   }
   const checkCode = oobCode => identity("accounts:resetPassword", { oobCode });
