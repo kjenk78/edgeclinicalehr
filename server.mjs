@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync } from "node:fs";
-import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, HttpError } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, HttpError } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 
@@ -35,6 +35,7 @@ const assets = new Map([
   ["/index.html", home],
   ["/app", { body: realWorkspace, contentType: HTML, private: true }],
   ["/activate", { ...asset("activate.html", HTML), private: true }],
+  ["/sign", { ...asset("sign.html", HTML), private: true }],
   ["/style.css", asset("style.css", "text/css; charset=utf-8")],
   ["/app.js", asset("app.js", JS)],
   ["/edge-auth.js", asset("edge-auth.js", JS)],
@@ -68,12 +69,16 @@ async function handleApi(req, path) {
   if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
   if (path === "/api/password-reset" && req.method === "POST") return passwordReset(await readBody(req, 4096));
+  const clientIp = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+  if (path === "/api/public-sign/open" && req.method === "POST") return openSignLink(await readBody(req, 4096), clientIp);
+  if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
   if (path === "/api/session" && req.method === "GET") return { me, db: await loadDb(me) };
   if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));
   if (path === "/api/invite" && req.method === "POST") return invite(me, await readBody(req));
   if (path === "/api/sign" && req.method === "POST") return signForm(me, await readBody(req, 600000), { ip: String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), userAgent: req.headers["user-agent"] || "" });
+  if (path === "/api/sign-links" && req.method === "POST") return createSignLink(me, await readBody(req, 4096));
   if (path === "/api/sign-requests/notify" && req.method === "POST") return notifySignRequests(me, await readBody(req, 4096));
   if (path === "/api/billing/usage" && req.method === "GET") return billingUsage(me, new URL(req.url, "http://x").searchParams.get("month"));
   if (path === "/api/billing/settings" && req.method === "POST") return billingSettingsSave(me, await readBody(req, 4096));
@@ -114,7 +119,7 @@ const server = http.createServer(async (request, response) => {
     return send(405, Buffer.from("Method not allowed\n"), undefined, { "Allow": "GET, HEAD" });
   }
   // Serve only the explicitly-listed files. No arbitrary filesystem access.
-  const entry = assets.get(path);
+  const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : assets.get(path);
   if (!entry) return send(404, Buffer.from("Not found\n"));
   send(200, entry.body, entry.contentType, entry.private ? { "X-Robots-Tag": "noindex, nofollow" } : {});
 });

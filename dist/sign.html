@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Review and sign forms | EdgeClinical EHR</title>
+<style>
+:root{--ink:#17322e;--muted:#5b6f6a;--teal:#14604f;--line:#dbe7e3;--bg:#eef4f2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#173c41;color:#e6f2ef;padding:14px 20px;font-weight:700;display:flex;gap:10px;align-items:center}
+header small{font-weight:500;opacity:.8}
+main{max-width:760px;margin:0 auto;padding:22px 16px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:20px;margin:0 0 6px}
+p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}
+label{display:block;font-weight:650;font-size:14px;margin:12px 0 6px}
+input,select{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #cfdcd8;border-radius:9px;background:#f7faf8;color:var(--ink)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:16px 0}.check input{width:22px;height:22px;flex:none;margin-top:2px}
+button{font:inherit;font-weight:700;border-radius:10px;padding:13px 20px;border:1px solid var(--teal);background:var(--teal);color:#fff;cursor:pointer;min-height:48px}
+button.secondary{background:#fff;color:var(--teal)}button:disabled{opacity:.6;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.doc{border:1px solid var(--line);border-radius:10px;padding:16px;max-height:46vh;overflow:auto;white-space:pre-wrap;font-size:14px;line-height:1.65;background:#fcfefd}
+.doc-head{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--teal);padding-bottom:8px;margin-bottom:12px;white-space:normal}
+canvas{width:100%;height:170px;border:1.5px dashed #9fc5b8;border-radius:10px;background:#fff;touch-action:none;display:block}
+.err{color:#a33b2a;font-weight:600;margin-top:10px}.ok{color:#1f6b55;font-weight:700}
+.list div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:#fff1d6;color:#8a4a00}.pill.done{background:#e3f2ee;color:#14604f}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>EdgeClinical EHR <small>· Secure form signing</small></header>
+<main id="app">
+  <section class="card" id="verify">
+    <h1>Review and sign your forms</h1>
+    <p class="muted">To protect your privacy, confirm your date of birth before your forms are shown.</p>
+    <form id="dobForm" novalidate>
+      <label for="dob">Date of birth</label>
+      <input id="dob" type="date" required autocomplete="bday">
+      <div class="row"><button type="submit" id="dobBtn">Continue</button></div>
+      <p class="err" id="dobErr" role="alert" hidden></p>
+    </form>
+  </section>
+</main>
+<script>
+{
+const token = location.pathname.split("/").filter(Boolean)[1] || "";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let dob = "", data = null, idx = 0, done = [];
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Something went wrong. Please try again.");
+  return j;
+}
+$("dobForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const err = $("dobErr"); err.hidden = true;
+  dob = $("dob").value;
+  if (!dob) { err.textContent = "Enter your date of birth."; err.hidden = false; return; }
+  $("dobBtn").disabled = true;
+  try { data = await post("/api/public-sign/open", { token, dob }); idx = 0; show(); }
+  catch (x) { err.textContent = x.message; err.hidden = false; }
+  finally { const b = $("dobBtn"); if (b) b.disabled = false; }
+});
+function summary() {
+  return '<div class="list">' + data.forms.map((f, i) => '<div><span>' + esc(f.title) + '</span><span class="pill ' + (done.includes(f.id) ? "done" : "") + '">' + (done.includes(f.id) ? "Signed" : i === idx ? "Now" : "Waiting") + '</span></div>').join("") + '</div>';
+}
+function show() {
+  const app = $("app");
+  if (!data.forms.length) { app.innerHTML = '<section class="card"><h1>Nothing to sign</h1><p>There are no forms waiting for your signature. If you were expecting one, contact ' + esc(data.clinic.name) + '.</p></section>'; return; }
+  if (idx >= data.forms.length) {
+    app.innerHTML = '<section class="card"><h1>All set, ' + esc(data.patient.firstName) + '</h1><p class="ok">Thank you. Your signed forms were sent to ' + esc(data.clinic.name) + ' and saved to your chart.</p>' + summary() + '<p class="muted" style="margin-top:14px">You can close this page.</p></section>';
+    return;
+  }
+  const f = data.forms[idx];
+  app.innerHTML = '<section class="card"><p class="muted">' + esc(data.clinic.name) + ' · Form ' + (idx + 1) + ' of ' + data.forms.length + '</p><h1>' + esc(f.title) + '</h1>' + summary() + '</section>' +
+    '<section class="card"><div class="doc"><div class="doc-head"><strong>' + esc(data.clinic.name) + '</strong><span class="muted">' + esc(f.category || "Form") + (f.version ? " · v" + esc(f.version) : "") + '</span></div>' +
+    (f.kind === "text" ? esc(f.body) : 'This form is the document <strong>' + esc(f.file?.name || f.title) + '</strong>. Open it and read it before signing.') + '</div>' +
+    (f.kind === "file" ? '<div class="row"><button type="button" class="secondary" id="openDoc">Open document</button></div>' : "") + '</section>' +
+    '<section class="card"><h2>Sign</h2><form id="signForm" novalidate>' +
+    '<label for="who">Who is signing?</label><select id="who"><option>Patient</option><option>Parent or legal guardian</option><option>Legal representative</option></select>' +
+    '<div id="relWrap" hidden><label for="rel">Relationship to patient</label><input id="rel" maxlength="80" placeholder="Mother, legal guardian, power of attorney…"></div>' +
+    '<label for="name">Type your full legal name</label><input id="name" maxlength="120" autocomplete="name" value="' + esc(data.patient.name) + '">' +
+    '<label>Draw your signature</label><canvas id="pad" width="640" height="170" aria-label="Signature pad"></canvas><div class="row" style="margin-top:6px;justify-content:space-between"><span class="muted">Use your finger, stylus or mouse.</span><button type="button" class="secondary" id="clear" style="min-height:38px;padding:6px 14px">Clear</button></div>' +
+    '<label class="check"><input type="checkbox" id="agree"> <span>I have read this form. I agree to sign electronically, and my electronic signature has the same effect as my handwritten signature.</span></label>' +
+    '<div class="row"><button type="submit" id="signBtn">Sign' + (idx + 1 < data.forms.length ? " and continue" : "") + '</button></div><p class="err" id="signErr" role="alert" hidden></p></form></section>';
+  if (f.kind === "file") $("openDoc").onclick = () => { const [, b64] = String(f.file.data || "").split(","); const bin = atob(b64 || ""), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const url = URL.createObjectURL(new Blob([u], { type: f.file.type })); window.open(url, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  $("who").onchange = () => { const rep = $("who").value !== "Patient"; $("relWrap").hidden = !rep; if (rep && $("name").value === data.patient.name) $("name").value = ""; };
+  const c = $("pad"), ctx = c.getContext("2d"); let drawn = false, down = false, last = null;
+  ctx.lineWidth = 2.6; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#14233a";
+  const pos = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.addEventListener("pointerdown", e => { e.preventDefault(); down = true; last = pos(e); c.setPointerCapture(e.pointerId); });
+  c.addEventListener("pointermove", e => { if (!down) return; const p = pos(e); ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); last = p; drawn = true; });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(n => c.addEventListener(n, () => { down = false; }));
+  $("clear").onclick = () => { ctx.clearRect(0, 0, c.width, c.height); drawn = false; };
+  $("signForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = $("signErr"), fail = m => { err.textContent = m; err.hidden = false; };
+    err.hidden = true;
+    const who = $("who").value, name = $("name").value.trim(), rel = $("rel").value.trim();
+    if (who !== "Patient" && !rel) return fail("Enter your relationship to the patient.");
+    if (name.length < 2) return fail("Type your full legal name.");
+    if (!drawn) return fail("Draw your signature in the box.");
+    if (!$("agree").checked) return fail("Check the box to agree to sign electronically.");
+    $("signBtn").disabled = true; $("signBtn").textContent = "Signing…";
+    try {
+      await post("/api/public-sign/submit", { token, dob, requestId: f.id, signerName: name, signerType: who, relationship: rel, agree: true, signature: c.toDataURL("image/png") });
+      done.push(f.id); idx++; show(); window.scrollTo(0, 0);
+    } catch (x) { fail(x.message); $("signBtn").disabled = false; $("signBtn").textContent = "Sign"; }
+  });
+}
+}
+</script>
+</body>
+</html>
