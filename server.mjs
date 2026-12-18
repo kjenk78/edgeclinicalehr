@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync } from "node:fs";
-import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, HttpError } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, HttpError } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 
@@ -73,6 +73,8 @@ async function handleApi(req, path) {
   if (path === "/api/session" && req.method === "GET") return { me, db: await loadDb(me) };
   if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));
   if (path === "/api/invite" && req.method === "POST") return invite(me, await readBody(req));
+  if (path === "/api/billing/usage" && req.method === "GET") return billingUsage(me, new URL(req.url, "http://x").searchParams.get("month"));
+  if (path === "/api/billing/settings" && req.method === "POST") return billingSettingsSave(me, await readBody(req, 4096));
   throw new HttpError(404, "Not found.");
 }
 
