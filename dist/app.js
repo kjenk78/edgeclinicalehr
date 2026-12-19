@@ -125,7 +125,7 @@ if (loginHash[location.hash]) openLogin(loginHash[location.hash]);
     status = document.getElementById("contact-status"), send = document.getElementById("contact-send");
   if (!dlg || !form) return;
   let opened = 0;
-  const show = (msg, ok) => { status.hidden = false; status.textContent = msg; status.style.color = ok ? "#10537a" : "#a33b2a"; };
+  const show = (msg, ok) => { status.hidden = false; status.textContent = msg; status.style.color = ok ? "#0a76b3" : "#a33b2a"; };
   document.addEventListener("click", e => {
     if (e.target.closest("[data-contact]")) { e.preventDefault(); status.hidden = true; opened = Date.now(); dlg.showModal(); document.getElementById("contact-name").focus(); }
     if (e.target.closest("[data-close-contact]")) dlg.close();
