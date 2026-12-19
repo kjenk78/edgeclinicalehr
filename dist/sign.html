@@ -44,12 +44,13 @@ canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;ba
     </form>
   </section>
 </main>
+<script src="/health-history.js"></script>
 <script>
 {
 const token = location.pathname.split("/").filter(Boolean)[1] || "";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let dob = "", data = null, idx = 0, done = [];
+let dob = "", data = null, idx = 0, done = [], historyDone = false;
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -69,11 +70,30 @@ $("dobForm").addEventListener("submit", async e => {
 function summary() {
   return '<div class="list">' + data.forms.map((f, i) => '<div><span>' + esc(f.title) + '</span><span class="pill ' + (done.includes(f.id) ? "done" : "") + '">' + (done.includes(f.id) ? "Signed" : i === idx ? "Now" : "Waiting") + '</span></div>').join("") + '</div>';
 }
+function showHistory() {
+  HH.injectCss();
+  const app = $("app");
+  app.innerHTML = '<section class="card"><p class="muted">' + esc(data.clinic.name) + (data.forms.length ? ' · Last step' : '') + '</p><h1>' + esc(HH.title) + '</h1><p>' + (data.forms.length ? 'Thank you for signing. ' : '') + 'Please answer these questions before your visit. Your care team will review them with you.</p></section>' +
+    '<form id="hhForm" novalidate>' + HH.render(null) + '<section class="card"><label class="check"><input type="checkbox" name="int_attest"> <span>The information above is correct to the best of my knowledge.</span></label><div class="row"><button type="submit" id="hhBtn">Submit health history</button></div><p class="err" id="hhErr" role="alert" hidden></p></section></form>';
+  window.scrollTo(0, 0);
+  $("hhForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = $("hhErr"), fail = m => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: "center" }); };
+    err.hidden = true;
+    const values = Object.fromEntries(new FormData(e.target));
+    if (!values.int_attest) return fail("Check the box to confirm your answers.");
+    const r = HH.collect(values); if (r.error) return fail(r.error);
+    $("hhBtn").disabled = true; $("hhBtn").textContent = "Sending…";
+    try { await post("/api/public-sign/intake", { token, dob, values }); historyDone = true; idx = data.forms.length; show(); window.scrollTo(0, 0); }
+    catch (x) { fail(x.message); $("hhBtn").disabled = false; $("hhBtn").textContent = "Submit health history"; }
+  });
+}
 function show() {
   const app = $("app");
+  if (data.needsHistory && (!data.forms.length || idx >= data.forms.length) && !historyDone) return showHistory();
   if (!data.forms.length) { app.innerHTML = '<section class="card"><h1>Nothing to sign</h1><p>There are no forms waiting for your signature. If you were expecting one, contact ' + esc(data.clinic.name) + '.</p></section>'; return; }
   if (idx >= data.forms.length) {
-    app.innerHTML = '<section class="card"><h1>All set, ' + esc(data.patient.firstName) + '</h1><p class="ok">Thank you. Your signed forms were sent to ' + esc(data.clinic.name) + ' and saved to your chart.</p>' + summary() + '<p class="muted" style="margin-top:14px">You can close this page.</p></section>';
+    app.innerHTML = '<section class="card"><h1>All set, ' + esc(data.patient.firstName) + '</h1><p class="ok">Thank you. Your ' + (data.forms.length ? "signed forms" : "") + (data.forms.length && historyDone ? " and " : "") + (historyDone ? "health history" : "") + ' were sent to ' + esc(data.clinic.name) + ' and saved to your chart.</p>' + (data.forms.length ? summary() : "") + '<p class="muted" style="margin-top:14px">You can close this page.</p></section>';
     return;
   }
   const f = data.forms[idx];
