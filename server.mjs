@@ -6,6 +6,7 @@
 import http from "node:http";
 import { readFileSync } from "node:fs";
 import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, intakeViaLink, startPacket, runPacketReminders, HttpError } from "./lib/api.mjs";
+import { smsApi, smsWebhook, cronAllowed, sweepSms } from "./lib/sms.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 
@@ -25,7 +26,7 @@ const mainStart = workspaceSource.lastIndexOf("<script>");
 if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart) +
-  '<script src="/edge-auth.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-sms.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   workspaceSource.slice(mainStart + "<script>".length)
 );
 
@@ -40,6 +41,7 @@ const assets = new Map([
   ["/app.js", asset("app.js", JS)],
   ["/edge-auth.js", asset("edge-auth.js", JS)],
   ["/edge-app.js", asset("edge-app.js", JS)],
+  ["/edge-sms.js", asset("edge-sms.js", JS)],
   ["/health-history.js", asset("health-history.js", JS)],
   ["/forms/New_Patient_Health_History_Weight_Loss.docx", asset("forms/New_Patient_Health_History_Weight_Loss.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")],
   ["/health", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
@@ -67,6 +69,17 @@ function readBody(req, limit = 25 * 1024 * 1024) {
   });
 }
 
+// Webhook signature must cover the exact bytes, not reserialized JSON.
+async function readRaw(req, limit=64000) {
+  const chunks=[]; let size=0;
+  for await (const chunk of req) {
+    size+=chunk.length;
+    if(size>limit) throw new HttpError(413,"Request too large.");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 async function handleApi(req, path) {
   if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
@@ -81,7 +94,18 @@ async function handleApi(req, path) {
   if (path === "/api/public-sign/intake" && req.method === "POST") return intakeViaLink(await readBody(req, 60000), clientIp);
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
+  if (path === "/api/sms/sweep" && req.method === "POST") {
+    if (!cronAllowed(req)) throw new HttpError(403, "Not allowed.");
+    return sweepSms();
+  }
+  if (path.startsWith("/api/sms/webhook/") && req.method === "POST") {
+    return smsWebhook(path.slice("/api/sms/webhook/".length), req.headers, await readRaw(req));
+  }
   const me = await session(req);
+  if (path.startsWith("/api/sms/") && ["GET","POST"].includes(req.method)) {
+    return smsApi(me, path.slice("/api/sms/".length), req.method,
+      new URL(req.url,"http://x").searchParams, req.method==="POST"?await readBody(req,8192):null);
+  }
   if (path === "/api/session" && req.method === "GET") {
     // Staff sign-ins also run the hourly new-patient form reminder sweep (no scheduler needed).
     if (me.kind !== "patient") runPacketReminders(false).catch(e => console.error("packet sweep", e.message));

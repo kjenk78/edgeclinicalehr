@@ -113,6 +113,21 @@ window.EdgeSync = (() => {
   const main = document.getElementById("edge-main");
   const s = document.createElement("script");
   s.textContent = main.textContent + "\nwindow.db_ref=()=>db;EdgeSync.schedule();";
+  // SMS adds its own server-backed panel to existing clinical views. Its
+  // credentials, consent, and message logs never enter the normal app DB.
+  s.textContent += `
+    window.edgeSmsContext=()=>({clinic:clinicId,external:external||role==="Patient"||(window.EDGE_REAL.me.kind==="admin"&&!!staffPreviewId),blocked:sessionBlocked(),patients:scoped("patients").map(({id,name,dob})=>({id,name,dob}))});
+    window.edgeSmsModal=(title,html,wide)=>modal(title,html,"","",wide);
+    const legacyReminders=reminders, legacyChartPage=chartPage, legacyInbox=inbox, legacySchedule=schedule;
+    reminders=function(){
+      if(!window.EdgeSms?.allowed())return legacyReminders();
+      return head("Reminders","Clinic-specific automated texts and form reminders.")+EdgeSms.panel()+panel("Delivery notes","Email intake reminders continue independently.","",'<div class="panel-body"><p>Configure real SMS delivery from the SMS workspace. Old simulated reminder rows are not transmitted.</p></div>');
+    };
+    chartPage=function(){return (selectedPatient?EdgeSms.panel(selectedPatient):"")+legacyChartPage();};
+    inbox=function(){return EdgeSms.panel()+legacyInbox();};
+    schedule=function(){return EdgeSms.panel()+legacySchedule();};
+    if(["reminders","chart","inbox","schedule"].includes(page))render();
+  `;
   document.body.append(s);
 
   // Sign out (button rendered in the workspace top bar).
