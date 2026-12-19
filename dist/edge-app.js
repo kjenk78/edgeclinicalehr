@@ -25,12 +25,12 @@ window.EdgeSync = (() => {
       el = document.createElement("div");
       el.id = "edge-save-status";
       el.setAttribute("role", "status");
-      el.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:9999;padding:7px 12px;border-radius:8px;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.15);background:#fff;color:#1f3b36";
+      el.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:9999;padding:7px 12px;border-radius:8px;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.15);background:#fff;color:#193241";
       document.body.append(el);
     }
     el.textContent = text;
     el.style.background = kind === "error" ? "#fde8e8" : "#fff";
-    el.style.color = kind === "error" ? "#8a1c1c" : "#1f3b36";
+    el.style.color = kind === "error" ? "#8a1c1c" : "#193241";
     el.hidden = !text;
   }
 
@@ -99,7 +99,7 @@ window.EdgeSync = (() => {
 
 (async () => {
   const fail = msg => {
-    document.body.innerHTML = '<main style="max-width:520px;margin:15vh auto;font:16px/1.5 system-ui,sans-serif;padding:0 20px;color:#1f3b36"><h1 style="font-size:24px">EdgeClinical EHR</h1><p>' +
+    document.body.innerHTML = '<main style="max-width:520px;margin:15vh auto;font:16px/1.5 system-ui,sans-serif;padding:0 20px;color:#193241"><h1 style="font-size:24px">EdgeClinical EHR</h1><p>' +
       msg.replace(/[<&]/g, c => ({ "<": "&lt;", "&": "&amp;" })[c]) + '</p><p><a href="/#staff-login">Back to sign in</a></p></main>';
   };
   if (!EdgeAuth.isSignedIn()) { location.replace("/#staff-login"); return; }
