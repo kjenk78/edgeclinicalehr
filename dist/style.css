@@ -117,3 +117,7 @@ dialog::backdrop{background:#0b2437a0;backdrop-filter:blur(4px)}
 .contact-note{font-size:13px;color:var(--muted);margin:-8px 0 14px}.contact-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 #contact-dialog{width:min(640px,calc(100vw - 24px))}#contact-dialog .login-content{max-height:calc(100vh - 120px);overflow:auto}
 @media(max-width:560px){.contact-grid{grid-template-columns:1fr}}
+
+.brand-symbol{background:#0E3A5B!important;color:#5FB7E6}.brand-symbol .ec-mark{fill:none;stroke:#5FB7E6;stroke-width:2.8}.brand-symbol .ec-mark circle{fill:#fff;stroke:none}
+.ec-word{display:flex;flex-direction:column;gap:4px;letter-spacing:-.6px;color:#0E3A5B}.ec-word b{color:#0A76B3;font-weight:inherit}.ec-word i{font-style:normal;font-weight:500;color:#5f7380}.ec-word small{font-size:8.5px!important;letter-spacing:1.6px!important;text-transform:uppercase;font-weight:700;color:#6f8798!important;margin:0!important}
+@media(max-width:560px){.ec-word small{display:none}}
