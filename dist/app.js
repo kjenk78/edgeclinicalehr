@@ -125,13 +125,13 @@ if (loginHash[location.hash]) openLogin(loginHash[location.hash]);
     status = document.getElementById("contact-status"), send = document.getElementById("contact-send");
   if (!dlg || !form) return;
   let opened = 0;
-  const show = (msg, ok) => { status.hidden = false; status.textContent = msg; status.style.color = ok ? "#1f6b55" : "#a33b2a"; };
+  const show = (msg, ok) => { status.hidden = false; status.textContent = msg; status.style.color = ok ? "#10537a" : "#a33b2a"; };
   document.addEventListener("click", e => {
     if (e.target.closest("[data-contact]")) { e.preventDefault(); status.hidden = true; opened = Date.now(); dlg.showModal(); document.getElementById("contact-name").focus(); }
     if (e.target.closest("[data-close-contact]")) dlg.close();
   });
   dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
-  form.addEventListener("input", () => { if (!status.hidden && status.style.color !== "rgb(31, 107, 85)") status.hidden = true; });
+  form.addEventListener("input", () => { if (!status.hidden && status.style.color !== "rgb(10, 118, 179)") status.hidden = true; });
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(form));
