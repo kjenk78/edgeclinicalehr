@@ -228,6 +228,7 @@
     "migrationArchives",
     "formTemplates",
     "signRequests",
-    "signedForms"
+    "signedForms",
+    "noteArchive"
   ]
 }
