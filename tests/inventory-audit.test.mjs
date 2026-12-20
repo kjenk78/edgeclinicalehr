@@ -73,7 +73,9 @@ test("label request by authenticated staff separate from handoff and reports sco
 
 test("catalog separates exact package NDC and compounded manual products",async()=>{
  const i={clinic:"c1",id:"itemNdc",name:"Fictional NDC product",strength:"Test",unit:"Tablet",ndc:"01234-5678-9",compounded:false};
- await assert.rejects(save(sub,"stockItems",{...i,compounded:true}),{status:400});
+ // Compounded products may carry an NDC (e.g. 503B outsourcing facilities) but don't need one.
+ await save(sub,"stockItems",{...i,id:"compoundNdc",compounded:true});
+ await assert.rejects(save(sub,"stockItems",{...i,id:"compoundBad",ndc:"12345",compounded:true}),{status:400});
  await assert.rejects(save(sub,"stockItems",{...i,ndc:"01234567890"}),{status:400});
  await save(sub,"stockItems",i);
  await assert.rejects(save(sub,"stockItems",{...i,ndc:"01234-5678-8"}),{status:403});
