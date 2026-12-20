@@ -25,17 +25,17 @@ const read = (id, me = admin) => clinicIdentifiersApi(me, "GET", new URLSearchPa
 const write = (id, npi, licenseNumber, me = admin) => clinicIdentifiersApi(me, "POST", null, { clinic: id, npi, licenseNumber });
 
 test("optional identifiers, leading zero, separate locations and independent clearing", async () => {
-  assert.deepEqual(await read("c1"), { npi: "", licenseNumber: "" });
+  assert.deepEqual(await read("c1"), { npi: "", ein: "", licenseNumber: "" });
   assert.deepEqual(await write("c1", "0123456789", ""), { saved: true });
   assert.deepEqual(await write("c2", "", " TN-FICTIONAL-22 "), { saved: true });
-  assert.deepEqual(await read("c1"), { npi: "0123456789", licenseNumber: "" });
-  assert.deepEqual(await read("c2"), { npi: "", licenseNumber: "TN-FICTIONAL-22" });
+  assert.deepEqual(await read("c1"), { npi: "0123456789", ein: "", licenseNumber: "" });
+  assert.deepEqual(await read("c2"), { npi: "", ein: "", licenseNumber: "TN-FICTIONAL-22" });
   await write("c1", "0123456789", "SITE-FICTIONAL-PRIVATE");
   const stored = await store.get("clinicIdentifiers", "c1");
   assert.equal(stored.updatedBy, admin.uid);
   assert.ok(stored.updatedAt);
   await write("c2", "", "");
-  assert.deepEqual(await read("c2"), { npi: "", licenseNumber: "" });
+  assert.deepEqual(await read("c2"), { npi: "", ein: "", licenseNumber: "" });
 });
 test("only organization administrator can read or update, not even elevated staff", async () => {
   for (const me of [null, patient, clinician, { ...clinician, role: "Subadministrator", grants: ["credentialing", "reports"] }, { ...clinician, role: "Administrator" }, { ...admin, uid: "" }]) {
@@ -57,7 +57,7 @@ test("rejects unsafe and invalid arguments without corrupting existing identifie
   await assert.rejects(clinicIdentifiersApi(admin, "POST", null, { clinic: "c1", npi: "", licenseNumber: "", actor: "spoof" }), { status: 400 });
   await assert.rejects(read("../c1"), { status: 400 });
   await assert.rejects(clinicIdentifiersApi(admin, "DELETE", new URLSearchParams({ clinic: "c1" })), { status: 405 });
-  assert.deepEqual(await read("c1"), { npi: "0123456789", licenseNumber: "SITE-FICTIONAL-PRIVATE" });
+  assert.deepEqual(await read("c1"), { npi: "0123456789", ein: "", licenseNumber: "SITE-FICTIONAL-PRIVATE" });
 });
 test("standard session data and record exports exclude identifiers irrespective of role", async () => {
   for (const me of [admin, clinician, patient]) {
@@ -80,4 +80,14 @@ test("private modal is excluded from printing and uses dedicated authenticated r
   assert.match(server, /const me = await session\(req\);\s+if \(path === "\/api\/clinic-identifiers"/);
   assert.match(server, /if \(path === "\/api\/clinic-identifiers"\) return clinicIdentifiersApi\(me,/);
   assert.match(server, /"Cache-Control": "no-store"/);
+});
+
+test("EIN/TIN is optional, validated and normalized; admin can list all clinics", async () => {
+  await clinicIdentifiersApi(admin, "POST", null, { clinic: "c1", npi: "", ein: "123456789", licenseNumber: "" });
+  assert.equal((await read("c1")).ein, "12-3456789");
+  await assert.rejects(clinicIdentifiersApi(admin, "POST", null, { clinic: "c1", npi: "", ein: "12-34", licenseNumber: "" }), { status: 400 });
+  await clinicIdentifiersApi(admin, "POST", null, { clinic: "c1", npi: "0123456789", licenseNumber: "L-1" });
+  assert.equal((await read("c1")).ein, "12-3456789");
+  const all = await clinicIdentifiersApi(admin, "GET", new URLSearchParams({ clinic: "all" }), null);
+  assert.ok(all.clinics.some(x => x.clinic === "c1" && x.ein === "12-3456789"));
 });
