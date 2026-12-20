@@ -231,6 +231,7 @@
     "signedForms",
     "noteArchive",
     "templates",
-    "smsLog"
+    "smsLog",
+    "stockCounts"
   ]
 }
