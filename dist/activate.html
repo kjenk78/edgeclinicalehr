@@ -38,7 +38,8 @@
 "use strict";
 (async () => {
   const q = new URLSearchParams(location.search);
-  const code = q.get("oobCode") || "";
+  let code = q.get("oobCode") || "";
+  const setupToken = q.get("setup") || "";
   const reset = q.get("mode") === "reset";
   const as = ["staff", "patient", "admin"].includes(q.get("as")) ? q.get("as") : "staff";
   document.getElementById("heading").textContent = reset ? "Reset your password" : "Set up your account";
@@ -48,6 +49,15 @@
   const show = (text, error = false) => { msg.textContent = text; msg.className = "msg" + (error ? " error" : ""); };
   const expired = () => { intro.innerHTML = ""; intro.append(reset ? "This reset link has expired or was already used. " : "This setup link has expired or was already used. ");
     const a = document.createElement("a"); a.href = "/#" + as + "-login"; a.textContent = reset ? "Request a new reset email" : "Go to sign in and use \"Forgot your password?\" to get a new link"; intro.append(a); };
+  if (!code && setupToken) {
+    try {
+      const r = await fetch("/api/setup-link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: setupToken }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 410) { expired(); return; }
+      if (!r.ok || !j.oobCode) { intro.textContent = j.error || j.message || "This setup link couldn't be opened. Try again in a moment."; return; }
+      code = j.oobCode;
+    } catch { intro.textContent = "This setup link couldn't be opened. Check your connection and try again."; return; }
+  }
   if (!code) { intro.textContent = "This page needs the link from your email."; return; }
   let email = "";
   try { email = (await EdgeAuth.checkCode(code)).email; }
