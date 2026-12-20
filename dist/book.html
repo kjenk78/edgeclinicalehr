@@ -46,7 +46,7 @@ canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;ba
 <body>
 <header>EdgeClinical EHR <small id="hdr">· Online booking</small></header>
 <main id="app"><section class="card"><p class="muted">Loading available times…</p></section></main>
-<script src="/booking-core.js"></script>
+<script src="/booking-core.js"></script><script src="/photo-id.js"></script>
 <script>
 {
 const slug = (location.pathname.split("/").filter(Boolean)[1] || "").toLowerCase();
@@ -109,7 +109,12 @@ function render() {
     $("bk").disabled = true; $("bk").textContent = "Booking\u2026";
     try {
       const r = await post("/api/public-book/book", body);
-      app.innerHTML = '<section class="card"><h1>You\u2019re booked</h1><p class="ok">' + esc(r.type) + ' with ' + esc(r.provider) + '</p><div class="sum"><div><span>When</span><strong>' + esc(fmtD(r.date)) + ', ' + fmtT(r.time) + ' \u2013 ' + fmtT(r.end) + '</strong></div><div><span>Visit</span><strong>' + esc(r.mode) + '</strong></div><div><span>Clinic</span><strong>' + esc(r.clinic) + '</strong></div><div><span>Confirmation</span><strong>' + esc(r.confirmation) + '</strong></div></div>' + (r.formsSent ? '<p style="margin-top:14px">We sent you a secure link to complete your forms before the visit.</p>' : "") + '<p class="muted" style="margin-top:14px">To change or cancel, call ' + esc(info.clinic.name) + (info.clinic.phone ? " at " + esc(info.clinic.phone) : "") + '. You can close this page.</p></section>';
+      const booked = '<section class="card"><h1>You\u2019re booked</h1><p class="ok">' + esc(r.type) + ' with ' + esc(r.provider) + '</p><div class="sum"><div><span>When</span><strong>' + esc(fmtD(r.date)) + ', ' + fmtT(r.time) + ' \u2013 ' + fmtT(r.end) + '</strong></div><div><span>Visit</span><strong>' + esc(r.mode) + '</strong></div><div><span>Clinic</span><strong>' + esc(r.clinic) + '</strong></div><div><span>Confirmation</span><strong>' + esc(r.confirmation) + '</strong></div></div>' + (r.formsSent ? '<p style="margin-top:14px">We sent you a secure link to complete your forms before the visit.</p>' : "") + '<p class="muted" style="margin-top:14px">To change or cancel, call ' + esc(info.clinic.name) + (info.clinic.phone ? " at " + esc(info.clinic.phone) : "") + '. You can close this page.</p></section>';
+      const showBooked = extra => { app.innerHTML = booked + (extra || ""); };
+      if (r.photoToken && window.PhotoID) {
+        app.innerHTML = booked + '<div id="pid"></div>';
+        PhotoID.render($("pid"), { clinic: info.clinic.name, upload: image => post("/api/public-sign/photo-id", { token: r.photoToken, dob: body.dob, image }), done: ok => showBooked('<section class="card"><p class="' + (ok ? 'ok' : 'muted') + '">' + (ok ? 'Thank you. Your ID photo was saved to your chart.' : 'No problem. Please have your photo ID ready to show at the start of your video visit.') + '</p></section>') });
+      } else showBooked();
       window.scrollTo(0, 0);
     } catch (x) {
       if (x.status === 409) { try { info = await post("/api/public-book/info", { slug }); } catch {} st.time = ""; render(); const e2 = $("err"); }

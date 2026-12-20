@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync } from "node:fs";
-import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 
@@ -43,6 +43,7 @@ const assets = new Map([
   ["/edge-app.js", asset("edge-app.js", JS)],
   ["/health-history.js", asset("health-history.js", JS)],
   ["/wl-followup.js", asset("wl-followup.js", JS)],
+  ["/photo-id.js", asset("photo-id.js", JS)],
   ["/booking-core.js", asset("booking-core.js", JS)],
   ["/forms/New_Patient_Health_History_Weight_Loss.docx", asset("forms/New_Patient_Health_History_Weight_Loss.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")],
   ["/health", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
@@ -92,6 +93,7 @@ async function handleApi(req, path) {
   if (path === "/api/public-login/info" && req.method === "POST") return publicLoginInfo(await readBody(req, 2048), clientIp);
   if (path === "/api/public-book/info" && req.method === "POST") return publicBookInfo(await readBody(req, 4096), clientIp);
   if (path === "/api/public-book/book" && req.method === "POST") return publicBook(await readBody(req, 8192), clientIp);
+  if (path === "/api/public-sign/photo-id" && req.method === "POST") return photoIdViaLink(await readBody(req, 700000), clientIp);
   if (path === "/api/public-sign/intake" && req.method === "POST") return intakeViaLink(await readBody(req, 60000), clientIp);
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
