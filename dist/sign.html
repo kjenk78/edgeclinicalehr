@@ -44,13 +44,13 @@ canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;ba
     </form>
   </section>
 </main>
-<script src="/health-history.js"></script>
+<script src="/health-history.js"></script><script src="/wl-followup.js"></script>
 <script>
 {
 const token = location.pathname.split("/").filter(Boolean)[1] || "";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let dob = "", data = null, idx = 0, done = [], historyDone = false;
+let dob = "", data = null, idx = 0, done = [], historyDone = false, followupDone = false;
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -88,9 +88,27 @@ function showHistory() {
     catch (x) { fail(x.message); $("hhBtn").disabled = false; $("hhBtn").textContent = "Submit health history"; }
   });
 }
+function showFollowup() {
+  WLQ.injectCss();
+  const app = $("app");
+  app.innerHTML = '<section class="card"><p class="muted">' + esc(data.clinic.name) + '</p><h1>' + esc(WLQ.TITLE) + '</h1><p>A few quick questions about how treatment is going. Your care team will review them with you. You\u2019ll sign on the next screen.</p></section>' +
+    '<form id="wlqForm" novalidate><section class="card">' + WLQ.render() + '<div class="row"><button type="submit" id="wlqBtn">Continue to signature</button></div><p class="err" id="wlqErr" role="alert" hidden></p></section></form>';
+  window.scrollTo(0, 0);
+  $("wlqForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = $("wlqErr"), fail = m => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: "center" }); };
+    err.hidden = true;
+    const values = Object.fromEntries(new FormData(e.target));
+    const r = WLQ.collect(values); if (r.error) return fail(r.error);
+    $("wlqBtn").disabled = true; $("wlqBtn").textContent = "Saving\u2026";
+    try { const res = await post("/api/public-sign/followup", { token, dob, values }); followupDone = true; data.forms.push(res.request); idx = data.forms.length - 1; show(); window.scrollTo(0, 0); }
+    catch (x) { fail(x.message); $("wlqBtn").disabled = false; $("wlqBtn").textContent = "Continue to signature"; }
+  });
+}
 function show() {
   const app = $("app");
   if (data.needsHistory && (!data.forms.length || idx >= data.forms.length) && !historyDone) return showHistory();
+  if (data.needsFollowup && !followupDone && (!data.forms.length || idx >= data.forms.length)) return showFollowup();
   if (!data.forms.length) { app.innerHTML = '<section class="card"><h1>Nothing to sign</h1><p>There are no forms waiting for your signature. If you were expecting one, contact ' + esc(data.clinic.name) + '.</p></section>'; return; }
   if (idx >= data.forms.length) {
     app.innerHTML = '<section class="card"><h1>All set, ' + esc(data.patient.firstName) + '</h1><p class="ok">Thank you. Your ' + (data.forms.length ? "signed forms" : "") + (data.forms.length && historyDone ? " and " : "") + (historyDone ? "health history" : "") + ' were sent to ' + esc(data.clinic.name) + ' and saved to your chart.</p>' + (data.forms.length ? summary() : "") + '<p class="muted" style="margin-top:14px">You can close this page.</p></section>';
