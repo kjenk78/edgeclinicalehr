@@ -4,7 +4,7 @@ window.EdgeBulk=(()=>{
   const ref=name=>{
     const n=String(name??"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
     const hits=[
-      ["II",/\b(?:amphetamine|dextroamphetamine|lisdexamfetamine|methylphenidate|dexmethylphenidate|oxycodone|hydrocodone|morphine|hydromorphone|fentanyl|methadone)\b/],
+      ["II",/\b(?:adderall|amphetamine|dextroamphetamine|lisdexamfetamine|methylphenidate|dexmethylphenidate|oxycodone|hydrocodone|morphine|hydromorphone|fentanyl|methadone)\b/],
       ["III",/\b(?:testosterone|buprenorphine|ketamine)\b/],
       ["IV",/\b(?:phentermine|adipex p|lomaira|alprazolam|clonazepam|lorazepam|diazepam|temazepam|zolpidem|tramadol|modafinil|armodafinil)\b/],
       ["V",/\b(?:pregabalin|lacosamide)\b/]

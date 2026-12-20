@@ -15,7 +15,7 @@ const future="2099-01-01";
 const shipment={name:"Phentermine",strength:"Fictional tablet",supplier:"Test supplier",invoice:"TEST-01",manufacturer:"Test manufacturer",lotNumber:"TEST-LOT",ndc:"00000-0000-00",schedule:"IV",received,expiry:future,containers:1,unitsPerContainer:3000,physicalCount:3000};
 let lot;
 test("reference matches phentermine correctly; unknown remains unknown; role and disable controls",async()=>{
- assert.equal(referenceSchedule("Phentermine hydrochloride"),"IV");assert.equal(referenceSchedule("Adipex-P"),"IV");assert.equal(referenceSchedule("Unmatched product"),null);
+ assert.equal(referenceSchedule("Phentermine hydrochloride"),"IV");assert.equal(referenceSchedule("Adipex-P"),"IV");assert.equal(referenceSchedule("Adderall XR"),"II");assert.equal(referenceSchedule("Unmatched product"),null);
  await assert.rejects(get(sub,"c2"),{status:403});await assert.rejects(get(admin,"c3"),{status:403});await assert.rejects(get({kind:"patient",uid:"pat"}),{status:403});
  process.env.EDGE_BULK_PILOT="0";assert.equal((await get()).enabled,false);await assert.rejects(post("receive",shipment),{status:403});process.env.EDGE_BULK_PILOT="1";
 });
