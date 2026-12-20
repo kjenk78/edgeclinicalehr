@@ -371,14 +371,28 @@
     return "";
   }
   function filledCount(sec, v) { return sec.items.filter(function (it) { var x = v[it[1]]; if (v[it[1] + "_x"] && String(v[it[1] + "_x"]).trim()) return true; return it[0] !== "n" && (Array.isArray(x) ? x.length : x && typeof x === "object" ? Object.keys(x).some(function (q) { return x[q] && !/^\d+_0$/.test(q); }) : !!x); }).length; }
-  function render(psy, open) {
+  // opts.part: only that SOAP part ("S", "O", "A", "P" or "B"); opts.before[secId]: html placed first in a section.
+  function render(psy, open, opts) {
     var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
-    var v = psy.v || {}, last = "";
-    return tpl.sections.map(function (sec) {
-      var head = sec.part !== last ? '<h3 class="psy-part"><span class="soap-letter">' + (sec.part === "B" ? "$" : sec.part) + '</span>' + esc(PART_LABEL[sec.part]) + '</h3>' : ""; last = sec.part;
-      var c = filledCount(sec, v);
-      return head + '<details class="psy-sec" data-psy-sec="' + sec.id + '"' + (open && open[sec.id] ? " open" : "") + '><summary>' + esc(sec.h) + '<span class="muted"> ' + (c ? c + " documented" : "") + '</span></summary><div class="psy-body">' + sec.items.map(function (it) { return itemHtml(it, v); }).join("") + '</div></details>';
-    }).join("");
+    opts = opts || {};
+    var v = psy.v || {}, before = opts.before || {};
+    return '<div class="psy-note">' + tpl.sections.filter(function (sec) { return !opts.part || sec.part === opts.part; }).map(function (sec) {
+      var c = filledCount(sec, v), pre = before[sec.id] || "";
+      return '<details class="psy-sec" data-psy-sec="' + sec.id + '"' + (open && open[sec.id] ? " open" : "") + '><summary>' + esc(sec.h) + '<span class="muted"> ' + (c ? c + " documented" : "") + '</span></summary><div class="psy-body">' + pre + sec.items.map(function (it) { return itemHtml(it, v); }).join("") + '</div></details>';
+    }).join("") + '</div>';
+  }
+  function hasPart(tplId, part) { var t = TEMPLATES[tplId]; return !!t && t.sections.some(function (s) { return s.part === part; }); }
+  // MDM from the template's problems / data / risk selections (two of three elements).
+  var LV = ["Straightforward", "Low", "Moderate", "High"];
+  function mdm(psy) {
+    var v = (psy && psy.v) || {}, pr = v.mdmProb || [], da = v.mdmData || [], ri = v.mdmRisk || [];
+    var P = 0; pr.forEach(function (x) { var l = /threat to life|severe/i.test(x) ? 3 : /multiple|exacerbation|progression|undiagnosed|uncertain|systemic/i.test(x) ? 2 : /stable chronic|acute uncomplicated/i.test(x) ? 1 : 0; if (l > P) P = l; });
+    var docs = da.filter(function (x) { return /notes|records|labs|studies|tests|results|imaging/i.test(x); }).length, hist = da.some(function (x) { return /historian/i.test(x); }), interp = da.some(function (x) { return /interpretation/i.test(x); }), disc = da.some(function (x) { return /discussion/i.test(x); });
+    var c1 = docs + (hist ? 1 : 0) >= 3, cats = (c1 ? 1 : 0) + (interp ? 1 : 0) + (disc ? 1 : 0);
+    var D = cats >= 2 ? 3 : (c1 || interp || disc) ? 2 : (docs >= 2 || hist) ? 1 : 0;
+    var R = 0; ri.forEach(function (x) { var l = /intensive|hospitali/i.test(x) ? 3 : /prescription|social determinants/i.test(x) ? 2 : /^low/i.test(x) ? 1 : 0; if (l > R) R = l; });
+    var any = pr.length || da.length || ri.length, lv = [P, D, R].sort(function (a, b) { return b - a; })[1];
+    return { level: any ? LV[lv] : "", parts: { problems: pr.length ? LV[P] : "", data: da.length ? LV[D] : "", risk: ri.length ? LV[R] : "" } };
   }
 
   // ---------- Capture ----------
@@ -425,6 +439,8 @@
       var body = sec.items.map(function (it) { return itemText(it, v); }).filter(Boolean);
       if (!body.length) return "";
       if (sec.id === "vs" || sec.id === "enc") return body.join("\n");
+      // One entry: no separate section heading. A lone table sits under the section heading without its own label.
+      if (body.length === 1) { var one = body[0], nl = one.indexOf(":\n"); return nl > 0 && one.indexOf("\n- ") > 0 ? sec.h + ":" + one.slice(nl + 1) : one; }
       return sec.h + ":\n" + body.join("\n");
     }).filter(Boolean).join("\n");
   }
@@ -452,10 +468,10 @@
     chart = chart || {};
     var meds = chart.meds || [];
     // Names only: doses and the full list print from the chart's medication reconciliation.
-    if (meds.length) { var g = {}; meds.slice(0, 6).forEach(function (m, i) { g[i + "_0"] = m.name || ""; }); v.meds = g; if (TEMPLATES[tplId].family !== "pc") filled.push("current medication names"); }
+    if (meds.length) { var g = {}; meds.slice(0, 6).forEach(function (m, i) { g[i + "_0"] = m.name || ""; }); v.meds = g; if (TEMPLATES[tplId].family === "psych") filled.push("current medication names"); }
     if (chart.screens && chart.screens.length) { v.screens = chart.screens.slice(); filled.push("screening results"); }
     common(tplId, chart, v, filled);
-    if (TEMPLATES[tplId].family === "pc") { delete v.meds; prefillPc(tplId, intake, chart, v, filled); return finish(tplId, v, filled); }
+    if (TEMPLATES[tplId].family !== "psych") { delete v.meds; prefillPc(tplId, intake, chart, v, filled); return finish(tplId, v, filled); }
     if (!a) return finish(tplId, v, filled);
     var Y = function (x) { return x === "Yes"; };
     if (tplId === "init") {
@@ -568,15 +584,15 @@
   }
   // Visit details and carry-forward from the last signed note of the same kind.
   function common(tplId, chart, v, filled) {
-    var fam = TEMPLATES[tplId].family, fu = tplId === "fu" || tplId === "pcfu", tele = chart.modality === "Telehealth";
-    if (chart.modality) v.modality = tele ? (tplId === "pcinit" ? "Telehealth" : "Video") : (fam === "pc" ? "In-person" : "In person");
-    if (chart.vitals && !tele) v.vsSrc = { init: "Clinic measured", fu: "Measured", pcinit: "Clinic measured", pcfu: "Clinic" }[tplId];
+    var fam = TEMPLATES[tplId].family, fu = /fu$/.test(tplId), tele = chart.modality === "Telehealth", pcfu = fu && fam !== "psych";
+    if (chart.modality) v.modality = tele ? (/^(pc|wm)init$/.test(tplId) ? "Telehealth" : "Video") : (fam === "psych" ? "In person" : "In-person");
+    if (chart.vitals && !tele) v.vsSrc = { init: "Clinic measured", fu: "Measured", pcinit: "Clinic measured", pcfu: "Clinic", wminit: "Clinic measured", wmfu: "Clinic" }[tplId];
     var meds = (chart.meds || []).slice(0, 4);
-    if (fu && meds.length) { var rg = {}; meds.forEach(function (m, i) { rg[i + "_0"] = m.name; var d = [m.strength, m.dose, m.route, m.frequency].filter(Boolean).join(" "); if (d && tplId === "pcfu") rg[i + "_1"] = d; }); v.rxT = rg; }
+    if (fu && meds.length) { var rg = {}; meds.forEach(function (m, i) { rg[i + "_0"] = m.name; var d = [m.strength, m.dose, m.route, m.frequency].filter(Boolean).join(" "); if (d && pcfu) rg[i + "_1"] = d; }); v.rxT = rg; }
     var last = chart.last; if (!fu || !last) return;
     var lv = last.v || {}, dx = last.dx || [];
     if (dx.length) { var g = {}; dx.slice(0, tplId === "fu" ? 3 : 4).forEach(function (d, i) { g[i + "_0"] = d[1] + " (" + d[0] + ")"; }); v[tplId === "fu" ? "dxT" : "probs"] = g; }
-    if (tplId === "pcfu") { if (last.date) v.lastVisit = last.date; if (lv.goals && typeof lv.goals === "string") v.goals = lv.goals; else if (lv.lifeD) v.goals = lv.lifeD; }
+    if (pcfu) { if (last.date) v.lastVisit = last.date; if (lv.goals && typeof lv.goals === "string") v.goals = lv.goals; else if (lv.lifeD) v.goals = lv.lifeD; }
     if (tplId === "fu") {
       ["rf", "pf", "monAP", "monMS", "monAD", "monCS", "int"].forEach(function (k) { if (Array.isArray(lv[k]) && lv[k].length) v[k] = lv[k].slice(); });
       if (lv.goals && typeof lv.goals === "object") { var gg = {}, n = 0, prevRows = last.tpl === "init" ? ["Symptoms", "Function", "Sleep", "Adherence", "Safety", "Individualized"] : null;
@@ -819,7 +835,7 @@
 
   function prefillPc(tplId, intake, chart, v, filled) {
     var a = intake && intake.pc, mp = function (list, table) { return mapList(list, table); };
-    if (tplId === "pcfu" || !a) return;
+    if (/fu$/.test(tplId) || !a) return;
     var has = function (k) { return Array.isArray(v[k]) ? v[k].length : !!v[k]; };
     var map1 = function (val, table) { return table[val] || ""; };
     add(v, "visit", ["New patient evaluation"]);
@@ -887,7 +903,7 @@
     filled.push("primary care intake");
   }
 
-  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: INIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" } };
+  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: INIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" }, wminit: { name: "Weight management initial evaluation", sections: PCINIT, family: "wm" }, wmfu: { name: "Weight management follow-up", sections: PCFU, family: "wm" } };
   var CSS = ".psy-note .psy-part{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:15px}.psy-note .psy-part .soap-letter{width:24px;height:24px;font-size:13px}" +
     ".psy-sec{border:1px solid #d7e1e7;border-radius:10px;margin:6px 0;background:#fbfcfd}.psy-sec>summary{cursor:pointer;padding:10px 14px;font-weight:650;list-style:none}.psy-sec>summary::-webkit-details-marker{display:none}.psy-sec>summary::before{content:'\\25B8';display:inline-block;margin-right:8px;transition:transform .15s}.psy-sec[open]>summary::before{transform:rotate(90deg)}" +
     ".psy-body{padding:4px 14px 14px;display:grid;gap:10px}.psy-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:start}.psy-lab{font-size:13px;font-weight:600;color:#33454f;padding-top:4px}" +
@@ -896,6 +912,6 @@
     ".psy-grid-wrap{overflow-x:auto}.psy-grid{border-collapse:collapse;width:100%;margin-top:4px;font-size:13px}.psy-grid th,.psy-grid td{border:1px solid #dde5ea;padding:3px 5px;text-align:left}.psy-grid thead th{background:#eef3f6;font-weight:600}.psy-grid tbody th{font-weight:500;white-space:nowrap;background:#f6f9fa}.psy-hint{margin:0;font-size:12.5px;color:#5c6f79}" +
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}";
 
-  var PN = { TEMPLATES: TEMPLATES, render: render, capture: capture, text: text, prefill: prefill, documented: documented, CSS: CSS };
+  var PN = { TEMPLATES: TEMPLATES, render: render, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS };
   if (typeof module !== "undefined" && module.exports) module.exports = PN; else root.PN = PN;
 })(typeof self !== "undefined" ? self : this);
