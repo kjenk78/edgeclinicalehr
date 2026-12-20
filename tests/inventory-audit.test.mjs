@@ -81,3 +81,19 @@ test("catalog separates exact package NDC and compounded manual products",async(
  await assert.rejects(save(sub,"stockItems",{...i,ndc:"01234-5678-8"}),{status:403});
  await save(sub,"stockItems",{...i,id:"compound",name:"Fictional compounded item",ndc:"",compounded:true});
 });
+test("staff override dispense before prescriber signature: reason, visit decision and pending attestation",async()=>{
+ await store.commit([record("stockLots",{clinic:"c1",id:"olot",item:"item",number:"O1",expiry:"2099-01-01"}),record("stockMoves",{clinic:"c1",id:"oreceipt",lot:"olot",kind:"Received",delta:20,reason:"Test invoice",at:"2026-12-20T12:00:00Z"}),record("staff",{clinic:"c1",id:"aide",name:"Test aide",role:"Medical assistant"})]);
+ const d={clinic:"c1",id:"od1",patient:"p1",encounter:"note",item:"item",lot:"olot",lotNumber:"O1",expiry:"2099-01-01",name:"Test tablets",strength:"Test",quantity:4,unit:"Tablet",dose:"test dose",route:"test route",frequency:"test instructions",indication:"test indication",provider:"Dr Example",date:"2026-12-20",override:true,overrideReason:"Patient waiting; prescriber in next visit",dispensedById:"clerkstaff",dispenseStaffConfirmed:true};
+ const m={clinic:"c1",id:"om1",lot:"olot",kind:"Visit dispense",delta:-4,reason:"Override supply",dispense:"od1",at:"2026-12-20T13:00:00Z"};
+ const post=(me,od={},om=m)=>saveRecords(me,{upserts:[{coll:"dispenses",item:{...d,...od}},{coll:"stockMoves",item:om}]});
+ await assert.rejects(post(clerk,{overrideReason:""}),{status:400});
+ await assert.rejects(post(clerk,{provider:"Unknown prescriber"}),{status:400});
+ await assert.rejects(post(clerk,{encounter:"missing"}),{status:400});
+ await assert.rejects(post(clerk,{},{...m,delta:-3}),{status:400});
+ await assert.rejects(post(clerk,{quantity:40},{...m,delta:-40}),{status:409});
+ await assert.rejects(post(clerk,{override:false}),{status:403});
+ await post(clerk);
+ const r=JSON.parse((await store.get("records","dispenses__od1")).data);
+ assert.equal(r.attestation.status,"Pending prescriber attestation");assert.equal(r.attestation.overrideByUid,"clerk");assert.equal(r.dispensedByName,"Test clerk");
+ await assert.rejects(post(clerk,{overrideReason:"Edited later"}),{status:403});
+});
