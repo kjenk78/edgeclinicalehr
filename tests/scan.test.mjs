@@ -1,0 +1,55 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import {readFileSync} from 'node:fs';
+process.env.EDGE_STORE='memory';
+process.env.EDGE_AUTH='mock';
+const {store}=await import('../lib/store.mjs');
+const {scanApi,DOCUMENT_TYPES}=await import('../lib/scan.mjs');
+const admin={kind:"admin",uid:"test-admin",role:"Administrator"};
+const front={kind:"staff",uid:"test-front",role:"Front desk",clinic:"c1"};
+const nurse={kind:"staff",uid:"test-nurse",role:"Nurse",clinic:"c1"};
+const patient={kind:"patient",uid:"test-patient",clinic:"c1",recordId:"p1"};
+const billing={kind:"staff",uid:"test-billing",role:"Billing",clinic:"c1"};
+const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO9ZxFAAAAAASUVORK5CYII=';
+const query=(c="c1",p="p1",id="")=>new URLSearchParams({clinic:c,patient:p,id});
+const upload=(ov={})=>({id:crypto.randomUUID(),clinic:"c1",patient:"p1",category:"Identification",confirmed:true,type:"image/png",data:png,source:"Workstation scanner",...ov});
+const run=(me,body)=>scanApi(me,"POST","save",new URLSearchParams(),body);
+const list=(me,c,p)=>scanApi(me,"GET","list",query(c,p),null);
+const seed=async(c,p,status="Active")=>store.commit([
+  {coll:"records",id:"clinics__"+c,fields:{data:JSON.stringify({id:c,access:{status}})}},
+  {coll:"records",id:"patients__"+p,fields:{clinic:c,data:JSON.stringify({id:p,clinic:c})}}
+]);
+await seed("c1","p1");await seed("c2","p2");await seed("c3","p3","Suspended");
+test("server document labels match exact existing document menu",()=>{
+  const src=readFileSync(new URL('../dist/workspace.html',import.meta.url),'utf8');
+  assert.deepEqual(JSON.parse(src.match(/const documentTypes=(\[[^;]+\]);/)[1]),DOCUMENT_TYPES);
+});
+test("front desk scans ID; nurse retrieves, category preserved, no bytes in index",async()=>{
+  const b=upload(),r=await run(front,b);assert.equal(r.doc.category,"Identification");
+  const rows=await list(nurse);assert.equal(rows.docs.length,1);assert.equal(rows.docs[0].id,b.id);assert.equal(rows.docs[0].data,undefined);
+  assert.equal((await scanApi(nurse,"GET","file",query("c1","p1",b.id))).data,png);
+  assert.equal((await store.get("records","patients__p1")).data,JSON.stringify({id:"p1",clinic:"c1"}));
+  assert.ok(await store.get("records","audit__scan-"+b.id));
+  assert.equal((await run(front,b)).alreadySaved,true);
+  await assert.rejects(run(front,{...b,category:"Insurance Card"}),{status:409});
+});
+test("all nine menu categories accepted, no blank or fabricated label",async()=>{
+ for(const category of DOCUMENT_TYPES)assert.equal((await run(front,upload({category}))).doc.category,category);
+ for(const category of ["","other","Identification<script>"])await assert.rejects(run(front,upload({category})),{status:400});
+});
+test("cross-clinic, wrong patient, billing, patient portal, suspended clinic denied",async()=>{
+ await assert.rejects(run(front,upload({clinic:"c2",patient:"p2"})),{status:403});
+ await assert.rejects(run(front,upload({patient:"p2"})),{status:404});
+ await assert.rejects(run(patient,upload()),{status:403});
+ await assert.rejects(list(patient),{status:403});
+ await assert.rejects(run(billing,upload()),{status:403});
+ await assert.rejects(run(admin,upload({clinic:"c3",patient:"p3"})),{status:403});
+ const r=await run(admin,upload({clinic:"c2",patient:"p2"}));await assert.rejects(scanApi(front,"GET","file",query("c1","p1",r.doc.id)),{status:404});
+});
+test("confirmation, content and size checks",async()=>{
+ for(const changes of [{confirmed:false},{type:"text/html"},{data:"PHI"},{type:"application/pdf"},{data:"A".repeat(900000)},{source:"unknown"}])await assert.rejects(run(front,upload(changes)),{status:400});
+});
+test("concurrent retries are idempotent",async()=>{
+ const b=upload(),r=await Promise.all([run(front,b),run(front,b)]);assert.equal(r[0].doc.id,r[1].doc.id);assert.equal((await list(front)).docs.filter(d=>d.id===b.id).length,1);
+});
