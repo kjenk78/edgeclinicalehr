@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync } from "node:fs";
-import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, intakeViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 
@@ -89,6 +89,7 @@ async function handleApi(req, path) {
     return runSmsReminders(true);
   }
   if (path === "/api/public-sign/followup" && req.method === "POST") return followupViaLink(await readBody(req, 16384), clientIp);
+  if (path === "/api/public-login/info" && req.method === "POST") return publicLoginInfo(await readBody(req, 2048), clientIp);
   if (path === "/api/public-book/info" && req.method === "POST") return publicBookInfo(await readBody(req, 4096), clientIp);
   if (path === "/api/public-book/book" && req.method === "POST") return publicBook(await readBody(req, 8192), clientIp);
   if (path === "/api/public-sign/intake" && req.method === "POST") return intakeViaLink(await readBody(req, 60000), clientIp);
@@ -132,6 +133,8 @@ const server = http.createServer(async (request, response) => {
   // Direct links that open a sign-in screen (share these with staff and patients).
   const SIGN_IN_LINKS = { "/clinic-sign-in": "staff", "/patient-sign-in": "patient", "/admin-sign-in": "admin" };
   if (path.replace(/\/+$/, "").toLowerCase() === "/contact") return send(302, Buffer.from("Opening contact form\n"), undefined, { "Location": "/#contact" });
+  const lm = path.match(/^\/login\/([a-z0-9-]{4,80})\/?$/i);
+  if (lm) return send(302, Buffer.from("Opening clinic sign in\n"), undefined, { "Location": "/?clinic=" + lm[1].toLowerCase() + "#staff-login" });
   const screen = SIGN_IN_LINKS[path.replace(/\/+$/, "").toLowerCase()];
   if (screen) return send(302, Buffer.from("Opening sign in\n"), undefined, { "Location": "/#" + screen + "-login" });
 

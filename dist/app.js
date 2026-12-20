@@ -116,6 +116,20 @@ menu.addEventListener("click",()=>{
 });
 nav.querySelectorAll("a,button").forEach(a=>a.addEventListener("click",closeMenu));
 
+// Clinic-specific staff sign-in link (/login/<code>): name the clinic on the sign-in screen.
+(() => {
+  const slug = new URLSearchParams(location.search).get("clinic");
+  if (!slug || !/^[a-z0-9-]{4,80}$/.test(slug)) return;
+  try { sessionStorage.setItem("edge.clinicSlug", slug); } catch {}
+  fetch("/api/public-login/info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug }) })
+    .then(r => r.ok ? r.json() : null).then(info => {
+      if (!info) return;
+      const t = document.getElementById("staff-login-title"), sub = t && t.nextElementSibling;
+      if (t) t.textContent = info.name + " sign in";
+      if (sub) sub.textContent = "Sign in to the " + info.name + " workspace.";
+      document.title = info.name + " · Staff sign in";
+    }).catch(() => {});
+})();
 const loginHash = {"#admin-login":"admin","#staff-login":"staff","#patient-login":"patient"};
 if (loginHash[location.hash]) openLogin(loginHash[location.hash]);
 
