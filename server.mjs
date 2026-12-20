@@ -10,6 +10,7 @@ import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
 import { csmdApi } from "./lib/csmd.mjs";
+import { bulkApi } from "./lib/bulk-inventory.mjs";
 
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -27,7 +28,7 @@ const mainStart = workspaceSource.lastIndexOf("<script>");
 if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart) +
-  '<script src="/edge-auth.js"></script><script src="/edge-scan.js"></script><script src="/edge-csmd.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-scan.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   workspaceSource.slice(mainStart + "<script>".length)
 );
 
@@ -45,6 +46,7 @@ const assets = new Map([
   ["/edge-app.js", asset("edge-app.js", JS)],
   ["/edge-scan.js", asset("edge-scan.js", JS)],
   ["/edge-csmd.js", asset("edge-csmd.js", JS)],
+  ["/edge-bulk.js", asset("edge-bulk.js", JS)],
   ["/downloads/EdgeClinical_Scan_Connector.zip", { ...asset("downloads/EdgeClinical_Scan_Connector.zip", "application/zip"), private:true }],
   ["/health-history.js", asset("health-history.js", JS)],
   ["/wl-followup.js", asset("wl-followup.js", JS)],
@@ -109,6 +111,7 @@ async function handleApi(req, path) {
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
+  if (path.startsWith("/api/bulk-inventory/") && ["GET","POST"].includes(req.method)) return bulkApi(me,req.method,path.slice("/api/bulk-inventory/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,32768):null);
   if (path.startsWith("/api/csmd/") && ["GET","POST"].includes(req.method)) return csmdApi(me,req.method,path.slice("/api/csmd/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
   if (path.startsWith("/api/scans/") && ["GET","POST"].includes(req.method)) return scanApi(me,req.method,path.slice("/api/scans/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,850000):null);
   if (path === "/api/session" && req.method === "GET") {
