@@ -376,10 +376,11 @@
     var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
     opts = opts || {};
     var v = psy.v || {}, before = opts.before || {};
-    return '<div class="psy-note">' + tpl.sections.filter(function (sec) { return !opts.part || sec.part === opts.part; }).map(function (sec) {
+    var html = tpl.sections.filter(function (sec) { return (!opts.part || sec.part === opts.part) && (!opts.only || opts.only.indexOf(sec.id) >= 0) && (!opts.skip || opts.skip.indexOf(sec.id) < 0); }).map(function (sec) {
       var c = filledCount(sec, v), pre = before[sec.id] || "";
       return '<details class="psy-sec" data-psy-sec="' + sec.id + '"' + (open && open[sec.id] ? " open" : "") + '><summary>' + esc(sec.h) + '<span class="muted"> ' + (c ? c + " documented" : "") + '</span></summary><div class="psy-body">' + pre + sec.items.map(function (it) { return itemHtml(it, v); }).join("") + '</div></details>';
-    }).join("") + '</div>';
+    }).join("");
+    return html ? '<div class="psy-note">' + html + '</div>' : "";
   }
   function hasPart(tplId, part) { var t = TEMPLATES[tplId]; return !!t && t.sections.some(function (s) { return s.part === part; }); }
   // MDM from the template's problems / data / risk selections (two of three elements).
@@ -432,10 +433,11 @@
     if (t === "sc") return (Array.isArray(x) ? x : []).map(function (r) { return [r.tool || "Screening", r.score].filter(Boolean).join(": ") + (r.interp ? " \u2014 " + r.interp : ""); }).join("\n");
     return "";
   }
-  function text(psy, part) {
+  function text(psy, part, opts) {
+    opts = opts || {};
     var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
     var v = psy.v || {};
-    return tpl.sections.filter(function (s) { return s.part === part; }).map(function (sec) {
+    return tpl.sections.filter(function (s) { return s.part === part && (!opts.only || opts.only.indexOf(s.id) >= 0) && (!opts.skip || opts.skip.indexOf(s.id) < 0); }).map(function (sec) {
       var body = sec.items.map(function (it) { return itemText(it, v); }).filter(Boolean);
       if (!body.length) return "";
       if (sec.id === "vs" || sec.id === "enc") return body.join("\n");
