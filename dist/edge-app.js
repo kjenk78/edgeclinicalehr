@@ -51,8 +51,12 @@ window.EdgeSync = (() => {
       if (!upserts.length && !deletes.length && !body.settings) { if (!failed) status(""); return; }
       status("Saving…");
       try {
-        await EdgeAuth.api("/api/records", { method: "POST", body: JSON.stringify(body) });
+        const result=await EdgeAuth.api("/api/records", { method: "POST", body: JSON.stringify(body) });
         baseline = next; failed = false;
+        for(const {coll,item} of result.inventoryRecords||[]){
+          const old=next.colls[coll]?.get(item.id), current=db[coll]?.find(x=>x.id===item.id);
+          if(current&&JSON.stringify(current)===old)accept(coll,item);
+        }
         status("All changes saved");
         setTimeout(() => { if (!saving && !failed) status(""); }, 2500);
       } catch (e) {

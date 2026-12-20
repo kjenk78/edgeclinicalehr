@@ -2,8 +2,8 @@
 window.EdgeInventoryAudit=(()=>{
   const $=id=>document.getElementById(id),h=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const columns={
-    inventory:[["name","Medication"],["strength","Strength"],["schedule","Recorded schedule"],["lot","Lot"],["expiry","Expiration"],["quantity","On hand"],["unit","Units"],["quarantine","Quarantine"]],
-    dispenses:[["date","Date"],["patient","Patient"],["name","Medication"],["strength","Strength"],["schedule","Recorded schedule"],["quantity","Qty"],["unit","Unit"],["lot","Lot"],["expiry","Expiry"],["prescriber","Prescriber"],["dispensedBy","Actual handoff"],["recordedBy","Recorded by"],["status","Status"],["id","Dispense ID"],["order","Order ID"]],
+    inventory:[["name","Medication"],["strength","Strength"],["ndc","Package NDC"],["productType","Product type"],["schedule","Recorded schedule"],["lot","Lot"],["expiry","Expiration"],["quantity","On hand"],["unit","Units"],["quarantine","Quarantine"]],
+    dispenses:[["date","Date"],["patient","Patient"],["name","Medication"],["strength","Strength"],["ndc","Package NDC"],["productType","Product type"],["schedule","Recorded schedule"],["quantity","Qty"],["unit","Unit"],["lot","Lot"],["expiry","Expiry"],["prescriber","Prescriber"],["dispensedBy","Actual handoff"],["recordedBy","Recorded by"],["status","Status"],["id","Dispense ID"],["order","Linked chart prescription ID"]],
     counts:[["at","Date"],["id","Count ID"],["status","Status"],["name","Medication"],["lot","Lot"],["expected","Expected"],["actual","Actual"],["variance","Variance"],["postedDelta","Posted adjustment"],["person","Counted/posted by"],["reason","Reason"],["note","Lot comment"]],
     movements:[["at","Date"],["name","Medication"],["lot","Lot"],["kind","Movement"],["delta","Change"],["before","Before"],["after","After"],["recordedBy","Recorded by"],["reason","Reason"]],
     labels:[["at","Date"],["dispense","Dispense ID"],["actorName","Requested by"],["role","Role"],["copies","Copies"],["size","Size"],["action","Action"]]};

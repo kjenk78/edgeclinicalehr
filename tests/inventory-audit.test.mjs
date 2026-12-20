@@ -39,15 +39,28 @@ test("manual and count adjustments restricted and explanations mandatory",async(
  await save(sub,"stockCounts",{...count,reason:"Test verification",postedAt:"2026-12-20T12:00:00Z"});
 });
 test("prescriber tied to encounter and actual handoff staff validated against clinic staff",async()=>{
- const d={clinic:"c1",id:"d1",patient:"p1",item:"item",lot:"lot",lotNumber:"L1",name:"Test tablets",quantity:5,unit:"Tablet",date:"2026-12-20",encounter:"note",provider:"Dr Example",dispensedById:"clerkstaff",dispenseStaffConfirmed:true};
- await assert.rejects(save(clinician,"dispenses",{...d,provider:"Forged prescriber"}),{status:400});
- await assert.rejects(save(clinician,"dispenses",{...d,dispensedById:"unavailable"}),{status:400});
- await assert.rejects(save(clinician,"dispenses",{...d,dispenseStaffConfirmed:false}),{status:400});
- await assert.rejects(save(clerk,"dispenses",d),{status:403});
+ const d={clinic:"c1",id:"d1",patient:"p1",item:"item",lot:"lot",lotNumber:"L1",expiry:"2099-01-01",name:"Test tablets",strength:"Test",quantity:5,unit:"Tablet",dose:"test dose",route:"test route",frequency:"test instructions",indication:"test indication",date:"2026-12-20",encounter:"note",provider:"Dr Example",dispensedById:"clerkstaff",dispenseStaffConfirmed:true,signIntent:true,rxOrder:"rx1",medication:"med1"};
+ const rx={id:"rx1",clinic:"c1",patient:"p1",encounter:"note",fulfillment:"stock",stockItem:"item",stockLot:"lot",stockQty:5,stockUnit:"Tablet",stockLotNumber:"L1",stockExpiry:"2099-01-01",quantity:"5 Tablet",refills:0,name:d.name,strength:d.strength,dose:d.dose,route:d.route,frequency:d.frequency,indication:d.indication,date:d.date,provider:d.provider,status:"Signed • dispensed onsite",dispenseId:d.id,chartMedication:d.medication,signIntent:true};
+ const pt={clinic:"c1",id:"p1",name:"Fictional patient",medications:[{id:"med1",stockSupplies:[{dispenseId:d.id,rxOrder:rx.id}]}]};
  const m={clinic:"c1",id:"m1",lot:"lot",kind:"Visit dispense",delta:-5,reason:"Test supply",dispense:"d1",at:"2026-12-20T13:00:00Z"};
- await saveRecords(clinician,{upserts:[{coll:"dispenses",item:d},{coll:"stockMoves",item:m}]});
+ const saveSupply=(me,overD={},overR={},overP=pt,overM=m)=>saveRecords(me,{upserts:[{coll:"dispenses",item:{...d,...overD}},{coll:"rxOrders",item:{...rx,...overR}},{coll:"patients",item:overP},{coll:"stockMoves",item:overM}]});
+ await assert.rejects(save(clinician,"dispenses",d),{status:400});
+ await assert.rejects(saveSupply(clinician,{provider:"Forged prescriber"}),{status:403});
+ await assert.rejects(saveSupply(clinician,{dispensedById:"unavailable"}),{status:400});
+ await assert.rejects(saveSupply(clinician,{dispenseStaffConfirmed:false}),{status:400});
+ await assert.rejects(saveSupply(clinician,{signIntent:false}),{status:400});
+ await assert.rejects(saveSupply(clinician,{}, {stockQty:6}),{status:400});
+ await assert.rejects(saveSupply(clinician,{}, {},{...pt,medications:[]}),{status:400});
+ await assert.rejects(saveSupply(clinician,{}, {},pt,{...m,delta:-6}),{status:400});
+ await assert.rejects(saveSupply(clerk),{status:403});
+ await assert.rejects(saveSupply(admin),{status:403});
+ const saved=await saveSupply(clinician,{}, {signedBy:"Spoofed",signedAt:"1900-01-01"});
  const r=JSON.parse((await store.get("records","dispenses__d1")).data);assert.equal(r.prescriberStaffId,"clinician");assert.equal(r.dispensedByName,"Test clerk");assert.equal(r.recordedByUid,"clin");
+ const order=JSON.parse((await store.get("records","rxOrders__rx1")).data);assert.equal(order.signedBy,"Dr Example");assert.equal(order.stockAttestation.uid,"clin");assert.equal(order.stockAttestation.staffId,"clinician");assert.notEqual(order.signedAt,"1900-01-01");assert.equal(order.dispenseId,r.id);assert.equal(saved.inventoryRecords.length,2);
+ await assert.rejects(save(clinician,"rxOrders",{...order,dose:"Changed"}),{status:403});
+ await assert.rejects(saveRecords(admin,{deletes:[{coll:"rxOrders",id:"rx1"}]}),{status:403});
  await assert.rejects(save(admin,"dispenses",{...d,quantity:2}),{status:403});
+ await assert.rejects(save(clinician,"stockMoves",{...m,id:"duplicate-move"}),{status:409});
 });
 test("label request by authenticated staff separate from handoff and reports scope enforced",async()=>{
  await inventoryApi(clerk,"POST","label",new URLSearchParams(),{clinic:"c1",dispense:"d1",copies:1,size:"4x2"});
@@ -56,4 +69,13 @@ test("label request by authenticated staff separate from handoff and reports sco
  await assert.rejects(inventoryApi(clerk,"GET","report",qs),{status:403});
  await assert.rejects(inventoryApi(patient,"GET","report",qs),{status:403});
  await assert.rejects(inventoryApi(sub,"GET","report",new URLSearchParams({clinic:"c2",from:"2026-01-01",to:"2099-01-01"})),{status:403});
+});
+
+test("catalog separates exact package NDC and compounded manual products",async()=>{
+ const i={clinic:"c1",id:"itemNdc",name:"Fictional NDC product",strength:"Test",unit:"Tablet",ndc:"01234-5678-9",compounded:false};
+ await assert.rejects(save(sub,"stockItems",{...i,compounded:true}),{status:400});
+ await assert.rejects(save(sub,"stockItems",{...i,ndc:"01234567890"}),{status:400});
+ await save(sub,"stockItems",i);
+ await assert.rejects(save(sub,"stockItems",{...i,ndc:"01234-5678-8"}),{status:403});
+ await save(sub,"stockItems",{...i,id:"compound",name:"Fictional compounded item",ndc:"",compounded:true});
 });
