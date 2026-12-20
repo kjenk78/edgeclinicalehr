@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync } from "node:fs";
-import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, intakeViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, intakeViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 
@@ -41,6 +41,7 @@ const assets = new Map([
   ["/edge-auth.js", asset("edge-auth.js", JS)],
   ["/edge-app.js", asset("edge-app.js", JS)],
   ["/health-history.js", asset("health-history.js", JS)],
+  ["/wl-followup.js", asset("wl-followup.js", JS)],
   ["/forms/New_Patient_Health_History_Weight_Loss.docx", asset("forms/New_Patient_Health_History_Weight_Loss.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")],
   ["/health", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
   ["/healthz", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
@@ -89,6 +90,7 @@ async function handleApi(req, path) {
     return { me, db: await loadDb(me) };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
+  if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));
   if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));
   if (path === "/api/invite" && req.method === "POST") return invite(me, await readBody(req));
   if (path === "/api/sign" && req.method === "POST") return signForm(me, await readBody(req, 600000), { ip: String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), userAgent: req.headers["user-agent"] || "" });
