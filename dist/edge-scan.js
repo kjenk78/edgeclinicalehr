@@ -61,7 +61,7 @@ window.EdgeScan = (() => {
         const r=await EdgeAuth.api(origin+"list?"+q(ctx));
         if($(containerId)!==box||!ctx.valid())return;
         const docs=r.docs.filter(d=>filter==="All documents"||d.category===filter);
-        box.innerHTML=docs.map(d=>'<div class="file-row"><span aria-hidden="true">▤</span><div style="flex:1"><strong>'+h(d.name)+'</strong><div class="muted">'+h(d.category)+" · "+h(d.date)+" · "+Math.ceil(d.size/1024)+' KB · '+h(d.source)+'</div></div><button type="button" class="subtle-link" data-scan-download="'+h(d.id)+'">Download scan</button></div>').join("");
+        box.innerHTML=docs.map(d=>'<div class="file-row"><span aria-hidden="true">▤</span><div style="flex:1"><strong>'+h(d.name)+'</strong><div class="muted">'+h(d.category)+(d.ref?" · Ref "+h(d.ref):"")+" · "+h(d.date)+" · "+Math.ceil(d.size/1024)+' KB · '+h(d.source)+(ctx.inventory?" · "+h(d.by||""):"")+'</div></div><button type="button" class="subtle-link" data-scan-download="'+h(d.id)+'">Download scan</button></div>').join("");
         box.querySelectorAll("[data-scan-download]").forEach(b=>b.onclick=async()=>{
           if(!ctx.valid())return;
           b.disabled=true;
@@ -79,11 +79,11 @@ window.EdgeScan = (() => {
     const s={id:crypto.randomUUID(),saveId:crypto.randomUUID(),ctx,category:preset,fixedCategory:preset,files:[],urls:[],source:"File capture",busy:false,enabled:false};
     active=s;
     ctx.modal(preset?"Scan "+preset:"Scan document",
-      '<div id="edge-scan-modal" data-session="'+s.id+'"><div class="settings-card" style="margin-bottom:12px"><strong>'+h(ctx.name)+'</strong><div class="muted">DOB '+h(ctx.dob||"Not recorded")+' · Patient ID '+h(ctx.patient)+' · '+h(ctx.clinicName)+'</div></div>'+
-      '<label class="field"><span>Document type</span><select id="edge-scan-category" '+(preset?'disabled':'required')+'><option value="">Select document type</option>'+ctx.labels.map(v=>'<option '+(v===preset?"selected":"")+'>'+h(v)+'</option>').join("")+'</select></label>'+
+      '<div id="edge-scan-modal" data-session="'+s.id+'"><div class="settings-card" style="margin-bottom:12px"><strong>'+h(ctx.name)+'</strong><div class="muted">'+(ctx.inventory?h(ctx.clinicName)+' · clinic inventory file, not a patient chart':'DOB '+h(ctx.dob||"Not recorded")+' · Patient ID '+h(ctx.patient)+' · '+h(ctx.clinicName))+'</div></div>'+
+      '<label class="field"><span>Document type</span><select id="edge-scan-category" '+(preset?'disabled':'required')+'><option value="">Select document type</option>'+ctx.labels.map(v=>'<option '+(v===preset?"selected":"")+'>'+h(v)+'</option>').join("")+'</select></label>'+(ctx.inventory?'<label class="field" style="margin-top:10px"><span>Reference (PO, invoice, order form or tracking number)</span><input id="edge-scan-ref" maxlength="80" placeholder="e.g. PO 10482 or invoice INV-5531"></label>':'')+
       '<div class="heading-actions" style="margin:12px 0"><button type="button" class="btn" id="edge-scan-connect">Connect scanner folder</button>'+managerLink()+'<button type="button" class="btn primary" id="edge-scan-start" disabled>Scan page</button><button type="button" class="btn" id="edge-scan-pick" disabled>Add scanned file</button></div>'+
       '<input type="file" id="edge-scan-input" accept=".pdf,.jpg,.jpeg,.png" hidden multiple><p class="muted" id="edge-scan-message" role="status">Checking availability…</p><div id="edge-scan-preview" style="display:grid;gap:8px"></div>'+
-      '<label class="check" style="margin:12px 0"><input type="checkbox" id="edge-scan-confirm"> I verified the correct patient, document type and all pages.</label><button type="button" id="edge-scan-save" class="btn primary" disabled>Save to patient documents</button></div>',"","Close",true);
+      '<label class="check" style="margin:12px 0"><input type="checkbox" id="edge-scan-confirm"> '+(ctx.inventory?'I verified the document type, reference and all pages.':'I verified the correct patient, document type and all pages.')+'</label><button type="button" id="edge-scan-save" class="btn primary" disabled>'+(ctx.inventory?'Save to inventory documents':'Save to patient documents')+'</button></div>',"","Close",true);
     const category=$("edge-scan-category");
     category.onchange=()=>{s.category=category.value;s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;refresh(s)};
     $("edge-scan-confirm").onchange=()=>refresh(s);
@@ -228,11 +228,11 @@ window.EdgeScan = (() => {
       if(s.finalReviewed!==s.saveId){
         const u=URL.createObjectURL(from64(s.prepared.data,s.prepared.type));s.urls.push(u);
         $("edge-scan-preview").innerHTML='<div class="settings-card"><strong>Final file to save</strong>'+(s.prepared.type==="application/pdf"?'<iframe title="Review final PDF" sandbox src="'+u+'" style="height:320px;width:100%;border:1px solid #ddd"></iframe><a target="_blank" rel="noopener" href="'+u+'">Open final PDF for review</a>':'<img src="'+u+'" alt="Final scanned image" style="display:block;max-width:100%;max-height:320px;margin:auto">')+'</div>';
-        s.finalReviewed=s.saveId;$("edge-scan-confirm").checked=false;msg("edge-scan-message","Review the final compressed file, reconfirm and select Save to patient documents.");return;
+        s.finalReviewed=s.saveId;$("edge-scan-confirm").checked=false;msg("edge-scan-message","Review the final compressed file, reconfirm and select "+(s.ctx.inventory?"Save to inventory documents.":"Save to patient documents."));return;
       }
-      const r=await EdgeAuth.api(origin+"save",{method:"POST",body:JSON.stringify({id:s.saveId,clinic:s.ctx.clinic,patient:s.ctx.patient,category:s.category,source:s.source,type:s.prepared.type,data:s.prepared.data,confirmed:true})});
+      const r=await EdgeAuth.api(origin+"save",{method:"POST",body:JSON.stringify({id:s.saveId,clinic:s.ctx.clinic,patient:s.ctx.patient,category:s.category,source:s.source,type:s.prepared.type,data:s.prepared.data,confirmed:true,...(s.ctx.inventory?{ref:($("edge-scan-ref")?.value||"").trim()}:{})})});
       if(!usable(s))return;
-      const c=s.ctx;cleanup(s);c.saved(r.doc);c.toast(r.doc.category+" saved to patient documents.");
+      const c=s.ctx;cleanup(s);c.saved(r.doc);c.toast(r.doc.category+(c.inventory?" saved to inventory documents.":" saved to patient documents."));
     }catch(e){if(usable(s))msg("edge-scan-message",e.message||"Scan was not saved.")}
     finally{s.busy=false;refresh(s)}
   }
