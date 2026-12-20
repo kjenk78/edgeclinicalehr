@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const window={};
+vm.runInNewContext(read('dist/edge-scan.js'),{window});
+const pages=window.EdgeScan.batchPages;
+const id='37b1a676-0542-4ca5-9ba4-956614efd390';
+test('manager manifest maps ordered native batch to exact request-bound names',()=>{
+  assert.deepEqual(Array.from(pages(id,6,{v:2,count:3})),[1,2,3].map(n=>'scan-'+id+'-'+n+'.jpg'));
+  assert.equal(pages(id,1,{v:2,count:1}).length,1);
+  assert.equal(pages(id,6,{v:2,count:6}).length,6);
+});
+test('manifest rejects invalid jobs, versions, counts and page overflow',()=>{
+  for(const args of [
+    ['../other',6,{v:2,count:1}],[id,7,{v:2,count:1}],[id,0,{v:2,count:1}],[id,2,{v:2,count:3}],
+    [id,6,{v:1,count:2}],[id,6,{v:2,count:0}],[id,6,{v:2,count:1.5}],[id,6,{v:2,count:'1'}],
+    [id,6,null],[id,6,{v:2,count:NaN}]
+  ]) assert.throws(()=>pages(...args),/Invalid scanner result/);
+});
+test('native manifest cannot name arbitrary files',()=>{
+  assert.deepEqual(Array.from(pages(id,6,{v:2,count:2,files:['../sensitive.pdf','C:\\other.jpg']})),[1,2].map(n=>'scan-'+id+'-'+n+'.jpg'));
+});
+test('source package and chart use version 2 bridge without execution policy bypass',()=>{
+  const install=read('connector/Install.ps1'),native=read('connector/Scan.ps1'),manager=read('connector/Manager.ps1'),setup=read('connector/Setup.cmd'),common=read('connector/Common.ps1'),ui=read('dist/edge-scan.js');
+  assert.match(install,/"version":2/);assert.match(ui,/\[1,2\]\.includes\(config\.version\)/);
+  assert.match(native,/RequestValid/);assert.match(native,/\$version -eq 2/);assert.match(native,/v=2;count=\$published\.Count/);
+  assert.match(native,/Show\("Capture/);assert.match(manager,/Test connection/);assert.match(common,/WIA\.DeviceManager/);
+  assert.match(manager,/Start Scan Manager in the notification area/);
+  assert.doesNotMatch([install,native,manager,setup,common].join('\n'),/-ExecutionPolicy\s+Bypass/i);
+  assert.doesNotMatch(manager,/HttpListener|Start-BitsTransfer|Invoke-WebRequest/i);
+});

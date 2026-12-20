@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
+import { scanApi } from "./lib/scan.mjs";
 
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -25,7 +26,7 @@ const mainStart = workspaceSource.lastIndexOf("<script>");
 if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart) +
-  '<script src="/edge-auth.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-scan.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   workspaceSource.slice(mainStart + "<script>".length)
 );
 
@@ -41,6 +42,8 @@ const assets = new Map([
   ["/app.js", asset("app.js", JS)],
   ["/edge-auth.js", asset("edge-auth.js", JS)],
   ["/edge-app.js", asset("edge-app.js", JS)],
+  ["/edge-scan.js", asset("edge-scan.js", JS)],
+  ["/downloads/EdgeClinical_Scan_Connector.zip", { ...asset("downloads/EdgeClinical_Scan_Connector.zip", "application/zip"), private:true }],
   ["/health-history.js", asset("health-history.js", JS)],
   ["/wl-followup.js", asset("wl-followup.js", JS)],
   ["/booking-core.js", asset("booking-core.js", JS)],
@@ -96,6 +99,7 @@ async function handleApi(req, path) {
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
+  if (path.startsWith("/api/scans/") && ["GET","POST"].includes(req.method)) return scanApi(me,req.method,path.slice("/api/scans/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,850000):null);
   if (path === "/api/session" && req.method === "GET") {
     // Staff sign-ins also run the hourly new-patient form reminder sweep (no scheduler needed).
     if (me.kind !== "patient") runPacketReminders(false).catch(e => console.error("packet sweep", e.message));
