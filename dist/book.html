@@ -99,7 +99,7 @@ function render() {
     e.preventDefault();
     const err = $("err"), fail = m => { err.textContent = m; err.hidden = false; };
     err.hidden = true;
-    const body = { slug, typeId: st.type, provider: st.provider, mode: st.mode, date: st.date, time: st.time, name: $("nm").value.trim(), dob: $("dob").value, phone: $("ph").value.trim(), email: $("em").value.trim(), reason: $("rs").value.trim(), smsConsent: $("sms").checked, website: $("website").value };
+    const body = { slug, typeId: st.type, provider: st.provider, mode: st.mode, date: st.date, time: st.time, name: $("nm").value.trim(), dob: $("dob").value, phone: $("ph").value.trim(), email: $("em").value.trim(), reason: $("rs").value.trim(), smsConsent: $("sms").checked, website: $("website").value, tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || "") };
     if (body.name.split(/\s+/).length < 2) return fail("Enter your first and last name.");
     if (!body.dob) return fail("Enter your date of birth.");
     if (!body.phone && !body.email) return fail("Enter a mobile phone number or an email address.");
