@@ -182,7 +182,7 @@
       ["a", "locD", "Rationale and disposition"]] },
     { id: "rx", part: "P", h: "Pharmacotherapy", items: [
       ["c", "action", "Medication action", L("Continue|Initiate|Increase|Decrease|Discontinue|Taper|Cross-taper|Augment|Change formulation|Reconcile|Not indicated|Declined|Defer")],
-      ["g", "rxT", "Medication plan", ["Medication", "Action", "Dose/frequency", "Indication"], 5],
+      ["g", "rxT", "Medication plan", ["Medication", "Action", "Dose/frequency", "Indication"], 6],
       ["a", "titr", "Titration or taper instructions"],
       ["a", "rationale", "Clinical rationale"],
       ["c", "edu", "Medication education", L("Indication|Benefits|Common effects|Serious effects|Boxed warning if applicable|Alternatives|Untreated illness risks|Interactions|Adherence|Discontinuation|Pregnancy/lactation|Driving/sedation|Alcohol/substances|Questions addressed|Understanding|Agreed|Declined")],
@@ -194,7 +194,9 @@
       ["c", "monCS", "Controlled medication monitoring", L("BP/HR|Weight/appetite|Sleep|Cardiac history|PDMP reviewed|Agreement reviewed|Misuse/diversion|UDS if indicated|Safe storage|Refill expectations|Dependence/withdrawal|Overdose counseling")],
       ["t", "monD", "Monitoring schedule and rationale"],
       ["c", "tests", "Testing ordered", L("CBC|CMP|BMP|TSH/free T4|Lipids|A1c|B12|Folate|Vitamin D|Ferritin/iron|Lithium|Valproate|Carbamazepine|UDS|Pregnancy|ECG|Sleep study|Neuropsychological testing|Other|None indicated")],
-      ["t", "testsD", "Testing timing and indication"]] },
+      ["t", "testsD", "Testing timing and indication"],
+      ["c", "pcpLabs", "Labs requested from PCP", L("CBC|CMP|BMP|Lipid panel|A1c|TSH|Vitamin D|B12/folate|Iron/ferritin|Urinalysis|Lithium level|Valproate level|ECG|Other")],
+      ["t", "pcpLabsD", "PCP lab request: reason, timing and where results go"]] },
     { id: "ther", part: "P", h: "Psychotherapy and lifestyle", items: [
       ["c", "int", "Psychotherapy interventions", L("Supportive|CBT|DBT|Motivational interviewing|Solution-focused|Behavioral activation|Problem-solving|Mindfulness|Trauma-informed|Psychoeducation|Stress management|Relapse prevention|Coping skills|Sleep-focused|Family-focused|Referral|None provided")],
       ["t", "intMin", "Psychotherapy minutes and target symptoms"],
@@ -302,7 +304,7 @@
       ["a", "riskD", "Individualized risk rationale and mitigation"]] },
     { id: "rx", part: "P", h: "Medication management", items: [
       ["c", "action", "Medication action", L("Continue|Initiate|Increase|Decrease|Discontinue|Taper|Cross-taper|Augment|Defer|Patient declined")],
-      ["g", "rxT", "Medication plan", ["Medication", "Action / dose / frequency", "Indication / instructions"], 4],
+      ["g", "rxT", "Medication plan", ["Medication", "Action / dose / frequency", "Indication / instructions"], 6],
       ["a", "rationale", "Rationale, titration and alternatives"],
       ["c", "edu", "Education and shared decisions", L("Benefits|Risks/adverse effects|Alternatives|Interactions|Adherence|Boxed warning if applicable|Pregnancy/lactation if applicable|Patient questions addressed|Agreed|Declined")],
       ["t", "eduD", "Specific counseling"]] },
@@ -311,7 +313,9 @@
       ["c", "monMS", "Mood stabilizer monitoring", L("Drug level|Renal|Thyroid|Calcium|CBC|LFTs|Sodium|Rash precautions")],
       ["c", "monAD", "Antidepressant monitoring", L("Activation|Suicidality|Serotonin toxicity|Withdrawal|BP")],
       ["c", "monCS", "Controlled medication monitoring", L("BP/HR|Weight/appetite|PDMP reviewed|Agreement|UDS|Diversion risk|Safe storage")],
-      ["a", "monD", "Orders, monitoring interval and results follow-up"]] },
+      ["a", "monD", "Orders, monitoring interval and results follow-up"],
+      ["c", "pcpLabs", "Labs requested from PCP", L("CBC|CMP|BMP|Lipid panel|A1c|TSH|Vitamin D|B12/folate|Iron/ferritin|Urinalysis|Lithium level|Valproate level|ECG|Other")],
+      ["t", "pcpLabsD", "PCP lab request: reason, timing and where results go"]] },
     { id: "coord", part: "P", h: "Coordination, safety and disposition", items: [
       ["c", "nonpharm", "Nonpharmacologic treatment and coordination", L("Sleep hygiene|Exercise|Nutrition|Substance reduction|Coping skills|Therapy referral|PCP|Specialist|Collateral|Records requested")],
       ["t", "coordD", "Referrals and care coordination"],
@@ -589,8 +593,13 @@
     var fam = TEMPLATES[tplId].family, fu = /fu$/.test(tplId), tele = chart.modality === "Telehealth", pcfu = fu && fam !== "psych";
     if (chart.modality) v.modality = tele ? (/^(pc|wm)init$/.test(tplId) ? "Telehealth" : "Video") : (fam === "psych" ? "In person" : "In-person");
     if (chart.vitals && !tele) v.vsSrc = { init: "Clinic measured", fu: "Measured", pcinit: "Clinic measured", pcfu: "Clinic", wminit: "Clinic measured", wmfu: "Clinic" }[tplId];
-    var meds = (chart.meds || []).slice(0, 4);
-    if (fu && meds.length) { var rg = {}; meds.forEach(function (m, i) { rg[i + "_0"] = m.name; var d = [m.strength, m.dose, m.route, m.frequency].filter(Boolean).join(" "); if (d && pcfu) rg[i + "_1"] = d; }); v.rxT = rg; }
+    var meds = (chart.meds || []).slice(0, 6), rxIt = itemOf(tplId, "rxT");
+    if (meds.length && rxIt) {
+      var cols = rxIt[3], rg = {}, dc = -1, ic = -1;
+      cols.forEach(function (c, j) { if (j && dc < 0 && /dose/i.test(c)) dc = j; if (j && ic < 0 && /indication/i.test(c) && !/dose/i.test(c)) ic = j; });
+      meds.forEach(function (m, i) { rg[i + "_0"] = m.name; var d = [m.strength, m.dose, m.route, m.frequency].filter(Boolean).join(" "); if (d && dc > 0) rg[i + "_" + dc] = d; if (m.indication && ic > 0) rg[i + "_" + ic] = m.indication; });
+      v.rxT = rg; filled.push("current medications in the medication plan");
+    }
     var last = chart.last; if (!fu || !last) return;
     var lv = last.v || {}, dx = last.dx || [];
     if (dx.length) { var g = {}; dx.slice(0, tplId === "fu" ? 3 : 4).forEach(function (d, i) { g[i + "_0"] = d[1] + " (" + d[0] + ")"; }); v[tplId === "fu" ? "dxT" : "probs"] = g; }
@@ -728,12 +737,14 @@
       ["g", "probs", "Problem assessment", ["Problem", "Findings / differential / rationale"], 3]] },
     { id: "rx", part: "P", h: "Pharmacological management", items: [
       ["c", "action", "Medication action", L("Continue|Initiate|Increase|Decrease|Discontinue|Refill|Reconcile|No medication indicated|Defer pending evaluation")],
-      ["g", "rxT", "Medication plan", ["Medication", "Action", "Dose/frequency", "Indication"], 4],
+      ["g", "rxT", "Medication plan", ["Medication", "Action", "Dose/frequency", "Indication"], 6],
       ["t", "rxD", "Instructions and rationale"],
       ["c", "edu", "Medication counseling", L("Risks/benefits|Alternatives|Side effects|Interactions|Adherence|Questions addressed|Understanding demonstrated")]] },
     { id: "tests", part: "P", h: "Testing", items: [
       ["n", "Place lab, imaging and diagnostic orders in Orders below so they are tracked; they print with the note."],
-      ["t", "testD", "Testing indication and timing"]] },
+      ["t", "testD", "Testing indication and timing"],
+      ["c", "pcpLabs", "Labs requested from PCP", L("CBC|CMP|BMP|Lipid panel|A1c|TSH|Vitamin D|B12/folate|Iron/ferritin|Urinalysis|Lithium level|Valproate level|ECG|Other")],
+      ["t", "pcpLabsD", "PCP lab request: reason, timing and where results go"]] },
     { id: "chronic", part: "P", h: "Chronic disease management", items: [
       ["c", "htn", "Hypertension", L("Home BP|DASH|Sodium reduction|Medication management|Individualized BP goal")], ["t", "bpGoal", "BP goal"],
       ["c", "dm", "Diabetes/prediabetes", L("Glycemic monitoring|A1c goal|Diet counseling|Hypoglycemia education|Foot exam|Retinal referral|Renal monitoring|Medication management")], ["t", "a1cGoal", "A1c goal"],
@@ -811,11 +822,13 @@
       ["a", "ddx", "Differential diagnosis and rationale"]] },
     { id: "rx", part: "P", h: "Medication management", items: [
       ["c", "action", "Medication action", L("Continue medication|Start|Increase|Decrease|Stop|Refill|Defer")],
-      ["g", "rxT", "Medication plan", ["Medication", "Dose / route / frequency", "Action / indication"], 4],
+      ["g", "rxT", "Medication plan", ["Medication", "Dose / route / frequency", "Action / indication"], 6],
       ["c", "edu", "Counseling", L("Risks/benefits reviewed|Side effects discussed|Adherence counseling|Shared decision-making")]] },
     { id: "orders", part: "P", h: "Orders, lifestyle and prevention", items: [
       ["n", "Place lab, imaging and referral orders in Orders below so they are tracked; problem-by-problem plans go in Plan by problem."],
       ["t", "ordD", "Testing indication, timing and referrals"],
+      ["c", "pcpLabs", "Labs requested from PCP", L("CBC|CMP|BMP|Lipid panel|A1c|TSH|Vitamin D|B12/folate|Iron/ferritin|Urinalysis|Lithium level|Valproate level|ECG|Other")],
+      ["t", "pcpLabsD", "PCP lab request: reason, timing and where results go"],
       ["c", "life", "Lifestyle", L("Nutrition|Exercise|Tobacco cessation|Alcohol counseling|Sleep|Home BP/glucose monitoring")],
       ["t", "goals", "Individualized goals"],
       ["c", "prevP", "Preventive care", L("Screenings reviewed|Vaccines reviewed|Orders placed|Deferred/declined")],
