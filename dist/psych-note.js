@@ -42,8 +42,8 @@
       ["t", "ocdD", "OCD details, onset, impact"],
       sx("eat", "Eating symptoms", "Restriction|Binge eating|Vomiting|Laxative misuse|Excessive exercise|Body image concerns|Fear of weight gain|Loss of control"),
       ["t", "eatD", "Eating details, onset, impact"],
-      sx("beh", "Behavior/personality symptoms", "Emotional dysregulation|Interpersonal instability|Fear of abandonment|Emptiness|Impulsivity|Anger|Aggression|Self-injury|Identity disturbance"),
-      ["t", "behD", "Behavior details, onset, impact"],
+      sx("pers", "Behavior/personality symptoms", "Emotional dysregulation|Interpersonal instability|Fear of abandonment|Emptiness|Impulsivity|Anger|Aggression|Self-injury|Identity disturbance"),
+      ["t", "persD", "Behavior details, onset, impact"],
       sx("cog", "Cognitive symptoms", "Short-term memory|Long-term memory|Word finding|Confusion|Disorientation|Executive dysfunction|Daily activity difficulties"),
       ["t", "cogD", "Cognitive details, onset, impact"]] },
     { id: "nv", part: "S", h: "Neurovegetative symptoms", items: [
@@ -88,11 +88,11 @@
       ["r", "rel", "Relationship status", L("Single|Partnered/married|Separated|Divorced|Widowed|Other")],
       ["r", "living", "Living situation", L("Alone|Partner|Family|Roommates|Assisted living|Unstable housing|Other")],
       ["r", "employ", "Employment", L("Full-time|Part-time|Self-employed|Student|Unemployed|Retired|Disabled")],
-      ["t", "edu", "Education and occupation"],
+      ["t", "eduOcc", "Education and occupation"],
       ["c", "dev", "Development", L("No delays reported|Delays|Learning difficulties|Special education|Childhood behavioral concerns|Not assessed")],
       ["r", "support", "Support", L("Strong|Adequate|Limited|Absent")],
       ["c", "stress", "Stressors", L("Work|School|Financial|Relationship|Family|Housing|Legal|Medical|Bereavement|Caregiving|None reported|Other")],
-      ["c", "trauma", "Trauma history", L("Childhood abuse/neglect|Physical abuse|Emotional abuse|Sexual abuse/assault|Domestic violence|Military trauma|Other|Denied|Deferred|Not assessed")],
+      ["c", "traumaHx", "Trauma history", L("Childhood abuse/neglect|Physical abuse|Emotional abuse|Sexual abuse/assault|Domestic violence|Military trauma|Other|Denied|Deferred|Not assessed")],
       ["a", "socialN", "Social history narrative"]] },
     { id: "sub", part: "S", h: "Substance use", items: [
       ["g", "subs", "Substance use", ["Substance", "Status", "Amount/frequency"], ["Alcohol", "Nicotine", "Cannabis/THC", "Cocaine", "Methamphetamine", "Nonprescribed opioids", "Nonprescribed benzodiazepines", "Nonprescribed stimulants", "Hallucinogens", "Kratom", "Other"], ["", "Denied", "Past", "Current"]],
@@ -152,7 +152,7 @@
       ["t", "labD", "Clinical implications of results"]] },
     { id: "dxa", part: "A", h: "Diagnostic assessment", items: [
       ["r", "dxStatus", "Diagnostic status", L("Established|New|Provisional|Clarification needed")],
-      ["r", "course", "Course", L("Stable|Improving|Partial response|Inadequately controlled|Worsening|Acute exacerbation|Partial remission|Full remission")],
+      ["r", "dxCourse", "Course", L("Stable|Improving|Partial response|Inadequately controlled|Worsening|Acute exacerbation|Partial remission|Full remission")],
       ["c", "ddx", "Differential considered", L("Mood|Bipolar|Anxiety|Trauma|Psychosis|Neurodevelopmental|Personality|Substance-induced|Medication-induced|Medical cause|Neurocognitive|Sleep-related|Adjustment|Other")],
       ["a", "ddxD", "Supporting and excluding findings"]] },
     { id: "form", part: "A", h: "Biopsychosocial formulation", items: [
@@ -178,7 +178,7 @@
       ["r", "acuteVR", "Acute violence risk", L("Low|Intermediate|High|Unable to determine")],
       ["a", "riskD", "Individualized risk rationale and mitigation"],
       ["n", "Risk designation requires individualized clinical judgment, not a screening score or checklist alone."],
-      ["c", "loc", "Level of care", L("Routine outpatient|Increased monitoring|IOP|PHP|Residential|Urgent crisis evaluation|ED evaluation|Inpatient evaluation")],
+      ["c", "lvl", "Level of care", L("Routine outpatient|Increased monitoring|IOP|PHP|Residential|Urgent crisis evaluation|ED evaluation|Inpatient evaluation")],
       ["a", "locD", "Rationale and disposition"]] },
     { id: "rx", part: "P", h: "Pharmacotherapy", items: [
       ["c", "action", "Medication action", L("Continue|Initiate|Increase|Decrease|Discontinue|Taper|Cross-taper|Augment|Change formulation|Reconcile|Not indicated|Declined|Defer")],
@@ -446,7 +446,7 @@
       if (!body.length) return "";
       if (sec.id === "vs" || sec.id === "enc") return body.join("\n");
       // One entry: no separate section heading. A lone table sits under the section heading without its own label.
-      if (body.length === 1) { var one = body[0], nl = one.indexOf(":\n"); return nl > 0 && one.indexOf("\n- ") > 0 ? sec.h + ":" + one.slice(nl + 1) : one; }
+      if (body.length === 1) { var one = body[0], nl = one.indexOf(":\n"), lab = one.slice(0, one.indexOf(":")).toLowerCase(); if (nl > 0 && one.indexOf("\n- ") > 0) return sec.h + ":" + one.slice(nl + 1); if (lab === sec.h.toLowerCase()) return one; }
       return sec.h + ":\n" + body.join("\n");
     }).filter(Boolean).join("\n");
   }
@@ -461,9 +461,9 @@
     trauma: { "Disturbing memories": "Intrusions", "Nightmares": "Nightmares", "Flashbacks": "Flashbacks", "Avoidance of reminders": "Avoidance", "Constantly on guard": "Hypervigilance", "Easily startled": "Startle", "Emotional numbness": "Numbing", "Feeling disconnected from self or surroundings": "Dissociation" },
     ocd: { "Unwanted repetitive thoughts": "Intrusive thoughts", "Intrusive thoughts": "Intrusive thoughts", "Excessive checking": "Checking", "Excessive cleaning or handwashing": "Washing", "Repetitive rituals": "Mental rituals", "Need for order or symmetry": "Ordering" },
     psy: { "Hearing voices or sounds others do not hear": "Auditory hallucinations", "Seeing things others do not see": "Visual", "Feeling watched or followed": "Paranoia", "Difficulty organizing thoughts": "Disorganized thought/behavior" },
-    beh: { "Anger or aggression": "Anger", "Difficulty controlling emotions": "Emotional dysregulation", "Mood swings": "Emotional dysregulation" }
+    pers: { "Anger or aggression": "Anger", "Difficulty controlling emotions": "Emotional dysregulation", "Mood swings": "Emotional dysregulation" }
   };
-  var GROUP_OF = { mood: ["dep", "beh"], anxiety: ["anx"], attention: ["adhd"], elevated: ["man"], trauma: ["trauma"], ocd: ["ocd"], perception: ["psy"], otherSx: ["beh"] };
+  var GROUP_OF = { mood: ["dep", "pers"], anxiety: ["anx"], attention: ["adhd"], elevated: ["man"], trauma: ["trauma"], ocd: ["ocd"], perception: ["psy"], otherSx: ["pers"] };
   var DETAIL_OF = { mood: "depD", anxiety: "anxD", attention: "adhdD", elevated: "manD", trauma: "traumaD", ocd: "ocdD", perception: "psyD" };
   function add(v, k, vals) { v[k] = v[k] || []; [].concat(vals).forEach(function (x) { if (x && v[k].indexOf(x) < 0) v[k].push(x); }); }
   function mapList(list, table) { var out = []; (list || []).forEach(function (x) { var m = table[x]; if (m) out = out.concat(m); }); return out; }
@@ -490,8 +490,8 @@
         GROUP_OF[grp].forEach(function (k) { var m = mapList(list, MAP[k] || {}); if (m.length) add(v, k, m); });
         var dk = DETAIL_OF[grp]; if (dk) v[dk] = "Endorsed on intake: " + list.join(", ").toLowerCase() + ".";
       });
-      var other = (sx.otherSx || []).filter(function (x) { return !MAP.beh[x]; });
-      if (other.length || a.sxOther) v.behD = ["Other concerns on intake: " + other.join(", ").toLowerCase(), a.sxOther].filter(function (x) { return x && !/: $/.test(x); }).join(". ");
+      var other = (sx.otherSx || []).filter(function (x) { return !MAP.pers[x]; });
+      if (other.length || a.sxOther) v.persD = ["Other concerns on intake: " + other.join(", ").toLowerCase(), a.sxOther].filter(function (x) { return x && !/: $/.test(x); }).join(". ");
       if ((sx.otherSx || []).indexOf("Disordered eating") >= 0) v.eatD = "Disordered eating endorsed on intake; assess details.";
       if ((sx.otherSx || []).indexOf("Memory difficulties") >= 0) v.cogD = "Memory difficulties endorsed on intake; assess details.";
       add(v, "sleep", mapList(a.sleep, { "Difficulty falling asleep": "Initial insomnia", "Difficulty staying asleep": "Middle insomnia", "Waking too early": "Early awakening", "Excessive sleeping": "Hypersomnia", "Daytime fatigue": "Daytime somnolence", "Nightmares": "Nightmares", "No sleep concerns": "Adequate" }));
@@ -536,13 +536,13 @@
       v.rel = { "Married/partnered": "Partnered/married" }[a.relationship] || a.relationship || "";
       v.living = { "With spouse or partner": "Partner", "With family": "Family", "With roommates": "Roommates" }[a.living] || a.living || "";
       v.employ = a.employment || "";
-      v.edu = [a.education, a.occupation].filter(Boolean).join("; ");
+      v.eduOcc = [a.education, a.occupation].filter(Boolean).join("; ");
       var dv = []; if (a.development === "No") dv.push("No delays reported"); if (Y(a.development)) dv.push("Delays"); if (Y(a.specialEd)) dv.push("Special education"); if (dv.length) v.dev = dv;
       v.support = { Yes: "Adequate", Limited: "Limited", No: "Absent" }[a.support] || "";
       add(v, "stress", mapList(a.stressors, { "Financial": "Financial", "Employment": "Work", "Academic": "School", "Relationship": "Relationship", "Family conflict": "Family", "Housing": "Housing", "Legal": "Legal", "Grief or loss": "Bereavement", "Caregiver responsibilities": "Caregiving", "Medical": "Medical", "Other": "Other" }));
       if (!v.stress.length) delete v.stress;
-      add(v, "trauma", mapList(a.trauma, { "Childhood abuse or neglect": "Childhood abuse/neglect", "Physical abuse": "Physical abuse", "Emotional abuse": "Emotional abuse", "Sexual abuse or assault": "Sexual abuse/assault", "Domestic violence": "Domestic violence", "Military-related trauma": "Military trauma", "Serious accident or injury": "Other", "Unexpected or traumatic loss": "Other", "Other trauma": "Other", "None": "Denied", "Prefer to discuss privately": "Deferred" }));
-      if (!v.trauma.length) delete v.trauma;
+      add(v, "traumaHx", mapList(a.trauma, { "Childhood abuse or neglect": "Childhood abuse/neglect", "Physical abuse": "Physical abuse", "Emotional abuse": "Emotional abuse", "Sexual abuse or assault": "Sexual abuse/assault", "Domestic violence": "Domestic violence", "Military-related trauma": "Military trauma", "Serious accident or injury": "Other", "Unexpected or traumatic loss": "Other", "Other trauma": "Other", "None": "Denied", "Prefer to discuss privately": "Deferred" }));
+      if (!v.traumaHx.length) delete v.traumaHx;
       var soc = [a.stressorsOther && "Other stressors: " + a.stressorsOther, Y(a.dependents) && "Has dependents", a.feelSafe && a.feelSafe !== "Yes" && "Feels safe at home and in relationships: " + a.feelSafe.toLowerCase()].filter(Boolean);
       if (soc.length) v.socialN = soc.join(". ") + "." + when;
       var sg = {}, rowsS = ["Alcohol", "Nicotine", "Cannabis/THC", "Cocaine", "Methamphetamine", "Nonprescribed opioids", "Nonprescribed benzodiazepines", "Nonprescribed stimulants", "Hallucinogens", "Kratom", "Other"];
