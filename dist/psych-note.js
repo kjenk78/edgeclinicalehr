@@ -335,7 +335,6 @@
       ["c", "attest", "Provider attestation", ["I attest that the selected findings and narrative accurately reflect the assessment and services performed."]]] }
   ];
 
-  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: INIT }, fu: { name: "Psychiatric follow-up", sections: FU } };
   var PART_LABEL = { S: "Subjective", O: "Objective", A: "Assessment", P: "Plan", B: "Coding and attestation" };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -351,7 +350,7 @@
       var sel = t === "c" ? (Array.isArray(val) ? val : []) : [val];
       return '<div class="psy-row"><span class="psy-lab">' + esc(label) + '</span><div class="psy-opts">' + it[3].map(function (o) {
         return '<label class="psy-opt"><input type="' + (t === "c" ? "checkbox" : "radio") + '" name="psy_' + k + '" value="' + esc(o) + '"' + (sel.indexOf(o) >= 0 ? " checked" : "") + (t === "r" ? ' data-psy-radio="1"' : "") + '><span>' + esc(o) + '</span></label>';
-      }).join("") + '</div></div>';
+      }).join("") + (k === "attest" ? "" : '<input class="psy-other" name="psyx_' + k + '" value="' + esc(v[k + "_x"] || "") + '" maxlength="500" placeholder="Other / details (optional)" aria-label="' + esc(label) + ' — other or details">') + '</div></div>';
     }
     if (t === "g") {
       var cols = it[3], rows = rowsOf(it), choice = it[5], g = val || {};
@@ -371,7 +370,7 @@
     }
     return "";
   }
-  function filledCount(sec, v) { return sec.items.filter(function (it) { var x = v[it[1]]; return it[0] !== "n" && (Array.isArray(x) ? x.length : x && typeof x === "object" ? Object.keys(x).some(function (q) { return x[q] && !/^\d+_0$/.test(q); }) : !!x); }).length; }
+  function filledCount(sec, v) { return sec.items.filter(function (it) { var x = v[it[1]]; if (v[it[1] + "_x"] && String(v[it[1] + "_x"]).trim()) return true; return it[0] !== "n" && (Array.isArray(x) ? x.length : x && typeof x === "object" ? Object.keys(x).some(function (q) { return x[q] && !/^\d+_0$/.test(q); }) : !!x); }).length; }
   function render(psy, open) {
     var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
     var v = psy.v || {}, last = "";
@@ -389,6 +388,7 @@
     tpl.sections.forEach(function (sec) {
       sec.items.forEach(function (it) {
         var t = it[0], k = it[1];
+        if (t === "c" || t === "r") { var ox = form.querySelector('[name="psyx_' + k + '"]'); if (ox) v[k + "_x"] = ox.value; }
         if (t === "c") v[k] = Array.prototype.map.call(form.querySelectorAll('[name="psy_' + k + '"]:checked'), function (e) { return e.value; });
         else if (t === "r") { var e = form.querySelector('[name="psy_' + k + '"]:checked'); v[k] = e ? e.value : ""; }
         else if (t === "t" || t === "a") { var x = form.querySelector('[name="psy_' + k + '"]'); if (x) v[k] = x.value; }
@@ -402,8 +402,10 @@
   function clean(s) { return String(s || "").trim().replace(/\s*\n\s*/g, " "); }
   function itemText(it, v) {
     var t = it[0], k = it[1], label = it[2], x = v[k];
-    if (t === "c") return Array.isArray(x) && x.length ? (k === "attest" ? "Provider attestation: " + x[0] : label + ": " + x.join(", ")) : "";
-    if (t === "r" || t === "t" || t === "a") return clean(x) ? label + ": " + clean(x) : "";
+    var other = (t === "c" || t === "r") ? clean(v[k + "_x"]) : "";
+    if (t === "c") { var parts = (Array.isArray(x) ? x : []).slice(); if (k === "attest") return parts.length ? "Provider attestation: " + parts[0] : ""; if (other) parts.push(other); return parts.length ? label + ": " + parts.join(", ") : ""; }
+    if (t === "r") { var rv = [clean(x), other].filter(Boolean).join(", "); return rv ? label + ": " + rv : ""; }
+    if (t === "t" || t === "a") return clean(x) ? label + ": " + clean(x) : "";
     if (t === "g") {
       var cols = it[3], rows = rowsOf(it), g = x || {}, lines = [];
       rows.forEach(function (r, i) {
@@ -450,9 +452,11 @@
     chart = chart || {};
     var meds = chart.meds || [];
     // Names only: doses and the full list print from the chart's medication reconciliation.
-    if (meds.length) { var g = {}; meds.slice(0, 6).forEach(function (m, i) { g[i + "_0"] = m.name || ""; }); v.meds = g; filled.push("current medication names"); }
+    if (meds.length) { var g = {}; meds.slice(0, 6).forEach(function (m, i) { g[i + "_0"] = m.name || ""; }); v.meds = g; if (TEMPLATES[tplId].family !== "pc") filled.push("current medication names"); }
     if (chart.screens && chart.screens.length) { v.screens = chart.screens.slice(); filled.push("screening results"); }
-    if (!a) return { v: v, filled: filled };
+    common(tplId, chart, v, filled);
+    if (TEMPLATES[tplId].family === "pc") { delete v.meds; prefillPc(tplId, intake, chart, v, filled); return finish(tplId, v, filled); }
+    if (!a) return finish(tplId, v, filled);
     var Y = function (x) { return x === "Yes"; };
     if (tplId === "init") {
       v.duration = a.onset ? "Began " + a.onset.charAt(0).toLowerCase() + a.onset.slice(1) + when : "";
@@ -548,14 +552,346 @@
       if (pr.length) v.prefs = pr.join(". ");
       filled.push("psychiatric intake");
     }
-    Object.keys(v).forEach(function (k) { if (v[k] === "" || (Array.isArray(v[k]) && !v[k].length)) delete v[k]; });
+    return finish(tplId, v, filled);
+  }
+  function itemOf(tplId, k) { var hit = null; TEMPLATES[tplId].sections.forEach(function (s) { s.items.forEach(function (it) { if (it[1] === k && it[0] !== "n") hit = it; }); }); return hit; }
+  // Keep only values this template can show, so nothing hidden ends up in the note.
+  function finish(tplId, v, filled) {
+    Object.keys(v).forEach(function (k) {
+      var it = itemOf(tplId, /_x$/.test(k) ? k.slice(0, -2) : k); if (!it) { delete v[k]; return; }
+      if (/_x$/.test(k)) { if (!String(v[k] || "").trim()) delete v[k]; return; }
+      if (it[0] === "c") v[k] = [].concat(v[k]).filter(function (x) { return it[3].indexOf(x) >= 0; });
+      if (it[0] === "r" && it[3].indexOf(v[k]) < 0) v[k] = "";
+      if (v[k] === "" || v[k] == null || (Array.isArray(v[k]) && !v[k].length) || (typeof v[k] === "object" && !Array.isArray(v[k]) && !Object.keys(v[k]).length)) delete v[k];
+    });
     return { v: v, filled: filled };
   }
+  // Visit details and carry-forward from the last signed note of the same kind.
+  function common(tplId, chart, v, filled) {
+    var fam = TEMPLATES[tplId].family, fu = tplId === "fu" || tplId === "pcfu", tele = chart.modality === "Telehealth";
+    if (chart.modality) v.modality = tele ? (tplId === "pcinit" ? "Telehealth" : "Video") : (fam === "pc" ? "In-person" : "In person");
+    if (chart.vitals && !tele) v.vsSrc = { init: "Clinic measured", fu: "Measured", pcinit: "Clinic measured", pcfu: "Clinic" }[tplId];
+    var meds = (chart.meds || []).slice(0, 4);
+    if (fu && meds.length) { var rg = {}; meds.forEach(function (m, i) { rg[i + "_0"] = m.name; var d = [m.strength, m.dose, m.route, m.frequency].filter(Boolean).join(" "); if (d && tplId === "pcfu") rg[i + "_1"] = d; }); v.rxT = rg; }
+    var last = chart.last; if (!fu || !last) return;
+    var lv = last.v || {}, dx = last.dx || [];
+    if (dx.length) { var g = {}; dx.slice(0, tplId === "fu" ? 3 : 4).forEach(function (d, i) { g[i + "_0"] = d[1] + " (" + d[0] + ")"; }); v[tplId === "fu" ? "dxT" : "probs"] = g; }
+    if (tplId === "pcfu") { if (last.date) v.lastVisit = last.date; if (lv.goals && typeof lv.goals === "string") v.goals = lv.goals; else if (lv.lifeD) v.goals = lv.lifeD; }
+    if (tplId === "fu") {
+      ["rf", "pf", "monAP", "monMS", "monAD", "monCS", "int"].forEach(function (k) { if (Array.isArray(lv[k]) && lv[k].length) v[k] = lv[k].slice(); });
+      if (lv.goals && typeof lv.goals === "object") { var gg = {}, n = 0, prevRows = last.tpl === "init" ? ["Symptoms", "Function", "Sleep", "Adherence", "Safety", "Individualized"] : null;
+        Object.keys(lv.goals).forEach(function (key) { var p = key.split("_"), r = +p[0], c = +p[1]; if (n >= 2) return; if (prevRows) { if (c === 1) { gg[n + "_0"] = prevRows[r]; gg[n + "_1"] = lv.goals[key]; var tf = lv.goals[r + "_2"]; if (tf) gg[n + "_2"] = tf; n++; } } else if (r < 2) gg[key] = lv.goals[key]; });
+        if (Object.keys(gg).length) v.goals = gg; }
+    }
+    filled.push("last signed note (" + (last.date || "") + ")");
+  }
 
+  // ---------- Primary care (initial evaluation and follow-up) ----------
+  var NEG = "Negative as assessed";
+  var ros = function (k, label, opts) { return ["c", k, label, L(NEG + "|" + opts + "|" + NA)]; };
+  var PCINIT = [
+    { id: "enc", part: "S", h: "Encounter details", items: [
+      ["c", "visit", "Visit type", L("Establish care|New patient evaluation|Annual physical|Acute complaint|Chronic disease management|Hospital discharge follow-up|Other")],
+      ["r", "modality", "Modality", L("In-person|Telehealth")],
+      ["c", "source", "History obtained from", L("Patient|Caregiver|Records")],
+      ["r", "reliability", "Reliability", L("Good|Fair|Limited")]] },
+    { id: "hpi", part: "S", h: "History of present illness", items: [
+      ["c", "reasons", "Visit focus", L("Establish care|Routine evaluation|Medication management/refills|New symptoms|Chronic conditions|Lab review|Preventive care|Other")],
+      ["t", "onset", "Onset"], ["t", "location", "Location"], ["t", "duration", "Duration"], ["t", "quality", "Quality"],
+      ["t", "aggr", "Aggravating factors"], ["t", "reliev", "Relieving factors"], ["t", "timing", "Timing/frequency"],
+      ["t", "sev", "Severity (0\u201310)"], ["t", "assoc", "Associated symptoms"],
+      ["c", "course", "Course", L("New onset|Stable|Improving|Worsening|Intermittent|Recurrent")],
+      ["t", "prevEval", "Previous evaluation/treatment"]] },
+    { id: "pmh", part: "S", h: "Past medical history", items: [
+      ["c", "cv", "Cardiovascular", L("Hypertension|Hyperlipidemia|CAD|MI|Heart failure|Arrhythmia|Peripheral vascular disease|Stroke/TIA|VTE")],
+      ["c", "endo", "Endocrine/metabolic", L("Type 1 diabetes|Type 2 diabetes|Prediabetes|Hypothyroidism|Hyperthyroidism|Obesity|Metabolic syndrome|PCOS")],
+      ["c", "resp", "Respiratory", L("Asthma|COPD|OSA|Chronic respiratory disease")],
+      ["c", "gi", "Gastrointestinal", L("GERD|Peptic ulcer|IBS|IBD|Chronic liver disease|MASLD|Gallbladder disease|Pancreatitis")],
+      ["c", "renal", "Renal/GU", L("CKD|Nephrolithiasis|Recurrent UTI|BPH|Incontinence")],
+      ["c", "neuro", "Neurological/musculoskeletal", L("Migraine|Seizures|Neuropathy|Osteoarthritis|Rheumatoid arthritis|Osteoporosis|Chronic pain|Back pain")],
+      ["c", "psyo", "Psychiatric/other", L("Depression|Anxiety|Bipolar disorder|ADHD|PTSD|Substance use disorder|Cancer|Anemia|Autoimmune disorder|Immunodeficiency|Chronic infection|No significant history reported")],
+      ["t", "pmhD", "Additional diagnoses"]] },
+    { id: "surg", part: "S", h: "Surgical and hospitalization history", items: [
+      ["c", "surg", "Surgical history", L("None reported|Appendectomy|Cholecystectomy|Hysterectomy|Cesarean section|Bariatric surgery|Orthopedic surgery|Cardiac procedure|Other")],
+      ["g", "surgT", "Surgeries and hospitalizations", ["Surgery/hospitalization", "Date", "Indication"], 4]] },
+    { id: "meds", part: "S", h: "Medication review", items: [
+      ["n", "The medication list prints from the chart\u2019s medication reconciliation; it is not repeated here."],
+      ["c", "medRev", "Medication review", L("Reconciled|Prescription reviewed|OTC reviewed|Supplements reviewed|None reported")],
+      ["c", "adh", "Adherence", L("Adherent by report|Occasional missed doses|Frequent missed doses|Access difficulties|Side effects")],
+      ["t", "pharmacy", "Pharmacy"]] },
+    { id: "alg", part: "S", h: "Allergies", items: [
+      ["c", "algT", "Allergy types", L("NKDA reported|Medication|Food|Environmental|Latex")],
+      ["g", "algRows", "Allergy list", ["Allergen", "Reaction", "Severity"], 3]] },
+    { id: "fam", part: "S", h: "Family history", items: [
+      ["c", "fam", "Family history", L("Hypertension|Diabetes|Hyperlipidemia|Premature cardiovascular disease|Stroke|Sudden cardiac death|Breast cancer|Colorectal cancer|Prostate cancer|Ovarian cancer|Other cancer|Thyroid disease|Kidney disease|Psychiatric illness|Substance use disorder|Dementia|None reported|Unknown/adopted")],
+      ["t", "famD", "Relatives and age at diagnosis"]] },
+    { id: "soc", part: "S", h: "Social history", items: [
+      ["r", "rel", "Relationship status", L("Single|Married/partnered|Divorced|Separated|Widowed")],
+      ["r", "employ", "Employment", L("Employed|Self-employed|Student|Retired|Unemployed|Disabled")],
+      ["t", "occ", "Occupation"],
+      ["r", "living", "Lives", L("Alone|Family|Partner|Assisted living|Other")],
+      ["c", "tob", "Tobacco", L("Never tobacco|Former|Current|Cigarettes|Vaping|Smokeless")],
+      ["t", "packs", "Packs/day, years, pack-years, quit date"],
+      ["r", "alc", "Alcohol", L("Alcohol denied|Occasional|Regular|Problematic use history")],
+      ["t", "drinks", "Drinks per week"],
+      ["c", "subs", "Substances", L("Substances denied|Cannabis|Other|Prior substance use disorder")],
+      ["t", "subsD", "Substance details"]] },
+    { id: "life", part: "S", h: "Lifestyle and social needs", items: [
+      ["r", "act", "Physical activity", L("Sedentary|Light activity|Moderate|Vigorous")],
+      ["c", "diet", "Diet", L("Balanced diet|High sodium|High carbohydrate|Processed foods|Dietary restrictions")],
+      ["t", "dietD", "Diet and activity details"],
+      ["t", "sleepHrs", "Sleep hours per night"],
+      ["c", "sdoh", "Social needs", L("No social concerns identified|Food insecurity|Housing instability|Transportation|Financial difficulties|Medication affordability|Limited support|Safety concerns|Healthcare access barriers")]] },
+    { id: "repro", part: "S", h: "Sexual and reproductive history", items: [
+      ["r", "sexual", "Sexual activity", L("Sexually active|Not active|Deferred")],
+      ["c", "contra", "Contraception", L("No contraception|Oral|IUD|Implant|Barrier|Sterilization|Other|N/A")],
+      ["r", "sti", "STI history", L("STI history denied|Reported|Unknown")],
+      ["c", "preg", "Pregnancy status", L("Pregnancy denied|Pregnant|Possible pregnancy|Planning pregnancy|Breastfeeding|N/A")],
+      ["t", "lmp", "LMP, G/P"],
+      ["c", "menses", "Menstrual status", L("Regular|Irregular|Amenorrhea|Perimenopausal|Postmenopausal")],
+      ["t", "reproD", "Additional reproductive concerns"]] },
+    { id: "ros", part: "S", h: "Review of systems", items: [
+      ["n", "Select only findings assessed; unchecked findings do not imply negative responses."],
+      ros("rCon", "Constitutional", "Fever|Chills|Fatigue|Night sweats|Weight gain|Unintentional weight loss"),
+      ros("rEye", "Eyes", "Visual changes|Eye pain|Blurred vision"),
+      ros("rEnt", "ENT", "Hearing changes|Ear pain|Tinnitus|Congestion|Sore throat|Dysphagia"),
+      ros("rCv", "Cardiovascular", "Chest pain|Palpitations|Edema|Orthopnea|Exertional dyspnea"),
+      ros("rResp", "Respiratory", "Cough|Dyspnea|Wheezing|Hemoptysis"),
+      ros("rGi", "GI", "Abdominal pain|Nausea|Vomiting|Diarrhea|Constipation|Heartburn|Blood in stool|Bowel changes"),
+      ros("rGu", "GU", "Dysuria|Frequency|Urgency|Hematuria|Nocturia|Incontinence"),
+      ros("rMsk", "Musculoskeletal", "Joint pain|Myalgia|Back pain|Swelling|Stiffness|Reduced mobility"),
+      ros("rSkin", "Skin", "Rash|Pruritus|Lesions|Wounds|Mole changes"),
+      ros("rNeuro", "Neurological", "Headache|Dizziness|Syncope|Weakness|Numbness|Tremor|Memory changes"),
+      ros("rEndo", "Endocrine", "Polyuria|Polydipsia|Heat intolerance|Cold intolerance"),
+      ros("rHem", "Hematologic/lymphatic", "Bruising|Bleeding|Lymphadenopathy"),
+      ros("rAll", "Allergic/immunologic", "Seasonal allergies|Recurrent infections"),
+      ros("rPsy", "Psychiatric", "Depression|Anxiety|Sleep disturbance|Mood changes|Suicidal ideation"),
+      ["t", "rosD", "Pertinent ROS findings"]] },
+    { id: "vs", part: "O", h: "Vital signs", items: [
+      ["n", "Vital sign values come from the Vitals panel above; add only what it does not hold."],
+      ["t", "bp2", "Repeat BP"], ["t", "pain", "Pain (0\u201310)"],
+      ["r", "vsSrc", "Vital signs source", L("Clinic measured|Patient reported|Remote device|Not obtained")]] },
+    { id: "pe", part: "O", h: "Physical examination", items: [
+      ["n", "Document only findings actually examined or observed."],
+      ["c", "pGen", "General", L("Alert/oriented|Well appearing|No acute distress|Ill appearing|Uncomfortable|Not assessed")],
+      ["c", "pHead", "Head", L("Normocephalic|Atraumatic|Abnormal findings|Not assessed")],
+      ["c", "pEye", "Eyes", L("PERRLA|EOM intact|Conjunctivae clear|Sclerae anicteric|Pallor|Abnormal findings|Not assessed")],
+      ["c", "pEar", "Ears", L("External ears normal|Canals clear|TM intact|TM without erythema|Cerumen|TM erythema|Effusion|Not assessed")],
+      ["c", "pNose", "Nose/sinuses", L("Patent|Normal mucosa|Congestion|Rhinorrhea|Sinus tenderness|Not assessed")],
+      ["c", "pMouth", "Mouth/throat", L("Moist mucosa|Oropharynx clear|No erythema|No exudate|Erythema|Tonsillar enlargement|Oral lesions|Not assessed")],
+      ["c", "pNeck", "Neck", L("Supple|Full ROM|No adenopathy|No thyromegaly|No nodules|No bruit|Adenopathy|Thyromegaly|Nodule|Not assessed")],
+      ["c", "pCv", "Cardiovascular", L("Regular rate/rhythm|Normal S1/S2|No murmur|Pulses intact|Tachycardia|Bradycardia|Irregular rhythm|Murmur|Diminished pulses|Not assessed")],
+      ["c", "pResp", "Respiratory", L("Normal effort|Clear bilaterally|No wheezes/rales/rhonchi|Wheezing|Crackles|Rhonchi|Diminished sounds|Increased effort|Not assessed")],
+      ["c", "pAbd", "Abdomen", L("Soft|Nontender|Nondistended|Bowel sounds present|No masses|No hepatosplenomegaly|Tenderness|Distention|Guarding|Rebound|Mass|Not assessed")],
+      ["c", "pMsk", "Musculoskeletal", L("Normal ROM in examined joints|No swelling|No deformity|Normal gait|Reduced ROM|Tenderness|Swelling|Gait abnormality|Not assessed")],
+      ["c", "pExt", "Extremities", L("No edema|No cyanosis|No clubbing|Edema|Unilateral swelling|Varicosities|Not assessed")],
+      ["c", "pSkin", "Skin", L("Warm/dry|Intact examined areas|No rash examined areas|Rash|Lesion|Ulcer|Erythema|Pallor|Jaundice|Not assessed")],
+      ["c", "pNeuro", "Neurological", L("Alert/oriented|CN grossly intact on exam|Strength intact|Sensation intact|No focal deficits on exam|Weakness|Sensory deficit|Tremor|Abnormal reflexes|Coordination impairment|Not assessed")],
+      ["c", "pPsy", "Psychiatric", L("Appropriate mood/affect|Cooperative|Normal speech|Logical thought|Anxious|Depressed|Agitated|Abnormal thought content|Not assessed")],
+      ["c", "pSens", "GU/breast/rectal", L("Not indicated|Deferred|Declined|Performed with consent|Chaperone present")],
+      ["t", "chap", "Chaperone and sensitive exam findings"],
+      ["c", "pLim", "Exam limitations", L("Telehealth limitation|Patient declined portion|Physical limitation|Other")],
+      ["t", "peD", "Additional exam findings"]] },
+    { id: "lab", part: "O", h: "Laboratory and diagnostic review", items: [
+      ["c", "labRev", "Data reviewed", L("Records reviewed|Labs reviewed|Imaging reviewed|No recent results|Outside records requested")],
+      ["g", "labT", "Results", ["Test", "Result", "Date"], ["CBC", "CMP/BMP", "A1c", "Lipid panel", "TSH", "eGFR", "Urinalysis", "Other"]],
+      ["t", "labD", "Pertinent findings"]] },
+    { id: "scr", part: "O", h: "Screening assessments", items: [["sc", "screens", "Screening assessments"], ["t", "scrD", "Interpretation and actions"]] },
+    { id: "prev", part: "O", h: "Preventive care", items: [
+      ["g", "prevT", "Preventive screening status", ["Screening", "Status", "Last date / result"], ["Breast cancer", "Cervical cancer", "Colorectal cancer", "Lung cancer", "Prostate cancer discussion", "Osteoporosis", "Diabetes", "Lipids", "HIV", "Hepatitis C", "Hepatitis B", "AAA", "Depression", "Dental", "Vision"], ["", "Current", "Due", "N/A", "Unknown"]],
+      ["n", "Eligibility depends on age, risk, history and applicable guidelines."]] },
+    { id: "imm", part: "O", h: "Immunization review", items: [
+      ["g", "immT", "Immunizations", ["Vaccine", "Status", "Date / notes"], ["Influenza", "COVID-19", "Tdap/Td", "Pneumococcal", "Zoster", "Hepatitis A", "Hepatitis B", "HPV", "RSV", "MMR", "Varicella"], ["", "Current", "Due", "Declined", "N/A"]],
+      ["c", "immRev", "Immunization review", L("Records unavailable|Registry reviewed|Recommendations discussed")],
+      ["t", "immD", "Vaccine dates and reactions"]] },
+    { id: "asmt", part: "A", h: "Clinical assessment", items: [
+      ["n", "Diagnosis codes and your overall impression are entered in the Assessment section below."],
+      ["c", "common", "Problems assessed", L("Establish care|Routine adult examination|Hypertension|Hyperlipidemia|Type 2 diabetes|Prediabetes|Obesity|Overweight|Hypothyroidism|GERD|Asthma|COPD|CKD|Chronic pain|Osteoarthritis|Depression|Anxiety|Tobacco use|Medication management|Preventive needs|Other")],
+      ["g", "probs", "Problem assessment", ["Problem", "Findings / differential / rationale"], 3]] },
+    { id: "rx", part: "P", h: "Pharmacological management", items: [
+      ["c", "action", "Medication action", L("Continue|Initiate|Increase|Decrease|Discontinue|Refill|Reconcile|No medication indicated|Defer pending evaluation")],
+      ["g", "rxT", "Medication plan", ["Medication", "Action", "Dose/frequency", "Indication"], 4],
+      ["t", "rxD", "Instructions and rationale"],
+      ["c", "edu", "Medication counseling", L("Risks/benefits|Alternatives|Side effects|Interactions|Adherence|Questions addressed|Understanding demonstrated")]] },
+    { id: "tests", part: "P", h: "Testing", items: [
+      ["n", "Place lab, imaging and diagnostic orders in Orders below so they are tracked; they print with the note."],
+      ["t", "testD", "Testing indication and timing"]] },
+    { id: "chronic", part: "P", h: "Chronic disease management", items: [
+      ["c", "htn", "Hypertension", L("Home BP|DASH|Sodium reduction|Medication management|Individualized BP goal")], ["t", "bpGoal", "BP goal"],
+      ["c", "dm", "Diabetes/prediabetes", L("Glycemic monitoring|A1c goal|Diet counseling|Hypoglycemia education|Foot exam|Retinal referral|Renal monitoring|Medication management")], ["t", "a1cGoal", "A1c goal"],
+      ["c", "lip", "Hyperlipidemia", L("ASCVD risk|Statin discussion|Diet|Lipid monitoring|Medication management")],
+      ["c", "obes", "Obesity", L("Weight counseling|Nutrition plan|Activity|Medication discussion|Referral")],
+      ["t", "chronD", "Other condition plan"]] },
+    { id: "prevP", part: "P", h: "Preventive care plan", items: [
+      ["c", "prevP", "Preventive care", L("Screening reviewed|Cancer screening ordered|Vaccines recommended|Vaccines administered|Vaccines declined|Dental|Vision|Fall prevention|Advance care planning|Sexual health|STI prevention")],
+      ["t", "prevD", "Recommendations"]] },
+    { id: "lifeP", part: "P", h: "Lifestyle and education", items: [
+      ["c", "lifeEdu", "Education provided", L("Balanced nutrition|Mediterranean diet|DASH|Reduce sodium|Reduce sugar|Weight management|Activity as tolerated|Resistance training|Hydration as appropriate|Sleep hygiene|Stress management|Tobacco cessation|Alcohol reduction|Substance counseling|Adherence|Home BP|Home glucose|Disease education")],
+      ["t", "lifeD", "Individualized recommendations"]] },
+    { id: "ref", part: "P", h: "Referrals and coordination", items: [
+      ["c", "refs", "Referrals", L("Cardiology|Endocrinology|GI|Nephrology|Neurology|Pulmonology|Dermatology|Orthopedics|Rheumatology|Urology|Gynecology|Psychiatry|Psychotherapy|PT|OT|Dietitian|Weight management|Social work|Other|None indicated")],
+      ["c", "coord", "Coordination", L("Prior PCP records requested|Specialist records requested|Outside records reviewed|Plan communicated|Release obtained")],
+      ["t", "refD", "Referral indication"]] },
+    { id: "fu", part: "P", h: "Follow-up focus", items: [
+      ["n", "Interval and return precautions are set in Follow-up and return precautions below."],
+      ["c", "fuFor", "Follow-up for", L("Labs|Diagnostic results|Medication response|BP|Diabetes|Chronic disease|Preventive care|Acute symptoms")],
+      ["c", "understand", "Plan review", L("Plan reviewed|Questions addressed|Patient agreed|Return precautions|Emergency precautions|Worsening symptoms instructions")],
+      ["t", "fuD", "Specific precautions"]] },
+    { id: "mdm", part: "B", h: "Medical decision-making", items: [
+      ["c", "mdmProb", "Problems addressed", L("Minor/self-limited|Stable chronic|Acute uncomplicated|Multiple stable chronic|Chronic exacerbation/progression|Undiagnosed uncertain prognosis|Acute systemic symptoms|Severe exacerbation|Threat to life/bodily function")],
+      ["c", "mdmData", "Data", L("Prior records|External notes|Labs|Imaging|Tests ordered|Independent historian|Eligible independent interpretation|External clinician discussion")],
+      ["c", "mdmRisk", "Management risk", L("Minimal|Low|Prescription management|Social determinants significantly limit treatment|Intensive toxicity monitoring|Hospitalization decision|Other")],
+      ["a", "mdmD", "MDM rationale"],
+      ["n", "Overall MDM, minutes and the final CPT (99202\u201399205, 99385\u201399387, G0402, G0438, G0439) are recorded in the Coding assistant."],
+      ["c", "attest", "Provider attestation", ["I attest that this documentation accurately reflects the history, examination, assessment, medical decision-making, counseling and treatment plan for this encounter."]]] }
+  ];
+  var PCFU = [
+    { id: "enc", part: "S", h: "Encounter details", items: [
+      ["r", "modality", "Modality", L("In-person|Video|Audio-only")],
+      ["c", "visit", "Visit type", L("Chronic disease follow-up|Acute concern|Medication refill|Results review|Post-discharge")],
+      ["t", "lastVisit", "Last visit"]] },
+    { id: "int", part: "S", h: "Interval history", items: [
+      ["c", "course", "Course", L("Improving|Stable|Worsening|New symptoms|Resolved")],
+      ["t", "onset", "Onset/duration"], ["t", "location", "Location/quality"], ["t", "sev", "Severity (0\u201310)"],
+      ["t", "trig", "Triggers/relief"], ["t", "assoc", "Associated symptoms"],
+      ["c", "events", "Interval events", L("No interval changes reported|New diagnosis|Hospital/ED visit|New specialist care")],
+      ["t", "eventsD", "Interval event details"]] },
+    { id: "medrev", part: "S", h: "Medication and history review", items: [
+      ["c", "review", "Reviewed", L("Medications reconciled|Allergies verified|History reviewed/updated")],
+      ["c", "adh", "Adherence", L("Adherent by report|Missed doses|Stopped medication|Access barriers|Side effects")],
+      ["t", "medD", "Medication changes, adverse effects and barriers"],
+      ["t", "algD", "New allergies, reactions or history changes"]] },
+    { id: "ros", part: "S", h: "Pertinent review of systems", items: [
+      ["c", "rosPos", "Symptoms present", L("Fever/chills|Fatigue|Weight change|Chest pain|Palpitations|Edema|Dyspnea|Cough|Wheezing|Abdominal pain|Nausea/vomiting|Bowel changes|Urinary symptoms|Joint/back pain|Rash|Headache|Dizziness/syncope|Weakness/numbness|Polyuria/polydipsia|Mood/sleep concerns")],
+      ["t", "rosNeg", "Pertinent negatives and other findings"],
+      ["t", "home", "Home BP/glucose, lifestyle and functional changes"]] },
+    { id: "vs", part: "O", h: "Vital signs", items: [
+      ["n", "Vital sign values come from the Vitals panel above; add only what it does not hold."],
+      ["t", "bp2", "Repeat BP"], ["t", "pain", "Pain (0\u201310)"],
+      ["r", "vsSrc", "Vital signs source", L("Clinic|Patient|Remote|Not obtained")]] },
+    { id: "pe", part: "O", h: "Focused examination", items: [
+      ["n", "Select only observed or examined findings; unmarked items are not presumed normal."],
+      ["c", "pGen", "General", L("Alert|Well appearing|No acute distress|Ill appearing|Not assessed")],
+      ["c", "pHeent", "HEENT/neck", L("Normocephalic|Moist mucosa|Neck supple|Lymphadenopathy|Not assessed")],
+      ["c", "pCv", "Cardiac", L("Regular rhythm|Normal S1/S2|Murmur|Irregular rhythm|Not assessed")],
+      ["c", "pResp", "Pulmonary", L("Normal effort|Clear to auscultation|Wheezing|Crackles|Not assessed")],
+      ["c", "pAbd", "Abdomen", L("Soft|Nontender|Nondistended|Tenderness|Not assessed")],
+      ["c", "pExt", "Extremities/MSK", L("No edema|Edema|Normal gait|Reduced ROM|Tenderness|Not assessed")],
+      ["c", "pSkin", "Skin", L("Warm/dry|Rash|Lesion/wound|Not assessed")],
+      ["c", "pNeuro", "Neurologic", L("Alert/oriented|No focal deficits on exam|Weakness|Sensory change|Not assessed")],
+      ["c", "pPsy", "Psychiatric", L("Appropriate affect|Cooperative|Anxious|Depressed|Not assessed")],
+      ["t", "peD", "Additional findings and telehealth limitations"]] },
+    { id: "res", part: "O", h: "Results and monitoring", items: [
+      ["g", "resT", "Results", ["Test / measure", "Result / date", "Interpretation"], 3],
+      ["c", "resSt", "Results status", L("Records reviewed|Results reviewed with patient|Pending results|No new data")],
+      ["sc", "screens", "Screening scores"],
+      ["t", "homeR", "Home readings"]] },
+    { id: "asmt", part: "A", h: "Problem status", items: [
+      ["n", "Diagnosis codes and the overall assessment are entered in the Assessment section below."],
+      ["c", "status", "Overall status", L("Stable|Controlled|Improving|Uncontrolled|Exacerbation|New problem")],
+      ["g", "probs", "Problems", ["Problem", "Status / clinical reasoning"], 4],
+      ["a", "ddx", "Differential diagnosis and rationale"]] },
+    { id: "rx", part: "P", h: "Medication management", items: [
+      ["c", "action", "Medication action", L("Continue medication|Start|Increase|Decrease|Stop|Refill|Defer")],
+      ["g", "rxT", "Medication plan", ["Medication", "Dose / route / frequency", "Action / indication"], 4],
+      ["c", "edu", "Counseling", L("Risks/benefits reviewed|Side effects discussed|Adherence counseling|Shared decision-making")]] },
+    { id: "orders", part: "P", h: "Orders, lifestyle and prevention", items: [
+      ["n", "Place lab, imaging and referral orders in Orders below so they are tracked; problem-by-problem plans go in Plan by problem."],
+      ["t", "ordD", "Testing indication, timing and referrals"],
+      ["c", "life", "Lifestyle", L("Nutrition|Exercise|Tobacco cessation|Alcohol counseling|Sleep|Home BP/glucose monitoring")],
+      ["t", "goals", "Individualized goals"],
+      ["c", "prevP", "Preventive care", L("Screenings reviewed|Vaccines reviewed|Orders placed|Deferred/declined")],
+      ["t", "prevD", "Due preventive items and actions"]] },
+    { id: "fu", part: "P", h: "Disposition", items: [
+      ["n", "Interval and return precautions are set in Follow-up and return precautions below."],
+      ["t", "nextFor", "Next visit purpose"],
+      ["t", "pending", "Pending results: responsible clinician and communication plan"],
+      ["c", "understand", "Patient understanding", L("Patient understands plan|Questions addressed|Patient declined recommendation")],
+      ["t", "instr", "Additional instructions"]] },
+    { id: "mdm", part: "B", h: "Medical decision-making", items: [
+      ["c", "mdmProb", "Problems addressed", L("Minor/self-limited|Stable chronic illness|Acute uncomplicated illness|Multiple stable chronic illnesses|Chronic exacerbation|Undiagnosed problem with uncertain prognosis|Acute systemic illness|Threat to life or bodily function")],
+      ["c", "mdmData", "Data", L("External notes|Test results|Tests ordered|Independent historian|Independent interpretation|External clinician discussion")],
+      ["c", "mdmRisk", "Management risk", L("Minimal|Low|Prescription management|Intensive toxicity monitoring|Hospitalization decision")],
+      ["a", "mdmD", "Supporting MDM rationale"],
+      ["n", "Overall MDM, minutes and the final CPT are recorded in the Coding assistant. Checkboxes alone do not establish MDM level."],
+      ["c", "attest", "Provider attestation", ["I attest that the note reflects the history, examination, assessment and plan actually performed or obtained."]]] }
+  ];
+
+  function prefillPc(tplId, intake, chart, v, filled) {
+    var a = intake && intake.pc, mp = function (list, table) { return mapList(list, table); };
+    if (tplId === "pcfu" || !a) return;
+    var has = function (k) { return Array.isArray(v[k]) ? v[k].length : !!v[k]; };
+    var map1 = function (val, table) { return table[val] || ""; };
+    add(v, "visit", ["New patient evaluation"]);
+    add(v, "source", ["Patient"]);
+    add(v, "reasons", mp(a.reasons, { "Establish care": "Establish care", "Routine checkup": "Routine evaluation", "New symptoms": "New symptoms", "Chronic condition": "Chronic conditions", "Medication refill": "Medication management/refills", "Other": "Other" }));
+    if ((a.reasons || []).indexOf("Establish care") >= 0) add(v, "visit", ["Establish care"]);
+    if (a.began) v.onset = a.began;
+    if (a.betterWorse) v.aggr = "Patient reports: " + a.betterWorse;
+    var prev = [a.specialists && "Specialists: " + a.specialists, a.prevPcp && "Previous PCP: " + a.prevPcp].filter(Boolean); if (prev.length) v.prevEval = prev.join("; ");
+    var M = { "High blood pressure": ["cv", "Hypertension"], "High cholesterol": ["cv", "Hyperlipidemia"], "Heart disease": ["cv", "CAD"], "Heart attack": ["cv", "MI"], "Heart failure": ["cv", "Heart failure"], "Irregular heartbeat": ["cv", "Arrhythmia"], "Stroke/TIA": ["cv", "Stroke/TIA"], "Blood clots": ["cv", "VTE"],
+      "Type 1 diabetes": ["endo", "Type 1 diabetes"], "Type 2 diabetes": ["endo", "Type 2 diabetes"], "Prediabetes": ["endo", "Prediabetes"], "Obesity": ["endo", "Obesity"], "PCOS": ["endo", "PCOS"],
+      "Asthma": ["resp", "Asthma"], "COPD": ["resp", "COPD"], "Sleep apnea": ["resp", "OSA"], "Acid reflux": ["gi", "GERD"], "Liver disease": ["gi", "Chronic liver disease"], "Kidney disease": ["renal", "CKD"], "Kidney stones": ["renal", "Nephrolithiasis"],
+      "Migraine": ["neuro", "Migraine"], "Seizures": ["neuro", "Seizures"], "Osteoporosis": ["neuro", "Osteoporosis"], "Chronic pain": ["neuro", "Chronic pain"],
+      "Depression": ["psyo", "Depression"], "Anxiety": ["psyo", "Anxiety"], "Bipolar disorder": ["psyo", "Bipolar disorder"], "ADHD": ["psyo", "ADHD"], "PTSD": ["psyo", "PTSD"], "Substance use disorder": ["psyo", "Substance use disorder"], "Cancer": ["psyo", "Cancer"], "Anemia": ["psyo", "Anemia"], "Autoimmune disease": ["psyo", "Autoimmune disorder"], "None known": ["psyo", "No significant history reported"] };
+    var clarify = [];
+    (a.medical || []).forEach(function (x) { var m = M[x]; if (m) add(v, m[0], [m[1]]); else clarify.push(x); });
+    var pmhD = [clarify.length && "Patient reported: " + clarify.join(", ") + " (clarify type)", a.medicalOther].filter(Boolean); if (pmhD.length) v.pmhD = pmhD.join(". ");
+    if ((a.surgeries || []).length) { var sg = {}; a.surgeries.slice(0, 4).forEach(function (s, i) { sg[i + "_0"] = s.what; if (s.date) sg[i + "_1"] = s.date; if (s.reason) sg[i + "_2"] = s.reason; }); v.surgT = sg; }
+    if (a.pharmacy) v.pharmacy = a.pharmacy;
+    if ((a.medFlags || []).indexOf("Medication side effects") >= 0) add(v, "adh", ["Side effects"]);
+    if ((a.medFlags || []).indexOf("No current medications") >= 0) add(v, "medRev", ["None reported"]);
+    add(v, "algT", mp(a.allergyFlags, { "No known allergies": "NKDA reported", "Medication allergy": "Medication", "Food allergy": "Food", "Latex/other allergy": "Latex" }));
+    if ((a.allergyRows || []).length) { var ag = {}; a.allergyRows.slice(0, 3).forEach(function (r, i) { ag[i + "_0"] = r.substance; if (r.reaction) ag[i + "_1"] = r.reaction; }); v.algRows = ag; }
+    add(v, "fam", mp(a.family, { "Diabetes": "Diabetes", "High blood pressure": "Hypertension", "High cholesterol": "Hyperlipidemia", "Early heart disease": "Premature cardiovascular disease", "Stroke": "Stroke", "Sudden cardiac death": "Sudden cardiac death", "Breast cancer": "Breast cancer", "Colon cancer": "Colorectal cancer", "Prostate cancer": "Prostate cancer", "Ovarian cancer": "Ovarian cancer", "Other cancer": "Other cancer", "Thyroid disease": "Thyroid disease", "Kidney disease": "Kidney disease", "Mental illness": "Psychiatric illness", "Dementia": "Dementia", "Unknown": "Unknown/adopted", "None known": "None reported" }));
+    if (a.familyDetails) v.famD = a.familyDetails;
+    v.rel = map1(a.relationship, { "Single": "Single", "Partnered/married": "Married/partnered", "Widowed": "Widowed" });
+    v.employ = map1(a.employment, { "Employed": "Employed", "Student": "Student", "Retired": "Retired", "Unemployed": "Unemployed", "Disabled": "Disabled" });
+    if (a.occupation) v.occ = a.occupation;
+    var tb = []; (a.tobacco || []).forEach(function (t) { tb = tb.concat({ "Never smoked": ["Never tobacco"], "Former smoker": ["Former"], "Current smoker": ["Current", "Cigarettes"], "Vaping": ["Current", "Vaping"], "Other nicotine": ["Current"] }[t] || []); }); add(v, "tob", tb);
+    var pd = parseFloat(a.packsDay), yr = parseFloat(a.yearsSmoked);
+    var pk = [a.packsDay && a.packsDay + " packs/day", a.yearsSmoked && a.yearsSmoked + " years", pd > 0 && yr > 0 && "about " + Math.round(pd * yr * 10) / 10 + " pack-years", a.quitDate && "quit " + a.quitDate].filter(Boolean); if (pk.length) v.packs = pk.join(", ");
+    v.alc = map1(a.alcohol, { "No alcohol": "Alcohol denied", "Occasional": "Occasional", "Regular": "Regular" });
+    var dk = [a.drinksWeek, a.binge && "4+ drinks on one occasion: " + a.binge].filter(Boolean); if (dk.length) v.drinks = dk.join("; ");
+    if (a.drugs === "No recreational drug use") add(v, "subs", ["Substances denied"]);
+    var sd = [a.drugs && a.drugs !== "No recreational drug use" && a.drugs, a.drugDetails].filter(Boolean); if (sd.length) v.subsD = sd.join(": ");
+    v.act = map1(a.activity, { "Sedentary": "Sedentary", "Light activity": "Light activity", "Moderate activity": "Moderate", "Vigorous activity": "Vigorous" });
+    var dd = [a.exerciseDays && "Exercises " + a.exerciseDays + " days/week", a.diet && "Diet: " + a.diet, a.equipment && "Equipment/assistance needs: " + a.equipment].filter(Boolean); if (dd.length) v.dietD = dd.join(". ");
+    if (a.diet) add(v, "diet", ["Dietary restrictions"]);
+    if (a.sleepHours) v.sleepHrs = a.sleepHours;
+    add(v, "sdoh", mp(a.sdoh, { "Food": "Food insecurity", "Housing": "Housing instability", "Transportation": "Transportation", "Finances": "Financial difficulties", "Medication costs": "Medication affordability", "Safety at home": "Safety concerns", "Social support": "Limited support", "None": "No social concerns identified" }));
+    v.sexual = map1(a.sexual, { "Sexually active": "Sexually active", "Not sexually active": "Not active", "Prefer to discuss privately": "Deferred" });
+    add(v, "preg", mp(a.pregnancy, { "Pregnant": "Pregnant", "Possibly pregnant": "Possible pregnancy", "Not pregnant": "Pregnancy denied", "Breastfeeding": "Breastfeeding", "Planning pregnancy": "Planning pregnancy", "Not applicable": "N/A" }));
+    v.sti = map1(a.sti, { "History of sexually transmitted infection": "Reported", "No known history": "STI history denied", "Unsure": "Unknown" });
+    var lm = [a.lmp && "LMP " + a.lmp, a.pregnancies && "Prior pregnancies/births: " + a.pregnancies].filter(Boolean); if (lm.length) v.lmp = lm.join("; ");
+    var rd = [a.contraception && "Contraception: " + a.contraception, a.menstrual && "Menstrual concerns: " + a.menstrual, a.reproOther].filter(Boolean); if (rd.length) v.reproD = rd.join(". ");
+    // Patient-reported current symptoms become ROS positives.
+    var R = { "Fever": ["rCon", "Fever"], "Fatigue": ["rCon", "Fatigue"], "Night sweats": ["rCon", "Night sweats"], "Vision changes": ["rEye", "Visual changes"], "Hearing changes": ["rEnt", "Hearing changes"], "Congestion": ["rEnt", "Congestion"], "Sore throat": ["rEnt", "Sore throat"],
+      "Chest pain": ["rCv", "Chest pain"], "Palpitations": ["rCv", "Palpitations"], "Leg swelling": ["rCv", "Edema"], "Shortness of breath": ["rResp", "Dyspnea"], "Cough": ["rResp", "Cough"], "Wheezing": ["rResp", "Wheezing"],
+      "Abdominal pain": ["rGi", "Abdominal pain"], "Heartburn": ["rGi", "Heartburn"], "Nausea/vomiting": ["rGi", "Nausea"], "Diarrhea": ["rGi", "Diarrhea"], "Constipation": ["rGi", "Constipation"], "Blood in stool": ["rGi", "Blood in stool"],
+      "Painful urination": ["rGu", "Dysuria"], "Frequent urination": ["rGu", "Frequency"], "Blood in urine": ["rGu", "Hematuria"], "Incontinence": ["rGu", "Incontinence"], "Joint pain": ["rMsk", "Joint pain"], "Back pain": ["rMsk", "Back pain"], "Muscle pain": ["rMsk", "Myalgia"], "Rash": ["rSkin", "Rash"], "Changing skin lesion": ["rSkin", "Mole changes"],
+      "Headache": ["rNeuro", "Headache"], "Dizziness": ["rNeuro", "Dizziness"], "Fainting": ["rNeuro", "Syncope"], "Weakness": ["rNeuro", "Weakness"], "Numbness": ["rNeuro", "Numbness"], "Memory concerns": ["rNeuro", "Memory changes"],
+      "Excessive thirst": ["rEndo", "Polydipsia"], "Easy bruising": ["rHem", "Bruising"], "Depression": ["rPsy", "Depression"], "Anxiety": ["rPsy", "Anxiety"], "Sleep problems": ["rPsy", "Sleep disturbance"], "Thoughts of self-harm": ["rPsy", "Suicidal ideation"] };
+    var all = [], other = [];
+    Object.keys(a.symptoms || {}).forEach(function (g) { (a.symptoms[g] || []).forEach(function (x) { all.push(x); var m = R[x]; if (m) add(v, m[0], [m[1]]); else other.push(x); }); });
+    var rd2 = [all.length && "Patient reported on intake: " + all.join(", ").toLowerCase(), other.length && "clarify: " + other.join(", ").toLowerCase(), a.symptomDetails].filter(Boolean); if (rd2.length) v.rosD = rd2.join("; ");
+    // Preventive screenings and vaccines the patient reported.
+    var P = { "Mammogram": [0], "Pap / HPV test": [1], "Colonoscopy / stool test": [2], "Lung cancer screening": [3], "Prostate screening": [4], "Bone density test": [5], "Cholesterol / diabetes testing": [6, 7], "HIV / hepatitis testing": [8, 9], "Dental examination": [13], "Eye examination": [14] }, pg = {};
+    Object.keys(a.preventive || {}).forEach(function (k) { var x = a.preventive[k], t = [x.last, x.status && (x.status === "N/A" ? "N/A" : x.status.toLowerCase())].filter(Boolean).join(" \u00b7 "); (P[k] || []).forEach(function (r) { if (t) pg[r + "_2"] = "Patient: " + t; }); });
+    if (Object.keys(pg).length) v.prevT = pg;
+    var VX = { "Influenza": 0, "COVID-19": 1, "Tetanus/Tdap": 2, "Pneumococcal": 3, "Shingles": 4, "Hepatitis A": 5, "Hepatitis B": 6, "HPV": 7, "RSV": 8, "MMR": 9, "Varicella": 10 }, ig = {};
+    (a.vaccines || []).forEach(function (x) { if (VX[x] != null) ig[VX[x] + "_2"] = "Received per patient"; });
+    if (Object.keys(ig).length) v.immT = ig;
+    if (a.vaccineDetails) v.immD = a.vaccineDetails;
+    if (a.goals) v.lifeD = "Patient goals: " + a.goals;
+    filled.push("primary care intake");
+  }
+
+  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: INIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" } };
   var CSS = ".psy-note .psy-part{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:15px}.psy-note .psy-part .soap-letter{width:24px;height:24px;font-size:13px}" +
     ".psy-sec{border:1px solid #d7e1e7;border-radius:10px;margin:6px 0;background:#fbfcfd}.psy-sec>summary{cursor:pointer;padding:10px 14px;font-weight:650;list-style:none}.psy-sec>summary::-webkit-details-marker{display:none}.psy-sec>summary::before{content:'\\25B8';display:inline-block;margin-right:8px;transition:transform .15s}.psy-sec[open]>summary::before{transform:rotate(90deg)}" +
     ".psy-body{padding:4px 14px 14px;display:grid;gap:10px}.psy-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:start}.psy-lab{font-size:13px;font-weight:600;color:#33454f;padding-top:4px}" +
-    ".psy-opts{display:flex;flex-wrap:wrap;gap:5px}.psy-opt{display:inline-flex}.psy-opt input{position:absolute;opacity:0;pointer-events:none}.psy-opt span{border:1px solid #c9d6dd;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;background:#fff;user-select:none}.psy-opt input:checked+span{background:#0f5f73;border-color:#0f5f73;color:#fff}.psy-opt input:focus-visible+span{outline:2px solid #2d8fb0;outline-offset:1px}" +
+    ".psy-opts{display:flex;flex-wrap:wrap;gap:5px}.psy-opt{display:inline-flex}.psy-opt input{position:absolute;opacity:0;pointer-events:none}.psy-opt span{border:1px solid #c9d6dd;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;background:#fff;user-select:none}.psy-opt input:checked+span{background:#0f5f73;border-color:#0f5f73;color:#fff}.psy-opt input:focus-visible+span{outline:2px solid #2d8fb0;outline-offset:1px}.psy-other{flex:1 1 220px;min-width:180px;border:1px dashed #c9d6dd;border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;background:#fff}.psy-other:focus{border-style:solid;outline:none;border-color:#2d8fb0}" +
     ".psy-line{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:center}.psy-line span{font-size:13px;font-weight:600;color:#33454f}.psy-line input,.psy-line textarea,.psy-grid input,.psy-grid select{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:6px 8px;font:inherit;font-size:13px;background:#fff}.psy-area{align-items:start}" +
     ".psy-grid-wrap{overflow-x:auto}.psy-grid{border-collapse:collapse;width:100%;margin-top:4px;font-size:13px}.psy-grid th,.psy-grid td{border:1px solid #dde5ea;padding:3px 5px;text-align:left}.psy-grid thead th{background:#eef3f6;font-weight:600}.psy-grid tbody th{font-weight:500;white-space:nowrap;background:#f6f9fa}.psy-hint{margin:0;font-size:12.5px;color:#5c6f79}" +
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}";

@@ -55,6 +55,8 @@ const assets = new Map([
   ["/health-history.js", asset("health-history.js", JS)],
   ["/psych-intake.js", asset("psych-intake.js", JS)],
   ["/psych-note.js", asset("psych-note.js", JS)],
+  ["/pc-intake.js", asset("pc-intake.js", JS)],
+  ["/forms/Primary_Care_New_Patient_Intake.docx", asset("forms/Primary_Care_New_Patient_Intake.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")],
   ["/forms/Psychiatric_New_Patient_Intake.docx", asset("forms/Psychiatric_New_Patient_Intake.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")],
   ["/wl-followup.js", asset("wl-followup.js", JS)],
   ["/photo-id.js", asset("photo-id.js", JS)],
