@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync } from "node:fs";
-import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, intakeViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, intakeViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 
@@ -78,8 +78,15 @@ async function handleApi(req, path) {
   if (path === "/api/packet/reminders/run" && req.method === "POST") {
     const key = process.env.PACKET_CRON_KEY || "";
     if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
-    return runPacketReminders(true);
+    const packets = await runPacketReminders(true);
+    return { ...packets, texts: await runSmsReminders(true).catch(e => ({ error: e.message })) };
   }
+  if (path === "/api/sms/reminders/run" && req.method === "POST") {
+    const key = process.env.PACKET_CRON_KEY || "";
+    if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
+    return runSmsReminders(true);
+  }
+  if (path === "/api/public-sign/followup" && req.method === "POST") return followupViaLink(await readBody(req, 16384), clientIp);
   if (path === "/api/public-sign/intake" && req.method === "POST") return intakeViaLink(await readBody(req, 60000), clientIp);
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
@@ -87,10 +94,14 @@ async function handleApi(req, path) {
   if (path === "/api/session" && req.method === "GET") {
     // Staff sign-ins also run the hourly new-patient form reminder sweep (no scheduler needed).
     if (me.kind !== "patient") runPacketReminders(false).catch(e => console.error("packet sweep", e.message));
+    if (me.kind !== "patient") runSmsReminders(false).catch(e => console.error("sms sweep", e.message));
     return { me, db: await loadDb(me) };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));
+  if (path === "/api/sms/status" && req.method === "GET") return smsStatus(me);
+  if (path === "/api/sms/test" && req.method === "POST") return smsTest(me, await readBody(req, 4096));
+  if (path === "/api/sms/followup-link" && req.method === "POST") return smsFollowupLink(me, await readBody(req, 4096));
   if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));
   if (path === "/api/invite" && req.method === "POST") return invite(me, await readBody(req));
   if (path === "/api/sign" && req.method === "POST") return signForm(me, await readBody(req, 600000), { ip: String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), userAgent: req.headers["user-agent"] || "" });

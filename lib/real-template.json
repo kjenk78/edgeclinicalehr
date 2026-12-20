@@ -230,6 +230,7 @@
     "signRequests",
     "signedForms",
     "noteArchive",
-    "templates"
+    "templates",
+    "smsLog"
   ]
 }
