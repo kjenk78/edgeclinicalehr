@@ -44,6 +44,12 @@ const assets = new Map([
   ["/health-history.js", asset("health-history.js", JS)],
   ["/wl-followup.js", asset("wl-followup.js", JS)],
   ["/photo-id.js", asset("photo-id.js", JS)],
+  // In-browser text reading for ID expiration dates (self-hosted; the photo never leaves the device for this).
+  ["/ocr/tesseract.min.js", { ...asset("ocr/tesseract.min.js", JS), cache: true }],
+  ["/ocr/worker.min.js", { ...asset("ocr/worker.min.js", JS), cache: true }],
+  ["/ocr/tesseract-core-lstm.wasm.js", { ...asset("ocr/tesseract-core-lstm.wasm.js", JS), cache: true }],
+  ["/ocr/tesseract-core-simd-lstm.wasm.js", { ...asset("ocr/tesseract-core-simd-lstm.wasm.js", JS), cache: true }],
+  ["/ocr/eng.traineddata.gz", { ...asset("ocr/eng.traineddata.gz", "application/octet-stream"), cache: true }],
   ["/booking-core.js", asset("booking-core.js", JS)],
   ["/forms/New_Patient_Health_History_Weight_Loss.docx", asset("forms/New_Patient_Health_History_Weight_Loss.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")],
   ["/health", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
@@ -157,7 +163,7 @@ const server = http.createServer(async (request, response) => {
   // Serve only the explicitly-listed files. No arbitrary filesystem access.
   const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : path.startsWith("/book/") && path.length < 120 ? assets.get("/book") : assets.get(path);
   if (!entry) return send(404, Buffer.from("Not found\n"));
-  send(200, entry.body, entry.contentType, entry.private ? { "X-Robots-Tag": "noindex, nofollow" } : {});
+  send(200, entry.body, entry.contentType, { ...(entry.private ? { "X-Robots-Tag": "noindex, nofollow" } : {}), ...(entry.cache ? { "Cache-Control": "public, max-age=2592000, immutable" } : {}) });
 });
 server.listen(port, "0.0.0.0", () => {
   console.log("EdgeClinical EHR listening on port " + port + (isMock ? " (local test mode)" : ""));

@@ -113,7 +113,7 @@ function render() {
       const showBooked = extra => { app.innerHTML = booked + (extra || ""); };
       if (r.photoToken && window.PhotoID) {
         app.innerHTML = booked + '<div id="pid"></div>';
-        PhotoID.render($("pid"), { clinic: info.clinic.name, upload: image => post("/api/public-sign/photo-id", { token: r.photoToken, dob: body.dob, image }), done: ok => showBooked('<section class="card"><p class="' + (ok ? 'ok' : 'muted') + '">' + (ok ? 'Thank you. Your ID photo was saved to your chart.' : 'No problem. Please have your photo ID ready to show at the start of your video visit.') + '</p></section>') });
+        PhotoID.render($("pid"), { clinic: info.clinic.name, intro: r.photoId && r.photoId.reason === "expired" ? "The photo ID we have on file has expired. Please upload a photo of your current government-issued photo ID (driver\u2019s license, state ID or passport)." : "", upload: (image, expires) => post("/api/public-sign/photo-id", { token: r.photoToken, dob: body.dob, image, expires }), done: ok => showBooked('<section class="card"><p class="' + (ok ? 'ok' : 'muted') + '">' + (ok ? 'Thank you. Your ID photo was saved to your chart.' : 'No problem. Please have your photo ID ready to show at the start of your video visit.') + '</p></section>') });
       } else showBooked();
       window.scrollTo(0, 0);
     } catch (x) {

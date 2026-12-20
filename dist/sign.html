@@ -109,9 +109,9 @@ function show() {
   const app = $("app");
   if (data.needsHistory && (!data.forms.length || idx >= data.forms.length) && !historyDone) return showHistory();
   if (data.needsFollowup && !followupDone && (!data.forms.length || idx >= data.forms.length)) return showFollowup();
-  if (data.needsPhotoId && !photoDone && (!data.forms.length || idx >= data.forms.length)) {
+  if (data.photoId && !photoDone && (!data.forms.length || idx >= data.forms.length)) {
     window.scrollTo(0, 0);
-    return PhotoID.render(app, { clinic: data.clinic.name, upload: image => post("/api/public-sign/photo-id", { token, dob, image }), done: ok => { photoDone = true; photoSaved = ok; show(); } });
+    return PhotoID.render(app, { clinic: data.clinic.name, intro: data.photoId.reason === "expired" ? "The photo ID we have on file has expired. Please upload a photo of your current government-issued photo ID (driver\u2019s license, state ID or passport)." : "", upload: (image, expires) => post("/api/public-sign/photo-id", { token, dob, image, expires }), done: ok => { photoDone = true; photoSaved = ok; show(); } });
   }
   if (!data.forms.length && (historyDone || photoSaved)) { app.innerHTML = '<section class="card"><h1>All set, ' + esc(data.patient.firstName) + '</h1><p class="ok">Thank you. Your ' + [historyDone ? "health history" : "", photoSaved ? "ID photo" : ""].filter(Boolean).join(" and ") + ' ' + (historyDone && photoSaved ? "were" : "was") + ' sent to ' + esc(data.clinic.name) + ' and saved to your chart.</p><p class="muted" style="margin-top:14px">You can close this page.</p></section>'; return; }
   if (!data.forms.length) { app.innerHTML = '<section class="card"><h1>Nothing to sign</h1><p>There are no forms waiting for your signature. If you were expecting one, contact ' + esc(data.clinic.name) + '.</p></section>'; return; }
