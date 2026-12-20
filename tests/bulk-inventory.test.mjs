@@ -33,9 +33,9 @@ test("receipt requires exact count and Schedule IV; packaging conserves inventor
 });
 test("simulated supply subtracts one vial, no double dispense, discrepancy does not alter count, isolated clinic",async()=>{
  const p=(await get()).lots[0].packages[0];
- await post("test-dispense",{lot,packages:[p.id]});
+ await post("test-dispense",{lot,packages:[p.id],prescriber:"TEST-PRESCRIBER-A",dispenser:"TEST-STAFF-A"});
  let l=(await get()).lots[0];assert.equal(l.onHand,2955);assert.equal(l.loose,2190);assert.equal(l.prepared,765);
- await assert.rejects(post("test-dispense",{lot,packages:[p.id]}),{status:409});
+ await assert.rejects(post("test-dispense",{lot,packages:[p.id],prescriber:"TEST-PRESCRIBER-A",dispenser:"TEST-STAFF-A"}),{status:409});
  const c=await post("count",{lot,period:"Closing",loose:2189,prepared:765});assert.equal(c.event.varianceLoose,-1);
  l=(await get()).lots[0];assert.equal(l.loose,2190);assert.equal((await get(admin,"c2")).lots.length,0);
  assert.equal((await bulkApi(admin,"GET","export",query("c1"))).warning,"FICTIONAL WORKFLOW TEST — NOT AN OFFICIAL INVENTORY");
@@ -48,4 +48,11 @@ test("FDA exact package lookup never interprets absent schedule as noncontrolled
  const fake=async url=>{assert.equal(url.hostname,"api.fda.gov");assert.equal(url.searchParams.get("search"),'packaging.package_ndc:"00000-0000-00"');return {ok:true,status:200,json:async()=>({results:[{generic_name:"Test product",packaging:[{package_ndc:"00000-0000-00"}]}]})}};
  assert.equal((await lookupNdc("00000-0000-00",fake)).matches[0].schedule,"Unknown");
  await assert.rejects(lookupNdc("invalid",fake),{status:400});
+});
+test("bulk pilot adjustments require admin, comments and exact prior balance",async()=>{
+ const current=(await get()).lots[0];const b={lot,before:current.loose,after:current.loose-1,removedPackages:[],reason:"Fictional reconciled breakage"};
+ await assert.rejects(post("adjust",{...b,reason:""}),{status:400});
+ await assert.rejects(post("adjust",b,{kind:"staff",role:"Clinician",clinic:"c1",uid:"x"}),{status:403});
+ await post("adjust",b,sub);assert.equal((await get()).lots[0].loose,current.loose-1);
+ await assert.rejects(post("adjust",b,sub),{status:409});
 });
