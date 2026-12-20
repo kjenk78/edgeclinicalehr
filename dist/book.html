@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%230E3A5B%22/%3E%3Cpolyline%20points%3D%225%2C18%2010.5%2C18%2013%2C13%2016.5%2C24%2020%2C8%2022.5%2C18%2027%2C18%22%20fill%3D%22none%22%20stroke%3D%22%235FB7E6%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%225%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Book an appointment | EdgeClinical EHR</title>
+<style>
+:root{--ink:#122937;--muted:#576973;--teal:#05476f;--line:#dae3e8;--bg:#eef2f4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#0e3a5b;color:#e5eef3;padding:14px 20px;font-weight:700;display:flex;gap:10px;align-items:center}
+header small{font-weight:500;opacity:.8}
+main{max-width:760px;margin:0 auto;padding:22px 16px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:20px;margin:0 0 6px}
+p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}
+label{display:block;font-weight:650;font-size:14px;margin:12px 0 6px}
+input,select{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #ced8dd;border-radius:9px;background:#f7f9fa;color:var(--ink)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:16px 0}.check input{width:22px;height:22px;flex:none;margin-top:2px}
+button{font:inherit;font-weight:700;border-radius:10px;padding:13px 20px;border:1px solid var(--teal);background:var(--teal);color:#fff;cursor:pointer;min-height:48px}
+button.secondary{background:#fff;color:var(--teal)}button:disabled{opacity:.6;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.doc{border:1px solid var(--line);border-radius:10px;padding:16px;max-height:46vh;overflow:auto;white-space:pre-wrap;font-size:14px;line-height:1.65;background:#fcfdfe}
+.doc-head{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--teal);padding-bottom:8px;margin-bottom:12px;white-space:normal}
+canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;background:#fff;touch-action:none;display:block}
+.err{color:#a33b2a;font-weight:600;margin-top:10px}.ok{color:#10537a;font-weight:700}
+.list div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:#fff1d6;color:#8a4a00}.pill.done{background:#e2edf3;color:#05476f}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}
+.day{display:flex;flex-direction:column;align-items:center;padding:8px 2px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-weight:600;min-height:0;font-size:13px}
+.day strong{font-size:18px}.day small{font-weight:500;color:var(--muted);font-size:11px}
+.day.sel{background:var(--teal);border-color:var(--teal);color:#fff}.day.sel small{color:#d7e8f2}.day:disabled{opacity:.4;cursor:not-allowed}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.slot{background:#fff;color:var(--teal);border:1px solid #b9cfdc;min-height:44px;padding:8px}.slot.sel{background:var(--teal);color:#fff}
+.weeknav{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.weeknav button{min-height:38px;padding:6px 14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.sum div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+</style>
+</head>
+<body>
+<header>EdgeClinical EHR <small id="hdr">· Online booking</small></header>
+<main id="app"><section class="card"><p class="muted">Loading available times…</p></section></main>
+<script src="/booking-core.js"></script>
+<script>
+{
+const slug = (location.pathname.split("/").filter(Boolean)[1] || "").toLowerCase();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtT = t => { const [h, m] = t.split(":").map(Number); return ((h + 11) % 12 + 1) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+const fmtD = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+let info = null, st = { type: "", provider: "", mode: "", week: "", date: "", time: "" };
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || "Something went wrong. Please try again."), { status: r.status });
+  return j;
+}
+function slotsOn(d) { return BookingCore.slots(info.scheduling, info.busy, d, st.type, st.provider); }
+function render() {
+  const s = info.scheduling, types = BookingCore.onlineTypes(s), app = $("app");
+  $("hdr").textContent = "\u00b7 " + info.clinic.name;
+  if (!s.online || !types.length) { app.innerHTML = '<section class="card"><h1>Online booking is closed</h1><p>Please call ' + esc(info.clinic.name) + (info.clinic.phone ? " at " + esc(info.clinic.phone) : "") + ' to schedule.</p></section>'; return; }
+  const t = types.find(x => x.id === st.type) || types[0]; st.type = t.id; if (!t.modes.includes(st.mode)) st.mode = t.modes[0];
+  const now = BookingCore.clinicNow(s.timezone).date, last = BookingCore.dateShift(now, s.horizon);
+  if (!st.week) st.week = now;
+  const days = Array.from({ length: 7 }, (_, i) => BookingCore.dateShift(st.week, i));
+  if (!st.date || !slotsOn(st.date).length) { st.date = days.find(d => d >= now && d <= last && slotsOn(d).length) || ""; st.time = ""; }
+  const sl = st.date ? slotsOn(st.date) : [], chosen = sl.find(x => x.time === st.time);
+  if (!chosen) st.time = "";
+  app.innerHTML = '<section class="card"><h1>Book an appointment</h1><p class="muted">' + esc(info.clinic.name) + (info.clinic.address ? " \u00b7 " + esc(info.clinic.address) : "") + '</p>' +
+    '<label for="type">Appointment type</label><select id="type">' + types.map(x => '<option value="' + esc(x.id) + '"' + (x.id === t.id ? " selected" : "") + '>' + esc(x.name) + ' \u00b7 ' + x.duration + ' min</option>').join("") + '</select>' +
+    '<div class="grid2"><div><label for="prov">Provider</label><select id="prov"><option value="">Any available provider</option>' + s.providers.map(p => '<option' + (p.name === st.provider ? " selected" : "") + '>' + esc(p.name) + '</option>').join("") + '</select></div>' +
+    '<div><label for="mode">Visit</label><select id="mode">' + t.modes.map(m => '<option' + (m === st.mode ? " selected" : "") + '>' + esc(m) + '</option>').join("") + '</select></div></div></section>' +
+    '<section class="card"><h2>Choose a date and time</h2><p class="muted">Times shown in ' + esc(s.timezone.replace(/_/g, " ")) + '.</p><div class="weeknav"><button type="button" class="secondary" id="prev"' + (st.week <= now ? " disabled" : "") + '>\u2039 Earlier</button><button type="button" class="secondary" id="next"' + (BookingCore.dateShift(st.week, 7) > last ? " disabled" : "") + '>Later \u203a</button></div>' +
+    '<div class="days">' + days.map(d => { const n = d >= now && d <= last ? slotsOn(d).length : 0; return '<button type="button" class="day' + (d === st.date ? " sel" : "") + '" data-day="' + d + '"' + (n ? "" : " disabled") + '><small>' + new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) + '</small><strong>' + Number(d.slice(8)) + '</strong><small>' + (n ? n + " open" : "\u2014") + '</small></button>'; }).join("") + '</div>' +
+    (st.date ? '<p style="margin-top:14px"><strong>' + esc(fmtD(st.date)) + '</strong></p>' + (sl.length ? '<div class="slots">' + sl.map(x => '<button type="button" class="slot' + (x.time === st.time ? " sel" : "") + '" data-time="' + x.time + '">' + fmtT(x.time) + '</button>').join("") + '</div>' : '<p class="muted">No open times this day.</p>') : '<p class="muted" style="margin-top:14px">No open times this week. Try later dates.</p>') + '</section>' +
+    (chosen ? '<section class="card"><h2>Your details</h2><form id="bf" novalidate><div class="grid2"><div><label for="nm">Full name</label><input id="nm" autocomplete="name" maxlength="120"></div><div><label for="dob">Date of birth</label><input id="dob" type="date" autocomplete="bday"></div>' +
+      '<div><label for="ph">Mobile phone</label><input id="ph" type="tel" autocomplete="tel" maxlength="30" placeholder="(555) 555-1234"></div><div><label for="em">Email</label><input id="em" type="email" autocomplete="email" maxlength="254"></div></div>' +
+      '<label for="rs">Reason for visit (optional)</label><input id="rs" maxlength="300">' +
+      '<div class="hp"><label for="website">Website</label><input id="website" tabindex="-1" autocomplete="off"></div>' +
+      '<label class="check"><input type="checkbox" id="sms"> <span>Text me appointment reminders and form links at this number. Message and data rates may apply. Reply STOP to opt out.</span></label>' +
+      '<div class="sum"><div><span>Appointment</span><strong>' + esc(t.name) + '</strong></div><div><span>When</span><strong>' + esc(fmtD(st.date)) + ', ' + fmtT(chosen.time) + '</strong></div><div><span>Provider</span><strong>' + esc(st.provider || chosen.providers[0]) + '</strong></div><div><span>Visit</span><strong>' + esc(st.mode) + '</strong></div></div>' +
+      '<div class="row"><button type="submit" id="bk">Book appointment</button></div><p class="err" id="err" role="alert" hidden></p></form></section>' : "");
+  $("type").onchange = e => { st.type = e.target.value; st.date = ""; render(); };
+  $("prov").onchange = e => { st.provider = e.target.value; st.date = ""; render(); };
+  $("mode").onchange = e => { st.mode = e.target.value; render(); };
+  $("prev").onclick = () => { st.week = BookingCore.dateShift(st.week, -7); if (st.week < now) st.week = now; st.date = ""; render(); };
+  $("next").onclick = () => { st.week = BookingCore.dateShift(st.week, 7); st.date = ""; render(); };
+  app.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { st.date = b.dataset.day; st.time = ""; render(); });
+  app.querySelectorAll("[data-time]").forEach(b => b.onclick = () => { st.time = b.dataset.time; render(); $("nm")?.focus(); });
+  const f = $("bf");
+  if (f) f.onsubmit = async e => {
+    e.preventDefault();
+    const err = $("err"), fail = m => { err.textContent = m; err.hidden = false; };
+    err.hidden = true;
+    const body = { slug, typeId: st.type, provider: st.provider, mode: st.mode, date: st.date, time: st.time, name: $("nm").value.trim(), dob: $("dob").value, phone: $("ph").value.trim(), email: $("em").value.trim(), reason: $("rs").value.trim(), smsConsent: $("sms").checked, website: $("website").value };
+    if (body.name.split(/\s+/).length < 2) return fail("Enter your first and last name.");
+    if (!body.dob) return fail("Enter your date of birth.");
+    if (!body.phone && !body.email) return fail("Enter a mobile phone number or an email address.");
+    $("bk").disabled = true; $("bk").textContent = "Booking\u2026";
+    try {
+      const r = await post("/api/public-book/book", body);
+      app.innerHTML = '<section class="card"><h1>You\u2019re booked</h1><p class="ok">' + esc(r.type) + ' with ' + esc(r.provider) + '</p><div class="sum"><div><span>When</span><strong>' + esc(fmtD(r.date)) + ', ' + fmtT(r.time) + ' \u2013 ' + fmtT(r.end) + '</strong></div><div><span>Visit</span><strong>' + esc(r.mode) + '</strong></div><div><span>Clinic</span><strong>' + esc(r.clinic) + '</strong></div><div><span>Confirmation</span><strong>' + esc(r.confirmation) + '</strong></div></div>' + (r.formsSent ? '<p style="margin-top:14px">We sent you a secure link to complete your forms before the visit.</p>' : "") + '<p class="muted" style="margin-top:14px">To change or cancel, call ' + esc(info.clinic.name) + (info.clinic.phone ? " at " + esc(info.clinic.phone) : "") + '. You can close this page.</p></section>';
+      window.scrollTo(0, 0);
+    } catch (x) {
+      if (x.status === 409) { try { info = await post("/api/public-book/info", { slug }); } catch {} st.time = ""; render(); const e2 = $("err"); }
+      fail(x.message); const b = $("bk"); if (b) { b.disabled = false; b.textContent = "Book appointment"; }
+    }
+  };
+}
+(async () => {
+  try { info = await post("/api/public-book/info", { slug }); render(); }
+  catch (x) { $("app").innerHTML = '<section class="card"><h1>Booking link not available</h1><p>' + esc(x.message) + '</p></section>'; }
+})();
+}
+</script>
+</body>
+</html>
