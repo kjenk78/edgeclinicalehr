@@ -54,6 +54,7 @@ const assets = new Map([
   ["/downloads/EdgeClinical_Scan_Connector.zip", { ...asset("downloads/EdgeClinical_Scan_Connector.zip", "application/zip"), private:true }],
   ["/health-history.js", asset("health-history.js", JS)],
   ["/psych-intake.js", asset("psych-intake.js", JS)],
+  ["/psych-note.js", asset("psych-note.js", JS)],
   ["/forms/Psychiatric_New_Patient_Intake.docx", asset("forms/Psychiatric_New_Patient_Intake.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")],
   ["/wl-followup.js", asset("wl-followup.js", JS)],
   ["/photo-id.js", asset("photo-id.js", JS)],
