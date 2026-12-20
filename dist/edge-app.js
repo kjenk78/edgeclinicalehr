@@ -35,6 +35,7 @@ window.EdgeSync = (() => {
   }
 
   async function flush() {
+    clearTimeout(timer); timer = null;
     if (saving) { pending = true; return saving; }
     const db = window.db_ref?.();
     if (!db || !baseline) return;
@@ -97,8 +98,29 @@ window.EdgeSync = (() => {
     if (baseline) { baseline.colls[coll] ??= new Map(); baseline.colls[coll].set(item.id, JSON.stringify(item)); }
   }
 
+  // Pull in records other people saved (e.g. a clinician's visit draft) without touching anything
+  // changed here and not yet saved. Returns how many records changed.
+  async function refresh(colls, skip = () => false) {
+    const db = window.db_ref?.();
+    if (!db || !baseline || saving || timer || failed) return 0;
+    let server;
+    try { server = (await EdgeAuth.api("/api/session")).db; } catch { return 0; }
+    if (saving || timer || failed || !server) return 0;
+    let changed = 0;
+    for (const c of colls) {
+      for (const item of server[c] || []) {
+        if (!item?.id || skip(c, item)) continue;
+        const json = JSON.stringify(item), local = (db[c] || []).find(x => x.id === item.id);
+        const base = baseline.colls[c]?.get(item.id);
+        if (local ? JSON.stringify(local) !== base || json === base : base !== undefined) continue;
+        accept(c, item); changed++;
+      }
+    }
+    return changed;
+  }
+
   window.addEventListener("beforeunload", e => { if (timer || saving || failed) { flush(); e.preventDefault(); } });
-  return { schedule, flush, invite, accept };
+  return { schedule, flush, invite, accept, refresh };
 })();
 
 (async () => {
