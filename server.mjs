@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
@@ -45,6 +45,7 @@ const assets = new Map([
   ["/index.html", home],
   ["/app", { body: realWorkspace, contentType: HTML, private: true }],
   ["/activate", { ...asset("activate.html", HTML), private: true }],
+  ["/questionnaires", { ...asset("questionnaires.html", HTML), private:true }],
   ["/sign", { ...asset("sign.html", HTML), private: true }],
   ["/book", { ...asset("book.html", HTML), private: true }],
   ["/style.css", asset("style.css", "text/css; charset=utf-8")],
@@ -109,6 +110,8 @@ async function handleApi(req, path) {
   if (path === "/api/password-reset" && req.method === "POST") return passwordReset(await readBody(req, 4096));
   if (path === "/api/setup-link" && req.method === "POST") return exchangeSetupLink(await readBody(req, 4096), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const clientIp = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+  if (path === "/api/public-screening/open" && req.method === "POST") return openQuestionnaireLink(await readBody(req,4096),clientIp);
+  if (path === "/api/public-screening/submit" && req.method === "POST") return submitQuestionnaireLink(await readBody(req,32768),clientIp);
   if (path === "/api/public-sign/open" && req.method === "POST") return openSignLink(await readBody(req, 4096), clientIp);
   if (path === "/api/packet/reminders/run" && req.method === "POST") {
     const key = process.env.PACKET_CRON_KEY || "";
@@ -207,7 +210,7 @@ const server = http.createServer(async (request, response) => {
   // Serve only the explicitly-listed files. No arbitrary filesystem access.
   const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : path.startsWith("/book/") && path.length < 120 ? assets.get("/book") : assets.get(path);
   if (!entry) return send(404, Buffer.from("Not found\n"));
-  send(200, entry.body, entry.contentType, { ...(entry.private ? { "X-Robots-Tag": "noindex, nofollow" } : {}), ...(entry.cache ? { "Cache-Control": "public, max-age=2592000, immutable" } : {}) });
+  send(200, entry.body, entry.contentType, { ...(entry.private ? { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy":"no-referrer" } : {}), ...(entry.cache ? { "Cache-Control": "public, max-age=2592000, immutable" } : {}) });
 });
 server.listen(port, "0.0.0.0", () => {
   console.log("EdgeClinical EHR listening on port " + port + (isMock ? " (local test mode)" : ""));

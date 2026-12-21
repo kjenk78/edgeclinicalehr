@@ -22,7 +22,7 @@ function serverFixture(){
  put('clinics',clinic('c1'));put('clinics',clinic('c2'));
  put('staff',staff('s1','c1'));put('staff',staff('s2','c1','Suspended'));put('staff',staff('s3','c2'));
  put('patients',{id:'p1',clinic:'c1',dob:'2000-01-01',portalAccess:{status:'Enabled'}});
- const store={get:async(c,id)=>clone(data.get(c+'/'+id)??null),commit:async batch=>{writes.push(clone(batch));for(let w of batch)if(w.delete)data.delete(w.coll+'/'+w.id);else data.set(w.coll+'/'+w.id,clone(w.fields))}};
+ const store={query:async()=>[],get:async(c,id)=>clone(data.get(c+'/'+id)??null),commit:async batch=>{writes.push(clone(batch));for(let w of batch)if(w.delete)data.delete(w.coll+'/'+w.id);else data.set(w.coll+'/'+w.id,clone(w.fields))}};
  const ctx=vm.createContext({store,crypto,Date,Buffer,HttpError,MAX_ITEM_BYTES:900000,docId:(c,id)=>c+'__'+id,console,verifyIdToken:async token=>({uid:token,email:token+'@example.invalid'}),memberships:async email=>email==='multi@example.invalid'?[{clinic:'c2',recordId:'s3'}]:[],OWNER_EMAIL:'',publicLimit:()=>{},tokenId:x=>x,LINK_MAX_TRIES:5});
  const body=segment(api,'function normalizedClinicAccess(','// Staff records decide')+'\n'+segment(api,'async function readRecord(','async function ensureFirstClinic()').replace('export async function session','async function session')+'\n'+segment(api,'export async function setClinicStatus(','// Organization administrator only: permanently delete').replace('export async function setClinicStatus','async function setClinicStatus')+'\n'+segment(api,'async function checkLink(','// ---- Photo ID');
  vm.runInContext(body,ctx);
