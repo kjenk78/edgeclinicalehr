@@ -53,3 +53,20 @@ test("chart-prefilled medications have no presumptive action",()=>{
     assert.match(PN.render({tpl,v:filled.v},{rx:true},{part:"P"}),/value="" selected>Select action/);
   }
 });
+
+test("stock dispensing prefill does not mix the selected medication action into directions",()=>{
+  const vm=require("node:vm"),fs=require("node:fs"),s=fs.readFileSync(require("node:path").join(__dirname,"../dist/workspace.html"),"utf8");
+  const func=(name)=>{const start=s.indexOf("function "+name+"("),end=s.indexOf("\nfunction ",start+1);assert.ok(start>=0&&end>start);return s.slice(start,end)};
+  const context=vm.createContext({PN,P:()=>({medications:[]}),scoped:()=>[]});
+  vm.runInContext(func("psyRxCols")+"\n"+func("dispensePrefill"),context);
+  for(const tpl of Object.keys(PN.TEMPLATES)){
+    const n={patient:"example",psy:{tpl,v:{rxT:{"0_0":"Medication A","0_action":"Dose change"}}}};
+    const c=context.psyRxCols(n);
+    n.psy.v.rxT["0_"+c.dose]="Example schedule";
+    n.psy.v.rxT["0_"+c.ind]="Example indication";
+    if(c.dose!==1&&c.ind!==1)n.psy.v.rxT["0_1"]="New";
+    const pre=context.dispensePrefill(n,{name:"Medication A"});
+    assert.equal(pre.frequency,"Example schedule",tpl);
+    assert.equal(pre.indication,"Example indication",tpl);
+  }
+});
