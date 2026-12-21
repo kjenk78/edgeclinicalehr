@@ -83,8 +83,8 @@ SRC=$(mktemp -d); git archive HEAD | tar -x -C "$SRC"
 say "Deploying the test EHR"
 gcloud run deploy "$SERVICE" --source "$SRC" --project "$P" --region "$REGION" --quiet \
   --service-account "$SA" --allow-unauthenticated --min-instances 0 --max-instances 1 --memory 512Mi \
-  --set-env-vars "GOOGLE_CLOUD_PROJECT=$P,OWNER_EMAIL=$OWNER_EMAIL,WEB_API_KEY=$KEY,SITE_URL=https://$HOST,EDGE_TELEHEALTH_PILOT=true,EDGE_LIVEKIT_URL=$VIDEO_URL,EDGE_TELEHEALTH_TEST_CLINICS=$CLINICS,EDGE_TELEHEALTH_TEST_PATIENTS=$PATIENTS" \
-  --set-secrets "EDGE_LIVEKIT_KEY=edge-livekit-key:latest,EDGE_LIVEKIT_SECRET=edge-livekit-secret:latest"
+  --update-env-vars "GOOGLE_CLOUD_PROJECT=$P,OWNER_EMAIL=$OWNER_EMAIL,WEB_API_KEY=$KEY,SITE_URL=https://$HOST,EDGE_TELEHEALTH_PILOT=true,EDGE_LIVEKIT_URL=$VIDEO_URL,EDGE_TELEHEALTH_TEST_CLINICS=$CLINICS,EDGE_TELEHEALTH_TEST_PATIENTS=$PATIENTS" \
+  --update-secrets "EDGE_LIVEKIT_KEY=edge-livekit-key:latest,EDGE_LIVEKIT_SECRET=edge-livekit-secret:latest"
 rm -rf "$SRC"
 
 say "DONE"
