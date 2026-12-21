@@ -11,6 +11,7 @@ import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
 import { csmdApi } from "./lib/csmd.mjs";
 import { csmdQueryApi } from "./lib/csmd-query.mjs";
+import { csmdSiteApi } from "./lib/csmd-site.mjs";
 import { clinicIdentifiersApi } from "./lib/clinic-identifiers.mjs";
 import { bulkApi } from "./lib/bulk-inventory.mjs";
 import { inventoryApi } from "./lib/inventory-audit.mjs";
@@ -115,6 +116,7 @@ async function handleApi(req, path) {
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
+  if (path.startsWith("/api/csmd-site/")) { const action=path.slice("/api/csmd-site/".length); return csmdSiteApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="certificate"?5600000:8192):null); }
   if (path === "/api/clinic-identifiers") return clinicIdentifiersApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
   if (path.startsWith("/api/inventory-audit/") && ["GET","POST"].includes(req.method)) return inventoryApi(me,req.method,path.slice("/api/inventory-audit/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,8192):null);
   if (path.startsWith("/api/bulk-inventory/") && ["GET","POST"].includes(req.method)) return bulkApi(me,req.method,path.slice("/api/bulk-inventory/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,32768):null);
