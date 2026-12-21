@@ -16,6 +16,7 @@ import { clinicIdentifiersApi } from "./lib/clinic-identifiers.mjs";
 import { bulkApi } from "./lib/bulk-inventory.mjs";
 import { inventoryApi } from "./lib/inventory-audit.mjs";
 import { telehealthApi, pilotConfig } from "./lib/telehealth.mjs";
+import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
 
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -128,6 +129,7 @@ async function handleApi(req, path) {
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
+  if (path === "/api/clinic-access" && ["GET","POST"].includes(req.method)) { try { return await clinicAccessApi(me, req.method, req.method === "POST" ? await readBody(req, 4096) : null, (ups, who) => saveRecords(who, { upserts: ups })); } catch (e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); } }
   if (path.startsWith("/api/telehealth/")) return telehealthApi(me,req.method,path.slice("/api/telehealth/".length),req.method==="POST"?await readBody(req,2048):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/csmd-site/")) { const action=path.slice("/api/csmd-site/".length); return csmdSiteApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="certificate"?5600000:8192):null); }
   if (path === "/api/clinic-identifiers") return clinicIdentifiersApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
@@ -142,7 +144,8 @@ async function handleApi(req, path) {
     if (me.kind !== "patient") runSmsReminders(false).catch(e => console.error("sms sweep", e.message));
     const vc=pilotConfig(process.env,videoSdkAvailable && !isMock);
     const telehealthPilot=Boolean(vc && vc.clinics.has(me.clinic) && (me.kind==="staff"||me.kind==="patient"&&vc.patients.has(me.recordId)));
-    return { me, db: await loadDb(me), telehealthPilot };
+    const clinics = await clinicChoices(me);
+    return { me: { ...me, clinics }, db: await loadDb(me), telehealthPilot };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));

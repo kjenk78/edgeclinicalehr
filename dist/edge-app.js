@@ -131,8 +131,10 @@ window.EdgeSync = (() => {
   if (!EdgeAuth.isSignedIn()) { location.replace("/#staff-login"); return; }
   try {
     const { me, db, telehealthPilot } = await EdgeAuth.api("/api/session");
-    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true };
+    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, clinics: Array.isArray(me.clinics) ? me.clinics : [] };
   } catch (e) {
+    // A clinic chosen earlier is no longer available to this login: fall back to the home clinic.
+    if (e.status === 403 && sessionStorage.getItem("edge-clinic")) { sessionStorage.removeItem("edge-clinic"); location.reload(); return; }
     if (e.status === 401) { EdgeAuth.signOut(); location.replace("/#staff-login"); return; }
     return fail(e.message || "Unable to open your workspace.");
   }

@@ -53,13 +53,13 @@ window.EdgeAuth = (() => {
     return j.id_token;
   }
 
-  function signOut() { sessionStorage.removeItem(KEY); }
+  function signOut() { sessionStorage.removeItem(KEY); sessionStorage.removeItem("edge-clinic"); }
 
   async function api(path, options = {}) {
     const t = await token();
     const res = await fetch(path, {
       ...options,
-      headers: { ...(options.headers || {}), "Authorization": "Bearer " + t, ...(options.body ? { "Content-Type": "application/json" } : {}) },
+      headers: { ...(options.headers || {}), "Authorization": "Bearer " + t, ...(options.body ? { "Content-Type": "application/json" } : {}), ...(sessionStorage.getItem("edge-clinic") ? { "X-Edge-Clinic": sessionStorage.getItem("edge-clinic") } : {}) },
       cache: "no-store"
     });
     const j = await res.json().catch(() => ({}));
