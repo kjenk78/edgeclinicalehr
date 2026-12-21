@@ -65,3 +65,9 @@ test("automatic co-sign requires explicit opt-in",()=>{
  }
  assert.match(src,/let requires=status==="Pending review"\|\|providerRequiresCosign\(n\)/);
 });
+
+test("signing dialog preserves the selected action",()=>{
+ for(const [route,must,expected] of [[false,false,"no"],[true,false,"yes"],[false,true,"yes"]]){
+ let result, calls=0;const h={canEdit:()=>true,noteDraft:{id:"n",provider:"Test"},captured:()=>{},scoped:()=>[],locked:()=>false,validateSign:()=>null,signWarnings:()=>[],providerRequiresCosign:()=>must,routeForNote:()=>{calls++;return {supervisorName:"Test supervisor"}},modal:(...args)=>result=args,callout:()=>"",esc:String,hid:(k,v)=>k+"="+v};vm.createContext(h);vm.runInContext(func("prepareSign"),h);h.prepareSign(route);assert.ok(result[1].includes("route="+expected));assert.equal(calls,expected==="yes"?1:0);assert.equal(result[3],expected==="yes"?"Sign, lock & route":"Sign & lock");
+ }
+});
