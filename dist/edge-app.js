@@ -120,7 +120,15 @@ window.EdgeSync = (() => {
   }
 
   window.addEventListener("beforeunload", e => { if (timer || saving || failed) { flush(); e.preventDefault(); } });
-  return { schedule, flush, invite, accept, refresh };
+  // Used by administrative actions that must not claim success while pending
+  // edits failed to save. Wait for an in-flight queued flush, then surface errors.
+  async function flushConfirmed() {
+    if (!baseline) throw new Error("The workspace is still loading. Try again.");
+    await flush();
+    while (saving) await saving;
+    if (failed) throw new Error("Other changes have not saved. Resolve the save error before changing clinic access.");
+  }
+  return { schedule, flush, flushConfirmed, invite, accept, refresh };
 })();
 
 (async () => {
