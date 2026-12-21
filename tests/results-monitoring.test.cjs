@@ -9,10 +9,11 @@ const rmb=script.slice(script.indexOf('const RM_TESTS='),script.indexOf('functio
 const fixture=()=>{
  const patient={id:'p1',screenings:[]};
  const orders=[{id:'cbc',test:'CBC',kind:'Laboratory',requested:'2026-12-15',results:[{reported:'2026-12-15',items:[{test:'Hgb',value:'13',units:'g/dL'}]}]}];
- const defs={phq:{name:'PHQ-9',max:27,items:Array(9).fill('')},gad:{name:'GAD-7',max:21,items:Array(7).fill('')},cssrs:{name:'C-SSRS',max:null,items:Array(7).fill('')}};
- const ctx=vm.createContext({PN,window:{PN},clinicId:'c1',P:id=>id==='p1'?patient:null,screenDefs:defs,screenKeys:Object.keys(defs),clone:x=>JSON.parse(JSON.stringify(x)),locked:n=>!!n?.signedBody,esc:x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),icon:()=>'',fmtDate:x=>x,canEdit:()=>true,clinicOrders:()=>orders,resultLatest:o=>o.results.at(-1),screeningAppointment:id=>({id}),pendingScreeners:()=>[],btn:(label,act)=>'<button data-action="'+act+'">'+label+'</button>',field:(l,k,t,v)=>'<input name="'+k+'" value="'+(v||'')+'">',area:(l,k,v)=>'<textarea name="'+k+'">'+(v||'')+'</textarea>',psyActive:n=>!!n.psy?.tpl,psyFam:n=>n.specialty==='Weight management'?'wm':n.specialty==='Psychiatry'||n.specialty==='Psychotherapy'?'psych':'pc',console});
+
+ const ctx=vm.createContext({PN,window:{PN},clinicId:'c1',P:id=>id==='p1'?patient:null,clinicNow:()=>({date:"2026-12-21"}),validDate:x=>/^\d{4}-\d{2}-\d{2}$/.test(x),select:(l,k,opts,v)=>'<select name="'+k+'">'+opts.map(o=>'<option>'+(Array.isArray(o)?o[1]:o)+'</option>').join("")+'</select>',clone:x=>JSON.parse(JSON.stringify(x)),locked:n=>!!n?.signedBody,esc:x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),icon:()=>'',fmtDate:x=>x,canEdit:()=>true,clinicOrders:()=>orders,resultLatest:o=>o.results.at(-1),screeningAppointment:id=>({id}),pendingScreeners:()=>[],btn:(label,act)=>'<button data-action="'+act+'">'+label+'</button>',field:(l,k,t,v)=>'<input name="'+k+'" value="'+(v||'')+'">',area:(l,k,v)=>'<textarea name="'+k+'">'+(v||'')+'</textarea>',psyActive:n=>!!n.psy?.tpl,psyFam:n=>n.specialty==='Weight management'?'wm':n.specialty==='Psychiatry'||n.specialty==='Psychotherapy'?'psych':'pc',console});
  for(const k of ['noteVitalsText','historicalVitalsText','rosNarrative','medReviewText','historyText','physicalText','mseText','wlText','problemPlanText','notePlanOrdersText','followUpText','dispenseText','vaccineText'])ctx[k]=()=>'';ctx.noteTpl=()=>null;
- const code=['screeningResults','screeningResultText','screeningText','syncEncounterScreenings','screeningSignGuard','screenResultRow','screenToolPicker','encounterScreenings','psyScreenRow','dataReviewed','dataReviewedText','reviewableResults','resultSummary','buildText','captureGuided'].map(fn).join('\n')+'\n'+rmb;
+ const definitions=script.slice(script.indexOf('const screenDefs='),script.indexOf('const phqGadSource='));
+ const code=definitions+'\n'+['checkedScreeners','screenConfigFields','screenKeysFromForm','screeningResults','screeningResultText','screeningText','syncEncounterScreenings','screeningSignGuard','screenResultRow','screenToolPicker','encounterScreenings','psyScreenRow','dataReviewed','dataReviewedText','reviewableResults','resultSummary','buildText','captureGuided'].map(fn).join('\n')+'\n'+rmb;
  vm.runInContext(code,ctx);return {ctx,patient,orders};
 };
 function rec(id,params={}){return {id,kind:'phq',score:8,severity:'Mild',source:'Patient portal',date:'2026-12-21',at:'2026-12-21T12:00:00Z',answers:Array(9).fill(0),flag:false,...params}}
@@ -24,7 +25,9 @@ test('all six templates render the five consolidated sections and only one copy 
   const panel=ctx.resultsMonitoring(n,{});const all=main+panel;
   assert.equal((panel.match(/id="resultsMonitoring"/g)||[]).length,1,tpl);
   for(const k of ['labs','screen','home','data','findings'])assert.equal((panel.match(new RegExp('data-assess-key="rm_'+k+'"','g'))||[]).length,1,tpl);
-  assert.equal((all.match(/name="psys_0_tool"/g)||[]).length,1,tpl);
+  assert.equal((all.match(/name="psys_0_tool"/g)||[]).length,0,tpl);
+  assert.equal((all.match(/id="screenToolPicker"/g)||[]).length,1,tpl);
+  assert.doesNotMatch(panel,/Manual \/ outside screening results/);
   assert.equal((all.match(/name="o"/g)||[]).length,1,tpl);
   assert.ok(panel.includes('id="rmTestList"')&&panel.includes('name="data_outside"'));
   assert.ok(!main.includes('name="psys_')&&!main.includes('name="psy_homeR"'));
@@ -54,10 +57,101 @@ test('existing selected lab snapshots survive result ageing and outside document
  const panel=ctx.resultsMonitoring(n,{});assert.match(panel,/value="old-result" checked/);assert.match(panel,/Previously reviewed CBC/);assert.match(panel,/Outside record/);assert.match(panel,/180 lb/);
  const text=ctx.buildText(n);assert.match(text,/Old result, source and date/);assert.match(text,/Consultation notes/);assert.match(text,/Weight · Value: 180 lb · Date: 2026-12-20 · Source: Patient reported/);
 });
-test('template-off supports manual lab, outside screening and home readings without defaults',()=>{
+test('template-off supports manual lab and home readings without defaults and preserves legacy screening rows',()=>{
  const {ctx}=fixture(),n=note(null);
- const panel=ctx.resultsMonitoring(n,{});assert.match(panel,/name="rm_manualLabs_0_0"/);assert.match(panel,/name="rm_manualScreens_0_0"/);assert.match(panel,/name="rm_home_0_0"/);assert.doesNotMatch(panel,/checked/);
- const values={'rm_home_0_0':'Blood pressure','rm_home_0_1':'122/76 mmHg','rm_home_0_2':'2026-12-21','rm_home_0_3':'Patient reported','rm_manualLabs_0_0':'CBC','rm_manualLabs_0_1':'Recorded result','rm_manualScreens_0_0':'AIMS','rm_manualScreens_0_1':'2','rm_manualScreens_0_2':'External'};
+ n.resultsMonitoring={manualScreens:[["AIMS","2","External"]]};
+ const panel=ctx.resultsMonitoring(n,{});assert.match(panel,/name="rm_manualLabs_0_0"/);assert.doesNotMatch(panel,/name="rm_manualScreens_0_0"/);assert.match(panel,/Previously documented in this note/);assert.match(panel,/name="rm_home_0_0"/);assert.doesNotMatch(panel,/checked/);
+ const values={'rm_home_0_0':'Blood pressure','rm_home_0_1':'122/76 mmHg','rm_home_0_2':'2026-12-21','rm_home_0_3':'Patient reported','rm_manualLabs_0_0':'CBC','rm_manualLabs_0_1':'Recorded result','rm_manualLabs_0_3':'Reviewed-abnormal'};
  const f={querySelector(q){if(q==='#resultsMonitoring')return {};let name=q.match(/name="([^"]+)"/)?.[1];return name&&Object.hasOwn(values,name)?{value:values[name]}:null},querySelectorAll(){return []}};
- ctx.rmCapture(f,n);assert.match(ctx.buildText(n),/122\/76 mmHg/);assert.match(ctx.buildText(n),/CBC · Result: Recorded result/);assert.match(ctx.buildText(n),/AIMS · Score: 2/);assert.equal(n.resultsMonitoringVersion,1);
+ ctx.rmCapture(f,n);assert.match(ctx.buildText(n),/122\/76 mmHg/);assert.match(ctx.buildText(n),/CBC · Result: Recorded result/);assert.match(ctx.buildText(n),/AIMS · Score: 2/);assert.match(ctx.buildText(n),/Interpretation: Reviewed-abnormal/);assert.equal(n.resultsMonitoringVersion,1);
+});
+
+test('all former outside screening choices are now clinician result templates in the one picker only',()=>{
+ const {ctx}=fixture(),n=note('pcfu');
+ const panel=ctx.resultsMonitoring(n,{});
+ for(const [k,label] of Object.entries({mdq:'MDQ',pcl5:'PCL-5',aims:'AIMS',moca:'MoCA',auditc:'AUDIT-C',dast10:'DAST-10',other:'Other screening tool'})){
+  assert.ok(panel.includes('value="'+k+'">'+label+' · result template'),k);
+  const form=ctx.screeningResultTemplate(k);
+  assert.match(form,/resultSource/);assert.match(form,/resultDate/);assert.match(form,/resultInterpretation/);
+  assert.doesNotMatch(ctx.screenConfigFields([]),new RegExp('name="screen_'+k+'"'));
+  assert.equal(Array.from(ctx.checkedScreeners([k])).length,0);
+  assert.equal(Array.from(ctx.screenKeysFromForm({['screen_'+k]:true})).length,0);
+ }
+ assert.match(panel,/PHQ-9/);assert.match(panel,/GAD-7/);assert.match(panel,/C-SSRS/);
+ assert.match(ctx.screenConfigFields([]),/screen_phq/);
+});
+test('new result score entry validates ranges, explicit source, score zero and dates; does not guess interpretation',()=>{
+ const {ctx}=fixture(),base={resultSource:'Clinician-administered',resultDate:'2026-12-21'};
+ for(const [k,max] of Object.entries({mdq:13,pcl5:80,aims:28,auditc:12,dast10:10})){
+  assert.equal(ctx.scoreResultTemplate(k,{...base,resultTotal:'0'}).score,0);
+  assert.equal(ctx.scoreResultTemplate(k,{...base,resultTotal:String(max)}).score,max);
+  assert.equal(ctx.scoreResultTemplate(k,{...base,resultTotal:String(max+1)}),null);
+  assert.equal(ctx.scoreResultTemplate(k,{...base,resultTotal:'-1'}),null);
+  assert.equal(ctx.scoreResultTemplate(k,{...base,resultTotal:'1.5'}),null);
+  assert.equal(ctx.scoreResultTemplate(k,base),null);
+  assert.equal(ctx.scoreResultTemplate(k,{...base,resultSource:'',resultTotal:'2'}),null);
+  assert.equal(ctx.scoreResultTemplate(k,{...base,resultDate:'2026-12-22',resultTotal:'2'}),null);
+ }
+ const m=ctx.scoreResultTemplate('mdq',{...base,resultTotal:'6',resultTogether:'Yes',resultImpact:'Moderate'});assert.equal(m.severity,'');assert.equal(m.answers.length,2);
+ assert.equal(ctx.scoreResultTemplate('moca',{...base,resultScoreText:'24/30'}).scoreText,'24/30');
+ assert.equal(ctx.scoreResultTemplate('moca',{...base,resultScoreText:'23/22'}),null);
+ assert.equal(ctx.scoreResultTemplate('other',{...base,resultScoreText:'10'}),null);
+ assert.equal(ctx.scoreResultTemplate('other',{...base,resultName:'Example instrument',resultScoreText:'10'}).resultName,'Example instrument');
+});
+test('guided scoring accepts all actual item values, rejects incomplete or contradictory totals',()=>{
+ const {ctx}=fixture(),base={resultSource:'Clinician-administered'};
+ for(const [k,n,max] of [['pcl5',20,4],['aims',7,4],['auditc',3,4],['dast10',10,1]]){
+  const d={...base};for(let i=0;i<n;i++)d['ri'+i]=String(max);
+  assert.equal(ctx.scoreResultTemplate(k,d).score,n*max);
+  assert.equal(ctx.scoreResultTemplate(k,{...d,resultTotal:'0'}),null);
+  assert.equal(ctx.scoreResultTemplate(k,{...d,ri0:''}),null);
+  assert.equal(ctx.scoreResultTemplate(k,{...d,ri0:'5'}),null);
+  assert.equal(ctx.scoreResultTemplate(k,{...d,resultTotal:String(n*max)}).answers.length,n);
+ }
+});
+test('new chart results of every tool link to visit, retain actual source, and require review unless reviewed',()=>{
+ const {ctx,patient}=fixture(),n=note('wmfu','Weight management');
+ patient.screenings=[{id:'new1',kind:'aims',score:0,recordedResult:true,source:'Outside record',date:'2026-12-20',encounter:'n1',severity:'Clinician interpretation',resultDetails:'Follow-up recorded',answers:[],review:null}, {id:'new2',kind:'other',resultName:'Example scale',scoreText:'5/8',recordedResult:true,date:'2026-12-21',source:'Clinician-administered',encounter:'n1',review:{by:'Test clinician'},answers:[]}];
+ assert.match(ctx.resultsMonitoring(n,{}),/AIMS/);
+ const noteText=ctx.buildText(n);
+ assert.match(noteText,/AIMS 0\/28 · Clinician interpretation · Follow-up recorded · Outside record · 2026-12-20/);
+ assert.match(noteText,/Example scale 5\/8/);
+ assert.match(ctx.screeningSignGuard(n),/Review all associated/);
+ patient.screenings[0].review={by:'Test clinician'};assert.equal(ctx.screeningSignGuard(n),'');
+});
+test('all lab grids offer four explicit interpretation choices, preserve existing custom text, and default blank',()=>{
+ const {ctx}=fixture();
+ for(const [tpl,t] of Object.entries(PN.TEMPLATES)){
+  const item=t.sections.flatMap(s=>s.items).find(i=>['labT','resT'].includes(i[1]));assert.ok(item,tpl);
+  const idx=item[3].indexOf('Interpretation');assert.ok(idx>=0,tpl);
+  const n=note(tpl,t.family==='wm'?'Weight management':t.family==='psych'?'Psychiatry':'Primary care');
+  n.psy.v[item[1]]={['0_'+idx]:'Historical detail'};
+  const panel=ctx.resultsMonitoring(n,{});
+  assert.match(panel,new RegExp('<select name="psyg_'+item[1]+'_0_'+idx+'"'));
+  for(const name of ['Reviewed-WNL','Pending','Reviewed-see notes','Reviewed-abnormal'])assert.ok(panel.includes('value="'+name+'"'),tpl);
+  assert.match(panel,/value="Historical detail" selected/);
+  assert.match(panel,/<option value="" selected>Select interpretation/);
+  assert.match(PN.text(n.psy,'O'),/Interpretation Historical detail/);
+ }
+ const n=note(null);n.resultsMonitoring={manualLabs:[['CBC','Value','Date','Legacy interpretation']]};
+ const panel=ctx.resultsMonitoring(n,{});assert.match(panel,/name="rm_manualLabs_0_3"/);assert.match(panel,/value="Legacy interpretation" selected/);
+});
+test('capturing a draft with no obsolete screening grid preserves prior entries and interpretation',()=>{
+ const n={tpl:'init',v:{screens:[{tool:'AIMS',score:'2',interp:'Prior result'}],scrD:'Previously documented interpretation'}};
+ PN.capture({querySelector:()=>null,querySelectorAll:()=>[]},n);
+ assert.equal(n.v.screens[0].score,'2');assert.equal(n.v.scrD,'Previously documented interpretation');
+});
+test('saving clinician result template associates it with the actual note, preserves source/date and review state',()=>{
+ const {ctx,patient}=fixture(),n=note('pcfu');
+ Object.assign(ctx,{noteDraft:n,screeningFormState:{scope:'scope',patient:'p1',kind:'pcl5',encounter:'n1',appointment:'a1',patientEntry:false},clinicalSessionKey:()=>'scope',sessionBlocked:()=>false,external:false,screeningAppointment:id=>({id,patient:'p1'}),screenAudit:()=>{},recordTransaction:fn=>{fn();return true},previewAccount:()=>({name:'Test clinician'}),role:'Provider',uid:()=> 'new-id',close:()=>{},render:()=>{},captured:()=>{},toast:msg=>{ctx.lastToast=msg}});
+ const score=script.slice(script.indexOf('function screeningScore('),script.indexOf('function screeningResultText('));
+ const save=script.slice(script.indexOf('function saveScreening('),script.indexOf('function screenRecord('));
+ vm.runInContext(score+'\n'+save,ctx);
+ ctx.saveScreening({resultSource:'Outside record',resultDate:'2026-12-19',resultTotal:'31',resultInterpretation:'Documented interpretation',resultReviewed:'on'});
+ const r=patient.screenings[0];assert.equal(r.kind,'pcl5');assert.equal(r.encounter,'n1');assert.equal(r.appointment,'a1');assert.equal(r.score,31);assert.equal(r.source,'Outside record');assert.equal(r.date,'2026-12-19');assert.equal(r.review.by,'Test clinician');assert.match(ctx.buildText(n),/PCL-5 31\/80/);
+ ctx.screeningFormState={scope:'scope',patient:'p1',kind:'pcl5',encounter:'n1',appointment:'a1',patientEntry:true};
+ ctx.saveScreening({resultSource:'Outside record',resultTotal:'30'});assert.equal(patient.screenings.length,1);
+ ctx.screeningFormState={scope:'scope',patient:'p1',kind:'pcl5',encounter:'n1',appointment:'a1',patientEntry:false};
+ ctx.saveScreening({resultSource:'Outside record',resultTotal:'100'});assert.equal(patient.screenings.length,1);assert.match(ctx.lastToast,/valid result/);
+ ctx.saveScreening({resultSource:'Outside record',resultTotal:'30',resultFlag:'on',resultReviewed:'on'});assert.equal(patient.screenings[1].review,null);assert.match(ctx.screeningSignGuard(n),/Review all associated/);
 });

@@ -148,7 +148,7 @@
     { id: "scr", part: "O", h: "Screening instruments", items: [["sc", "screens", "Screening instruments"]] },
     { id: "lab", part: "O", h: "Laboratory review", items: [
       ["c", "labs", "Results", L("No new results|Prior results reviewed|New results reviewed|Abnormal results discussed|Monitoring indicated")],
-      ["g", "labT", "Laboratory results", ["Test", "Result", "Date"], ["CBC", "CMP", "TSH/free T4", "Lipids", "HbA1c", "Lithium", "Valproate", "Carbamazepine", "UDS", "Pregnancy test", "ECG/QTc", "Other"]],
+      ["g", "labT", "Laboratory results", ["Test", "Result", "Date", "Interpretation"], ["CBC", "CMP", "TSH/free T4", "Lipids", "HbA1c", "Lithium", "Valproate", "Carbamazepine", "UDS", "Pregnancy test", "ECG/QTc", "Other"]],
       ["t", "labD", "Clinical implications of results"]] },
     { id: "dxa", part: "A", h: "Diagnostic assessment", items: [
       ["r", "dxStatus", "Diagnostic status", L("Established|New|Provisional|Clarification needed")],
@@ -284,7 +284,7 @@
     { id: "scr", part: "O", h: "Screening instruments", items: [["sc", "screens", "Screening instruments"]] },
     { id: "res", part: "O", h: "Monitoring results", items: [
       ["c", "resSt", "Results", L("Results reviewed|Pending|Abnormal results addressed|No new results|Not assessed")],
-      ["g", "labT", "Diagnostic results", ["Test", "Current result / date", "Prior result / interpretation"], 4],
+      ["g", "labT", "Diagnostic results", ["Test", "Current result / date", "Prior result / notes", "Interpretation"], 4],
       ["t", "resD", "Clinical implications"]] },
     { id: "asmt", part: "A", h: "Assessment", items: [
       ["c", "status", "Status", L("Stable|Improving|Partial response|Exacerbation|Remission|Diagnostic clarification needed")],
@@ -342,6 +342,12 @@
   var PART_LABEL = { S: "Subjective", O: "Objective", A: "Assessment", P: "Plan", B: "Coding and attestation" };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var LAB_INTERPRETATIONS = ["Reviewed-WNL", "Pending", "Reviewed-see notes", "Reviewed-abnormal"];
+  function labInterpretationOptions(value) {
+    var v = String(value == null ? "" : value), opts = [""].concat(LAB_INTERPRETATIONS);
+    if (v && opts.indexOf(v) < 0) opts.push(v);
+    return opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === v ? " selected" : "") + '>' + esc(o || "Select interpretation") + (o && LAB_INTERPRETATIONS.indexOf(o) < 0 ? " (previous entry)" : "") + '</option>'; }).join("");
+  }
   function rowsOf(it) { return Array.isArray(it[5 - 1]) ? it[4] : Array.from({ length: it[4] || 3 }, function () { return ""; }); }
 
   // Per-row clinical decisions are documentation only; they do not prescribe,
@@ -604,6 +610,7 @@
           var key = i + "_" + j, cell = g[key] != null ? g[key] : (j === 0 && r ? r : "");
           if (med && c === "Action") return medActionSelect(g, i, cols);
           if (j === 0 && r) return '<th scope="row">' + esc(r) + '</th>';
+          if ((k === "labT" || k === "resT") && c === "Interpretation") return '<td><select name="psyg_' + k + '_' + key + '" aria-label="' + esc(c + (r ? " " + r : " row " + (i + 1))) + '">' + labInterpretationOptions(cell) + '</select></td>';
           if (choice && j === 1) return '<td><select name="psyg_' + k + '_' + key + '">' + choice.map(function (o) { return '<option' + (o === cell ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select></td>';
           return '<td><input name="psyg_' + k + '_' + key + '" value="' + esc(cell) + '" maxlength="200" aria-label="' + esc(c + (r ? " " + r : " row " + (i + 1))) + '"' + (!j && !r && opts.testList ? ' list="' + esc(opts.testList) + '"' : '') + '></td>' + (extraAction && j === 0 ? medActionSelect(g, i, cols) : '');
         }).join("") + '</tr>';
@@ -670,7 +677,7 @@
         else if (t === "t" || t === "a") { var x = form.querySelector('[name="psy_' + k + '"]'); if (x) v[k] = x.value; }
         else if (t === "g") { var g = {}; Array.prototype.forEach.call(form.querySelectorAll('[name^="psyg_' + k + '_"]'), function (e) { if (e.value.trim()) g[e.name.slice(("psyg_" + k + "_").length)] = e.value.trim(); }); v[k] = g; }
         else if (t === "wmros") { if(form.querySelector("[data-wm-ros]"))v[k]=captureWeightRos(form); }
-        else if (t === "sc") { var out = []; for (var i = 0; ; i++) { var tl = form.querySelector('[name="psys_' + i + '_tool"]'); if (!tl) break; var r = { tool: tl.value.trim(), score: form.querySelector('[name="psys_' + i + '_score"]').value.trim(), interp: form.querySelector('[name="psys_' + i + '_interp"]').value.trim() }; if (r.tool || r.score || r.interp) out.push(r); } v[k] = out; }
+        else if (t === "sc") { if (!form.querySelector('[name="psys_0_tool"]')) return; var out = []; for (var i = 0; ; i++) { var tl = form.querySelector('[name="psys_' + i + '_tool"]'); if (!tl) break; var r = { tool: tl.value.trim(), score: form.querySelector('[name="psys_' + i + '_score"]').value.trim(), interp: form.querySelector('[name="psys_' + i + '_interp"]').value.trim() }; if (r.tool || r.score || r.interp) out.push(r); } v[k] = out; }
       });
     });
   }
@@ -1013,7 +1020,7 @@
       ["t", "peD", "Additional exam findings"]] },
     { id: "lab", part: "O", h: "Laboratory and diagnostic review", items: [
       ["c", "labRev", "Data reviewed", L("Records reviewed|Labs reviewed|Imaging reviewed|No recent results|Outside records requested")],
-      ["g", "labT", "Results", ["Test", "Result", "Date"], ["CBC", "CMP/BMP", "A1c", "Lipid panel", "TSH", "eGFR", "Urinalysis", "Other"]],
+      ["g", "labT", "Results", ["Test", "Result", "Date", "Interpretation"], ["CBC", "CMP/BMP", "A1c", "Lipid panel", "TSH", "eGFR", "Urinalysis", "Other"]],
       ["t", "labD", "Pertinent findings"]] },
     { id: "scr", part: "O", h: "Screening assessments", items: [["sc", "screens", "Screening assessments"], ["t", "scrD", "Interpretation and actions"]] },
     { id: "prev", part: "O", h: "Preventive care", items: [
@@ -1239,6 +1246,6 @@
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}" +
     ".wm-ros{display:grid;gap:8px}.wm-ros-system{border:1px solid #d7e1e7;border-radius:8px;background:#fff;overflow:hidden}.wm-ros-system>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 12px;font-weight:650;list-style:none}.wm-ros-system>summary::-webkit-details-marker{display:none}.wm-ros-system>summary::before{content:'▶';font-size:11px;color:#5c6f79}.wm-ros-system[open]>summary::before{transform:rotate(90deg)}.wm-ros-system>summary small{margin-left:auto;color:#526976;font-weight:500;text-align:right}.wm-ros-body{display:grid;gap:7px;padding:9px 12px 13px;border-top:1px solid #e4ebee}.wm-ros-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 3px}.wm-ros-row{display:grid;grid-template-columns:minmax(110px,1fr) auto;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid #edf2f5;font-size:13px}.wm-ros-choice{display:inline-flex;flex-wrap:wrap;gap:3px}.wm-ros-choice label{display:inline-flex;position:relative;cursor:pointer}.wm-ros-choice input{position:absolute;opacity:0;width:1px;height:1px}.wm-ros-choice span{border:1px solid #c9d6dd;border-radius:6px;background:#fff;padding:5px 9px;white-space:nowrap;font-size:12px}.wm-ros-choice input:checked+span{border-color:#9aabb5;background:#edf2f5;color:#33454f}.wm-ros-choice input[value=denied]:checked+span{border-color:#2c7969;background:#e5f4ed;color:#185d4d;font-weight:700}.wm-ros-choice input[value=endorsed]:checked+span{border-color:#b7791f;background:#fff3d8;color:#825712;font-weight:700}.wm-ros-choice input:focus-visible+span{outline:2px solid #1678a0;outline-offset:2px}.wm-ros-other{display:grid;gap:5px;font-size:13px;font-weight:600;margin-top:5px}.wm-ros-other textarea{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:7px 9px;font:inherit;font-weight:400;resize:vertical;background:#fff}@media(max-width:640px){.wm-ros-row{grid-template-columns:1fr;gap:5px}.wm-ros-choice span{padding:5px 7px}}";
 
-  var PN = { TEMPLATES: TEMPLATES, render: render, renderItems: renderItems, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
+  var PN = { labInterpretationOptions:labInterpretationOptions, TEMPLATES: TEMPLATES, render: render, renderItems: renderItems, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
   if (typeof module !== "undefined" && module.exports) module.exports = PN; else root.PN = PN;
 })(typeof self !== "undefined" ? self : this);
