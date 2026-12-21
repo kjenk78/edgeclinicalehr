@@ -419,3 +419,94 @@ test('email request only sends when eligible assigned results remain outstanding
  patient.screenings=[{kind:'x_old',appointment:'a1'}];assert.equal(ctx.pendingPatientQuestionnaires(a,patient,clinic,templates).length,0);
  await assert.rejects(ctx.notifyScreeningAssignment(staff,{appointment:'a1'}),/No assigned questionnaires/);assert.equal(mail.length,1);
 });
+
+test('every newly assignable screening uses clickable, initially unselected answer choices for patients and clinicians',()=>{
+ const {ctx}=fixture();patientForms(ctx);
+ for(const [kind,count] of [['mdq',13],['pcl5',20],['auditc',3],['dast10',10],['asrs',6]]){
+  for(const patientEntry of [true,false]){
+   const html=ctx.screenQuestionnaire(kind,patientEntry);
+   for(let i=0;i<count;i++){
+    const n='gq'+i;
+    const controls=[...html.matchAll(new RegExp('<input type="radio" name="'+n+'" value="([^"]*)" ([^>]*)>','g'))];
+    assert.ok(controls.length>=2,kind+' '+n);
+    assert.ok(controls.every(m=>m[2].includes('required')&&!m[2].includes('checked')));
+    assert.doesNotMatch(html,new RegExp('<(?:select|textarea)[^>]*name="'+n+'"'));
+    if(kind==='mdq'||kind==='dast10')assert.deepEqual(controls.map(m=>m[1]),['Yes','No']);
+    else assert.ok(controls.some(m=>m[1]==='0'));
+   }
+  }
+ }
+ const m=ctx.screenQuestionnaire('mdq',true);
+ assert.match(m,/type="radio" name="gFamily" value=""/);assert.match(m,/type="radio" name="gPrior" value="Yes"/);
+ assert.match(ctx.screenQuestionnaire('auditc',true),/type="radio" name="gq1" value="none"/);
+ assert.match(ctx.screenQuestionnaire('asrs',true),/Very often/);
+ assert.match(ctx.screenQuestionnaire('pcl5',true),/Extremely/);
+});
+
+function deliveryFixture(){
+ const {ctx,patient}=fixture();const appts=[];const events=[];const type={id:'t1',name:'Initial evaluation',duration:20,active:true,modes:['In person'],screeners:['phq','asrs']};
+ Object.assign(patient,{name:'Fictional Patient',email:'patient@example.invalid',phone:'6155550123',smsConsent:'Yes',portalAccess:{status:'Enabled'}});
+ Object.assign(ctx,{
+  page:'schedule',db:{appointments:appts,patients:[patient],audit:[]},clinicId:'c1',screeningAppointment:id=>appts.find(a=>a.id===id),sc:()=>({types:[type]}),
+  canAssignScreeners:()=>true,canAssignCheckinScreeners:()=>true,portalAllowed:p=>p?.portalAccess?.status==='Enabled',
+  effectivePages:()=>['schedule'],activeTypes:()=>[type],activeProviders:()=>[{name:'Clinician'}],staffDefaultMode:()=> 'In person',staffModeOpts:()=>[['In person','In person']],typeById:()=>type,
+  scoped:k=>k==='appointments'?appts:k==='patients'?[patient]:[],clinicNow:()=>({date:'2026-12-21'}),scheduleDate:'2026-12-21',staffPatientPicker:()=>'<input name="patient">',
+  modal:(title,html,form,button)=>{ctx.modalResult={title,html,form,button}},callout:s=>s,updateStaffSlots:()=>{},staffOverrideToggle:()=>{},syncScheduleFromStorage:()=>{},
+  uid:()=> 'appt-new',isTime:v=>/^\d\d:\d\d$/.test(v),providerFits:()=>true,a0mode:()=>'',audit:()=>events.push('schedule persisted'),close:()=>{},render:()=>{},
+  clinicalSessionKey:()=> 'staff-c1',sessionBlocked:()=>false,confirm:()=>true,toast:m=>events.push(m),window:{EDGE_REAL:{},EdgeSync:{flush:async()=>events.push('flush')},EdgeAuth:{api:async(path,r)=>{const d=JSON.parse(r.body);events.push(d);return {sent:true,status:'queued'}}}},
+ });
+ vm.runInContext(fn('assignedScreeners')+'\n'+fn('pendingScreeners')+'\n'+fn('eligiblePatientScreenAppointment')+'\n'+script.slice(script.indexOf('function screenDeliveryReason('),script.indexOf('function syncEncounterScreenings('))+'\n'+fn('appointmentForm')+'\n'+fn('saveStaffAppointment')+'\n'+fn('checkinScreenPanel'),ctx);
+ return {ctx,patient,type,events,appts};
+}
+test('appointment form lists every patient-ready screening, check-in defaults and unselected delivery choices',()=>{
+ const {ctx,patient}=deliveryFixture();
+ ctx.appointmentForm(null,'p1');let h=ctx.modalResult.html;
+ for(const k of patientReadyKeys)assert.match(h,new RegExp('name="screen_'+k+'"'));
+ for(const k of ['aims','mmse','moca','vanderbiltParent','vanderbiltTeacher'])assert.doesNotMatch(h,new RegExp('name="screen_'+k+'"'));
+ assert.match(h,/name="screen_phq" type="checkbox" checked/);assert.match(h,/name="screen_asrs" type="checkbox" checked/);
+ assert.match(h,/name="sendScreen_email" [^>]*>/);assert.match(h,/name="sendScreen_sms" [^>]*>/);
+ assert.doesNotMatch(h,/name="sendScreen_(?:email|sms)"[^>]*checked/);
+ patient.smsOptOut=true;ctx.appointmentForm(null,'p1');h=ctx.modalResult.html;
+ assert.match(h,/name="sendScreen_sms" disabled/);assert.match(h,/opted out/);
+ assert.doesNotMatch(h,/name="sendScreen_email" disabled/);
+ patient.portalAccess.status='No access';ctx.appointmentForm(null,'p1');h=ctx.modalResult.html;
+ assert.match(h,/name="sendScreen_email" disabled/);assert.match(h,/name="sendScreen_sms" disabled/);
+});
+test('saving a new appointment assigns all chosen questionnaires, exposes them at check-in, and sends selected channels only after persistence',async()=>{
+ const {ctx,appts,events}=deliveryFixture();
+ ctx.panel=(title,sub,action,body)=>title+sub+body;ctx.badge=x=>x;
+ await ctx.saveStaffAppointment({patient:'p1',typeId:'t1',date:'2026-12-21',time:'10:00',duration:'20',mode:'In person',provider:'Clinician',screenAssignmentPresent:'yes',screen_mdq:'on',screen_dast10:'on',sendScreen_sms:'on',sendScreen_email:'on'});
+ assert.equal(appts.length,1);assert.deepEqual(Array.from(appts[0].screeners),['dast10','mdq']);
+ assert.deepEqual(events.slice(0,2),['schedule persisted','flush']);
+ for(const [i,channel] of ['email','sms'].entries()){let d=events[2+i];assert.equal(d.appointment,'appt-new');assert.equal(d.patient,'p1');assert.equal(d.channel,channel);assert.deepEqual(d.tools,['dast10','mdq']);}
+ const h=ctx.checkinScreenPanel(appts[0]);assert.match(h,/screenpatient:appt-new:dast10/);assert.match(h,/screenpatient:appt-new:mdq/);
+ assert.doesNotMatch(h,/screenpatient:appt-new:phq/);
+});
+test('check-in-only scheduling never triggers delivery; a failed email does not prevent a selected SMS',async()=>{
+ const {ctx,appts,events}=deliveryFixture();const base={patient:'p1',typeId:'t1',date:'2026-12-21',time:'10:00',duration:'20',mode:'In person',provider:'Clinician',screenAssignmentPresent:'yes',screen_pcl5:'on'};
+ await ctx.saveStaffAppointment(base);assert.equal(appts.length,1);assert.ok(!events.some(x=>typeof x==='object'));assert.deepEqual(Array.from(appts[0].screeners),['pcl5']);
+ ctx.window.EdgeAuth.api=async (path,r)=>{let d=JSON.parse(r.body);events.push(d);if(d.channel==='email')throw Error('Email unavailable');return {sent:true}};
+ await ctx.deliverScreeners(appts[0].id,['email','sms']);assert.match(events.at(-1),/Email unavailable.*SMS: submitted/);
+ const before=events.length;ctx.window.EdgeSync.flush=async()=>{appts[0].patient='other'};await ctx.deliverScreeners(appts[0].id,['sms']);assert.equal(events.slice(before).filter(x=>typeof x==='object').length,0);
+});
+test('SMS endpoint checks saved assignment, expected patient, clinic, consent and opt-outs, and sends only a generic sign-in link',async()=>{
+ const ctx=vm.createContext({console,notifyTimes:new Map(),mailConfigured:true,SITE:'https://ehr.example.invalid',clinicTz:()=> 'America/Chicago',normEmail:x=>String(x||'').trim(),emailOk:x=>x.includes('@'),e164:x=>/^\+?\d{10,15}$/.test(String(x||''))?x:'',smsConfigured:()=>true,HttpError:class extends Error{constructor(status,m){super(m);this.status=status}},Date});
+ const clinic={id:'c1',portalVisibility:{defaults:{appointments:true}}},p={id:'p1',phone:'6155550123',smsConsent:'Yes',email:'',portalAccess:{status:'Enabled'},screenings:[]},a={id:'a1',clinic:'c1',patient:'p1',date:new Date(Date.now()+864e5).toISOString().slice(0,10),status:'Scheduled',screeners:['phq2','pcl5','asrs','mdq']};
+ const msgs=[];ctx.store={query:async()=>[]};ctx.textPatient=async(pat,kind,makeBody,extra)=>{msgs.push({id:pat.item.id,kind,body:makeBody('Clinic'),extra});return {status:'queued'}};
+ ctx.readRecord=async(coll,id)=>coll==='appointments'&&id==='a1'?{clinic:'c1',item:a}:coll==='patients'&&id==='p1'?{clinic:'c1',item:p}:coll==='clinics'&&id==='c1'?{clinic:'c1',item:clinic}:null;
+ vm.runInContext(apiSlice('function pendingPatientQuestionnaires(','export { HttpError };').replace('export async function notifyScreeningAssignment','async function notifyScreeningAssignment'),ctx);
+ const staff={kind:'staff',role:'Front desk',clinic:'c1',recordId:'s1'},body={appointment:'a1',patient:'p1',channel:'sms',tools:['phq2','pcl5','asrs','mdq']};
+ await assert.rejects(ctx.notifyScreeningAssignment({...staff,clinic:'c2'},body),e=>e.status===404);
+ await assert.rejects(ctx.notifyScreeningAssignment({kind:'patient',clinic:'c1'},body),e=>e.status===403);
+ await assert.rejects(ctx.notifyScreeningAssignment(staff,{...body,patient:'other'}),e=>e.status===409);
+ await assert.rejects(ctx.notifyScreeningAssignment(staff,{...body,tools:['phq2']}),e=>e.status===409);
+ await assert.rejects(ctx.notifyScreeningAssignment(staff,{...body,channel:'fax'}),e=>e.status===400);
+ p.smsConsent='No';await assert.rejects(ctx.notifyScreeningAssignment(staff,body),/OK to text/);p.smsConsent='Yes';p.smsOptOut=true;await assert.rejects(ctx.notifyScreeningAssignment(staff,body),/opted out/);p.smsOptOut=false;
+ p.portalAccess.status='No access';await assert.rejects(ctx.notifyScreeningAssignment(staff,body),/portal access/);p.portalAccess.status='Enabled';
+ ctx.smsConfigured=()=>false;await assert.rejects(ctx.notifyScreeningAssignment(staff,body),/isn't connected/);ctx.smsConfigured=()=>true;
+ assert.equal(msgs.length,0);
+ const res=await ctx.notifyScreeningAssignment(staff,body);assert.equal(res.status,'queued');assert.equal(res.channel,'sms');assert.equal(msgs.length,1);assert.equal(msgs[0].kind,'questionnaire');assert.equal(msgs[0].extra.appointment,'a1');assert.match(msgs[0].body,/https:\/\/ehr\.example\.invalid\/patient-sign-in/);assert.match(msgs[0].body,/Reply STOP/);assert.doesNotMatch(msgs[0].body,/phq2|pcl5|asrs|mdq|p1|a1|6155550123|Clinic/);
+ for(let i=0;i<4;i++)await ctx.notifyScreeningAssignment(staff,body);
+ await assert.rejects(ctx.notifyScreeningAssignment(staff,body),e=>e.status===429);assert.equal(msgs.length,5);
+ p.screenings=a.screeners.map(kind=>({kind,appointment:a.id}));await assert.rejects(ctx.notifyScreeningAssignment(staff,body),/No assigned questionnaires/);
+});
