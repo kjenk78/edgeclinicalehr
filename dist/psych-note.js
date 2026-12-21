@@ -579,7 +579,8 @@
   }
 
   // ---------- Rendering (inside the encounter composer form) ----------
-  function itemHtml(it, v) {
+  function itemHtml(it, v, opts) {
+    opts = opts || {};
     var t = it[0], k = it[1], label = it[2], val = v[k];
     if (t === "n") return '<p class="psy-hint">' + esc(it[1]) + '</p>';
     if (t === "wmros") return wmRosHtml(val,label==="Focused review of systems");
@@ -595,20 +596,23 @@
     if (t === "g") {
       var cols = it[3], rows = rowsOf(it), choice = it[5], g = val || {};
       var med = k === "rxT", extraAction = med && cols.indexOf("Action") < 0;
-      return '<div class="psy-grid-wrap"><span class="psy-lab">' + esc(label) + '</span><table class="psy-grid"><thead><tr>' + cols.map(function (c, j) { return '<th>' + esc(extraAction && c === "Action / dose / frequency" ? "Dose / frequency / details" : extraAction && c === "Action / indication" ? "Indication / details" : c) + '</th>' + (extraAction && j === 0 ? '<th>Action</th>' : ''); }).join("") + '</tr></thead><tbody>' + rows.map(function (r, i) {
-        return '<tr>' + cols.map(function (c, j) {
+      var quick = opts.testList && k === "labT" && Array.isArray(it[4]);
+      var chooser = quick ? '<label class="psy-line"><span>Add test</span><select data-rm-lab-choose aria-label="Add laboratory or diagnostic test"><option value="">Choose test…</option>' + rows.map(function(r,i){return '<option value="'+i+'">'+esc(r)+'</option>';}).join("") + '</select></label>' : "";
+      return '<div class="psy-grid-wrap"><span class="psy-lab">' + esc(label) + '</span>'+chooser+'<table class="psy-grid"><thead><tr>' + cols.map(function (c, j) { return '<th>' + esc(extraAction && c === "Action / dose / frequency" ? "Dose / frequency / details" : extraAction && c === "Action / indication" ? "Indication / details" : c) + '</th>' + (extraAction && j === 0 ? '<th>Action</th>' : ''); }).join("") + '</tr></thead><tbody>' + rows.map(function (r, i) {
+        var populated=cols.some(function(c,j){return j>0&&Boolean(g[i+"_"+j]);});
+        return '<tr'+(quick?' data-rm-lab-row="'+i+'"'+(populated?"":" hidden"):"")+'>' + cols.map(function (c, j) {
           var key = i + "_" + j, cell = g[key] != null ? g[key] : (j === 0 && r ? r : "");
           if (med && c === "Action") return medActionSelect(g, i, cols);
           if (j === 0 && r) return '<th scope="row">' + esc(r) + '</th>';
           if (choice && j === 1) return '<td><select name="psyg_' + k + '_' + key + '">' + choice.map(function (o) { return '<option' + (o === cell ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select></td>';
-          return '<td><input name="psyg_' + k + '_' + key + '" value="' + esc(cell) + '" maxlength="200" aria-label="' + esc(c + (r ? " " + r : " row " + (i + 1))) + '"></td>' + (extraAction && j === 0 ? medActionSelect(g, i, cols) : '');
+          return '<td><input name="psyg_' + k + '_' + key + '" value="' + esc(cell) + '" maxlength="200" aria-label="' + esc(c + (r ? " " + r : " row " + (i + 1))) + '"' + (!j && !r && opts.testList ? ' list="' + esc(opts.testList) + '"' : '') + '></td>' + (extraAction && j === 0 ? medActionSelect(g, i, cols) : '');
         }).join("") + '</tr>';
       }).join("") + '</tbody></table>' + (med ? '<p class="psy-hint">Action documents the plan only; use Medication orders or the chart medication list to make actual prescribing changes.</p>' : '') + '</div>';
     }
     if (t === "sc") {
       var list = Array.isArray(val) ? val : [], n = Math.max(list.length + 1, 3);
-      return '<div class="psy-grid-wrap"><p class="psy-hint">Only the tool, the score and its interpretation go into the note. Import results completed in the chart, or type others (MDQ, PCL-5, AIMS, MoCA…).</p><table class="psy-grid"><thead><tr><th>Tool</th><th>Score</th><th>Interpretation</th></tr></thead><tbody>' +
-        Array.from({ length: n }, function (_, i) { var r = list[i] || {}; return '<tr><td><input name="psys_' + i + '_tool" value="' + esc(r.tool || "") + '" maxlength="80" aria-label="Screening tool"></td><td><input name="psys_' + i + '_score" value="' + esc(r.score || "") + '" maxlength="40" aria-label="Score"></td><td><input name="psys_' + i + '_interp" value="' + esc(r.interp || "") + '" maxlength="160" aria-label="Interpretation"></td></tr>'; }).join("") + '</tbody></table></div>';
+      return '<div class="psy-grid-wrap"><p class="psy-hint">For screening results completed outside this chart, enter the tool, score and interpretation (include the date and source if known). Linked chart results above are included automatically.</p><table class="psy-grid"><thead><tr><th>Tool</th><th>Score</th><th>Interpretation</th></tr></thead><tbody>' +
+        Array.from({ length: n }, function (_, i) { var r = list[i] || {}; return '<tr><td><input name="psys_' + i + '_tool" value="' + esc(r.tool || "") + '" maxlength="80" aria-label="Screening tool"' + (opts.screenList ? ' list="' + esc(opts.screenList) + '"' : '') + '></td><td><input name="psys_' + i + '_score" value="' + esc(r.score || "") + '" maxlength="40" aria-label="Score"></td><td><input name="psys_' + i + '_interp" value="' + esc(r.interp || "") + '" maxlength="160" aria-label="Interpretation"></td></tr>'; }).join("") + '</tbody></table></div>';
     }
     return "";
   }
@@ -632,6 +636,11 @@
       return '<details class="psy-sec" data-psy-sec="' + sec.id + '"' + (open && open[sec.id] ? " open" : "") + '><summary>' + esc(rx?"Medication management & reconciliation":sec.h) + '<span class="muted"> ' + (c ? c + " documented" : "") + '</span></summary><div class="psy-body">' + pre + items + (review?'<details class="med-review-details"><summary>Additional medication response, adherence and history</summary><div class="psy-body">'+review+'</div></details>':"") + '</div></details>';
     }).join("");
     return html ? '<div class="psy-note">' + html + '</div>' : "";
+  }
+  function renderItems(psy, keys, opts) {
+    var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
+    var v = psy.v || {};
+    return tpl.sections.filter(function(s){return s.part === "O";}).flatMap(function(s){return s.items;}).filter(function(it){return keys.indexOf(it[1]) >= 0;}).map(function(it){return itemHtml(it,v,opts);}).join("");
   }
   function hasPart(tplId, part) { var t = TEMPLATES[tplId]; return !!t && t.sections.some(function (s) { return s.part === part; }); }
   // MDM from the template's problems / data / risk selections (two of three elements).
@@ -1230,6 +1239,6 @@
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}" +
     ".wm-ros{display:grid;gap:8px}.wm-ros-system{border:1px solid #d7e1e7;border-radius:8px;background:#fff;overflow:hidden}.wm-ros-system>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 12px;font-weight:650;list-style:none}.wm-ros-system>summary::-webkit-details-marker{display:none}.wm-ros-system>summary::before{content:'▶';font-size:11px;color:#5c6f79}.wm-ros-system[open]>summary::before{transform:rotate(90deg)}.wm-ros-system>summary small{margin-left:auto;color:#526976;font-weight:500;text-align:right}.wm-ros-body{display:grid;gap:7px;padding:9px 12px 13px;border-top:1px solid #e4ebee}.wm-ros-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 3px}.wm-ros-row{display:grid;grid-template-columns:minmax(110px,1fr) auto;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid #edf2f5;font-size:13px}.wm-ros-choice{display:inline-flex;flex-wrap:wrap;gap:3px}.wm-ros-choice label{display:inline-flex;position:relative;cursor:pointer}.wm-ros-choice input{position:absolute;opacity:0;width:1px;height:1px}.wm-ros-choice span{border:1px solid #c9d6dd;border-radius:6px;background:#fff;padding:5px 9px;white-space:nowrap;font-size:12px}.wm-ros-choice input:checked+span{border-color:#9aabb5;background:#edf2f5;color:#33454f}.wm-ros-choice input[value=denied]:checked+span{border-color:#2c7969;background:#e5f4ed;color:#185d4d;font-weight:700}.wm-ros-choice input[value=endorsed]:checked+span{border-color:#b7791f;background:#fff3d8;color:#825712;font-weight:700}.wm-ros-choice input:focus-visible+span{outline:2px solid #1678a0;outline-offset:2px}.wm-ros-other{display:grid;gap:5px;font-size:13px;font-weight:600;margin-top:5px}.wm-ros-other textarea{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:7px 9px;font:inherit;font-weight:400;resize:vertical;background:#fff}@media(max-width:640px){.wm-ros-row{grid-template-columns:1fr;gap:5px}.wm-ros-choice span{padding:5px 7px}}";
 
-  var PN = { TEMPLATES: TEMPLATES, render: render, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
+  var PN = { TEMPLATES: TEMPLATES, render: render, renderItems: renderItems, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
   if (typeof module !== "undefined" && module.exports) module.exports = PN; else root.PN = PN;
 })(typeof self !== "undefined" ? self : this);
