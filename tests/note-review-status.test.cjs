@@ -56,3 +56,12 @@ test("document renderer restricts the internal pending message and preserves pri
   assert.match(src,/n\.reviewRoute=routing;n\.status=requires\?"Pending review":"Signed";n\.requiresSupervisor=requires/);
   assert.match(src,/saveNote\(d\.route==="yes"\?"Pending review":"Signed"\)/);
 });
+
+test("automatic co-sign requires explicit opt-in",()=>{
+ const h={db:{providerCredentials:[]},clinicId:"c1"};vm.createContext(h);vm.runInContext(func("providerRequiresCosign"),h);
+ for(const value of [undefined,false,null,"true",true]){
+ h.db.providerCredentials=[{clinic:"c1",rosterKey:"test",supervisionAssignment:{supervisorId:"sup",requireCosign:value}}];
+ assert.equal(h.providerRequiresCosign({clinic:"c1",provider:"Test"}),value===true);
+ }
+ assert.match(src,/let requires=status==="Pending review"\|\|providerRequiresCosign\(n\)/);
+});
