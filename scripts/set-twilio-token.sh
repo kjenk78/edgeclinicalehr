@@ -7,14 +7,16 @@ gcloud run services describe "$SVC" --project "$P" --region "$REG" --format=json
 read -r SID REF SA < <(python3 - <<'PY'
 import json
 s=json.load(open("/tmp/svc.json"))["spec"]["template"]["spec"]; env=s["containers"][0].get("env",[])
-sid=next((e.get("value","") for e in env if e["name"]=="TWILIO_ACCOUNT_SID"),"")
+se=next((e for e in env if e["name"]=="TWILIO_ACCOUNT_SID"),{})
+sid=se.get("value") or ("secret:"+se.get("valueFrom",{}).get("secretKeyRef",{}).get("name","")+":"+se.get("valueFrom",{}).get("secretKeyRef",{}).get("key","latest") if se.get("valueFrom") else "")
 tok=next((e for e in env if e["name"]=="TWILIO_AUTH_TOKEN"),{})
 ref=tok.get("valueFrom",{}).get("secretKeyRef",{}).get("name","-")
 print(sid or "-", ref, s.get("serviceAccountName","-"))
 PY
 )
 rm -f /tmp/svc.json
-[ "$SID" != "-" ] || { echo "TWILIO_ACCOUNT_SID isn't a plain setting on the EHR; nothing changed."; exit 1; }
+[ "$SID" != "-" ] || { echo "No TWILIO_ACCOUNT_SID on the EHR; nothing changed."; exit 1; }
+if [[ "$SID" == secret:* ]]; then IFS=: read -r _ SN SV <<< "$SID"; SID=$(gcloud secrets versions access "${SV:-latest}" --secret "$SN" --project "$P"); fi
 echo "Twilio Account SID on the EHR ends with: ...${SID: -6}"
 read -rsp "Paste the Auth Token for that account (hidden), then press Enter: " T; echo
 CODE=$(curl -s -o /dev/null -w "%{http_code}" -u "$SID:$T" "https://api.twilio.com/2010-04-01/Accounts/$SID.json")
