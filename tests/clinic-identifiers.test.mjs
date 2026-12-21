@@ -74,10 +74,10 @@ test("standard session data and record exports exclude identifiers irrespective 
 test("private modal is excluded from printing and uses dedicated authenticated route", () => {
   const html = readFileSync(new URL("../dist/workspace.html", import.meta.url), "utf8");
   const server = readFileSync(new URL("../server.mjs", import.meta.url), "utf8");
-  assert.match(html, /#modal-root:has\(form\[data-form="clinicidentifiers"\]\)\{display:none!important\}/);
+  assert.match(html, /#modal-root:has\(form\[data-form="clinicidentifiers"\]\)[^{]*\{display:none!important\}/);
   assert.match(html, /EdgeAuth\.api\("\/api\/clinic-identifiers\?clinic=/);
   assert.match(html, /EdgeAuth\.api\("\/api\/clinic-identifiers",\{method:"POST"/);
-  assert.match(server, /const me = await session\(req\);\s+if \(path === "\/api\/clinic-identifiers"/);
+  assert.ok(server.indexOf("const me = await session(req);") < server.indexOf('if (path === "/api/clinic-identifiers")'));
   assert.match(server, /if \(path === "\/api\/clinic-identifiers"\) return clinicIdentifiersApi\(me,/);
   assert.match(server, /"Cache-Control": "no-store"/);
 });

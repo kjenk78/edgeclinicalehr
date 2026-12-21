@@ -18,3 +18,14 @@ Medication inventory → TN CSMD reporting. Organization administrators and clin
 
 ## Verification
 `node --test tests/csmd.test.mjs` verifies scoped permissions, review and invalidation, no patient identifiers in test output, test flag and segment counts, and no send endpoint. These are internal unit tests, not Tennessee validation.
+
+
+## Update 33: per-clinic registration setup
+
+Organization administrators can open **Administrator Console → clinic → CSMD setup** to record Tennessee reporting intent and review clinic information. The clinic address and phone are prefilled where available; clinic NPI and license information are displayed for review. Confirm the actual dispensing DEA, responsible contact, dispenser type and intended submission method. Changing relevant clinic information flags the configuration for review.
+
+TIN is optional in the separate private clinic identifiers panel; it is not used by CSMD setup. A DEA registration certificate (PDF, PNG or JPEG, up to 4 MB) may optionally be attached; it does not block local setup when absent. Attachments are private, versioned, and require administrator authorization to retrieve. An upload does not validate a registration or constitute approval. Private setup and attachment collections are excluded from general patient/record exports and require a separate authorized backup and retention procedure.
+
+A locally completed configuration still shows state approval pending. This release does not register a clinic with Tennessee, send data, retrieve a live CSMD report, or approve dispensing. Continue using the established reporting process.
+
+Before production rollout, deploy the branch to a staging revision, check authenticated clinic-scoped setup using fictional data (save without certificate; optionally upload/download one), verify roles and suspended clinics, confirm print/export exclusion, and smoke-test existing functionality. Run `node --test tests/clinic-identifiers.test.mjs tests/csmd-site.test.mjs` and `node tests/csmd-site-browser.cjs` with a working Playwright Chromium installation.
