@@ -130,8 +130,8 @@ window.EdgeSync = (() => {
   };
   if (!EdgeAuth.isSignedIn()) { location.replace("/#staff-login"); return; }
   try {
-    const { me, db } = await EdgeAuth.api("/api/session");
-    window.EDGE_REAL = { me, db };
+    const { me, db, telehealthPilot } = await EdgeAuth.api("/api/session");
+    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true };
   } catch (e) {
     if (e.status === 401) { EdgeAuth.signOut(); location.replace("/#staff-login"); return; }
     return fail(e.message || "Unable to open your workspace.");
