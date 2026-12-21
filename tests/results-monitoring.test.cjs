@@ -1,0 +1,63 @@
+// Dependency-free regression tests for the shared objective documentation workflow.
+// Run: node --test tests/results-monitoring.test.cjs
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const PN=require('../dist/psych-note.js');
+const html=fs.readFileSync(path.join(__dirname,'../dist/workspace.html'),'utf8');
+const script=html.split('<script>')[1].split('</script>')[0];
+function fn(name){const start=script.indexOf('function '+name+'(');assert.ok(start>=0,name);return script.slice(start,script.indexOf('\n',start))}
+const rmb=script.slice(script.indexOf('const RM_TESTS='),script.indexOf('function captureGuided(f,n)')).replace(/document\.addEventListener\("change",[^\n]+\n/,'');
+const fixture=()=>{
+ const patient={id:'p1',screenings:[]};
+ const orders=[{id:'cbc',test:'CBC',kind:'Laboratory',requested:'2026-12-15',results:[{reported:'2026-12-15',items:[{test:'Hgb',value:'13',units:'g/dL'}]}]}];
+ const defs={phq:{name:'PHQ-9',max:27,items:Array(9).fill('')},gad:{name:'GAD-7',max:21,items:Array(7).fill('')},cssrs:{name:'C-SSRS',max:null,items:Array(7).fill('')}};
+ const ctx=vm.createContext({PN,window:{PN},clinicId:'c1',P:id=>id==='p1'?patient:null,screenDefs:defs,screenKeys:Object.keys(defs),clone:x=>JSON.parse(JSON.stringify(x)),locked:n=>!!n?.signedBody,esc:x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),icon:()=>'',fmtDate:x=>x,canEdit:()=>true,clinicOrders:()=>orders,resultLatest:o=>o.results.at(-1),screeningAppointment:id=>({id}),pendingScreeners:()=>[],btn:(label,act)=>'<button data-action="'+act+'">'+label+'</button>',field:(l,k,t,v)=>'<input name="'+k+'" value="'+(v||'')+'">',area:(l,k,v)=>'<textarea name="'+k+'">'+(v||'')+'</textarea>',psyActive:n=>!!n.psy?.tpl,psyFam:n=>n.specialty==='Weight management'?'wm':n.specialty==='Psychiatry'||n.specialty==='Psychotherapy'?'psych':'pc',console});
+ for(const k of ['noteVitalsText','historicalVitalsText','rosNarrative','medReviewText','historyText','physicalText','mseText','wlText','problemPlanText','notePlanOrdersText','followUpText','dispenseText','vaccineText'])ctx[k]=()=>'';ctx.noteTpl=()=>null;
+ const code=['screeningResults','screeningResultText','screeningText','syncEncounterScreenings','screeningSignGuard','screenResultRow','screenToolPicker','encounterScreenings','psyScreenRow','dataReviewed','dataReviewedText','reviewableResults','resultSummary','buildText','captureGuided'].map(fn).join('\n')+'\n'+rmb;
+ vm.runInContext(code,ctx);return {ctx,patient,orders};
+};
+function rec(id,params={}){return {id,kind:'phq',score:8,severity:'Mild',source:'Patient portal',date:'2026-12-21',at:'2026-12-21T12:00:00Z',answers:Array(9).fill(0),flag:false,...params}}
+function note(tpl,specialty='Primary care'){return {id:'n1',clinic:'c1',patient:'p1',appointment:'a1',specialty,psy:tpl?{tpl,fam:PN.TEMPLATES[tpl].family,v:{}}:null,resultsMonitoringVersion:1,date:'2026-12-21',dataReviewed:[]}}
+test('all six templates render the five consolidated sections and only one copy of each monitoring field',()=>{
+ for(const [tpl,t] of Object.entries(PN.TEMPLATES)){
+  const {ctx}=fixture(),n=note(tpl,t.family==='psych'?'Psychiatry':t.family==='wm'?'Weight management':'Primary care');
+  const main=PN.render(n.psy,{}, {part:'O',skip:['scr','lab','res']});
+  const panel=ctx.resultsMonitoring(n,{});const all=main+panel;
+  assert.equal((panel.match(/id="resultsMonitoring"/g)||[]).length,1,tpl);
+  for(const k of ['labs','screen','home','data','findings'])assert.equal((panel.match(new RegExp('data-assess-key="rm_'+k+'"','g'))||[]).length,1,tpl);
+  assert.equal((all.match(/name="psys_0_tool"/g)||[]).length,1,tpl);
+  assert.equal((all.match(/name="o"/g)||[]).length,1,tpl);
+  assert.ok(panel.includes('id="rmTestList"')&&panel.includes('name="data_outside"'));
+  assert.ok(!main.includes('name="psys_')&&!main.includes('name="psy_homeR"'));
+  if(t.sections.some(s=>s.part==='O'&&s.items.some(i=>i[1]==='labT'&&Array.isArray(i[4]))))assert.ok(panel.includes('data-rm-lab-choose'));
+ }
+});
+test('appointment, clinician and explicitly attached historical results populate, unrelated result does not',()=>{
+ const {ctx,patient}=fixture(),n=note('pcfu');
+ patient.screenings=[rec('portal',{appointment:'a1'}),rec('clinician',{encounter:'n1',kind:'gad',score:5,source:'Clinician'}),rec('history',{date:'2026-10-01',appointment:'old'}),rec('other',{appointment:'other'}),rec('flag',{appointment:'a1',kind:'cssrs',score:null,flag:true,severity:'Affirmative response'})];
+ n.screeningAttachedIds=['history','history'];
+ const panel=ctx.resultsMonitoring(n,{});assert.deepEqual(Array.from(n.screeningSnapshot,r=>r.id),['portal','clinician','history','flag']);
+ assert.match(panel,/Suicide-related response/);assert.match(panel,/flagged · review required/);assert.match(panel,/Attach a previous result/);
+ assert.match(ctx.screeningSignGuard(n),/Review all associated/);
+ const text=ctx.buildText(n);assert.match(text,/PHQ-9 8\/27 · Mild · Patient portal · 2026-12-21/);
+ assert.match(text,/GAD-7 5\/21/);assert.match(text,/2026-10-01/);assert.match(text,/Suicide-related response identified/);
+ patient.screenings.filter(r=>r.id!=='other').forEach(r=>r.review={by:'Test clinician',note:'Reviewed'});ctx.syncEncounterScreenings(n);assert.equal(ctx.screeningSignGuard(n),'');assert.match(ctx.buildText(n),/Reviewed by Test clinician/);
+});
+test('suppress only identical linked/manual template scores; preserve other manual results and legacy rows',()=>{
+ const {ctx,patient}=fixture(),n=note('init','Psychiatry');patient.screenings=[rec('portal',{appointment:'a1'})];
+ n.psy.v.screens=[{tool:'PHQ-9',score:'8/27',interp:'Mild'},{tool:'PHQ-9',score:'8/27',interp:'Mild; outside record Oct 1'},{tool:'AIMS',score:'2',interp:'Outside record'}];
+ ctx.syncEncounterScreenings(n);const text=ctx.buildText(n);
+ assert.equal((text.match(/PHQ-9 8\/27 · Mild · Patient portal/g)||[]).length,1);assert.doesNotMatch(text,/PHQ-9: 8\/27 — Mild\n/);assert.match(text,/outside record Oct 1/);assert.match(text,/AIMS: 2/);
+ assert.equal(n.psy.v.screens.length,3);n.signedBody={body:'Original frozen text'};patient.screenings.push(rec('late',{appointment:'a1'}));ctx.syncEncounterScreenings(n);assert.equal(n.screeningSnapshot.length,1);assert.equal(n.signedBody.body,'Original frozen text');
+});
+test('existing selected lab snapshots survive result ageing and outside documentation remains editable',()=>{
+ const {ctx}=fixture(),n=note('pcfu');n.dataReviewed=[{id:'old-result',summary:'Old result, source and date'},{id:'cbc',summary:'Previously reviewed CBC'}];n.dataOutside='Outside record';n.resultsMonitoring={reviewed:['Consultation notes'],home:[['Weight','180 lb','2026-12-20','Patient reported']]};
+ const panel=ctx.resultsMonitoring(n,{});assert.match(panel,/value="old-result" checked/);assert.match(panel,/Previously reviewed CBC/);assert.match(panel,/Outside record/);assert.match(panel,/180 lb/);
+ const text=ctx.buildText(n);assert.match(text,/Old result, source and date/);assert.match(text,/Consultation notes/);assert.match(text,/Weight · Value: 180 lb · Date: 2026-12-20 · Source: Patient reported/);
+});
+test('template-off supports manual lab, outside screening and home readings without defaults',()=>{
+ const {ctx}=fixture(),n=note(null);
+ const panel=ctx.resultsMonitoring(n,{});assert.match(panel,/name="rm_manualLabs_0_0"/);assert.match(panel,/name="rm_manualScreens_0_0"/);assert.match(panel,/name="rm_home_0_0"/);assert.doesNotMatch(panel,/checked/);
+ const values={'rm_home_0_0':'Blood pressure','rm_home_0_1':'122/76 mmHg','rm_home_0_2':'2026-12-21','rm_home_0_3':'Patient reported','rm_manualLabs_0_0':'CBC','rm_manualLabs_0_1':'Recorded result','rm_manualScreens_0_0':'AIMS','rm_manualScreens_0_1':'2','rm_manualScreens_0_2':'External'};
+ const f={querySelector(q){if(q==='#resultsMonitoring')return {};let name=q.match(/name="([^"]+)"/)?.[1];return name&&Object.hasOwn(values,name)?{value:values[name]}:null},querySelectorAll(){return []}};
+ ctx.rmCapture(f,n);assert.match(ctx.buildText(n),/122\/76 mmHg/);assert.match(ctx.buildText(n),/CBC · Result: Recorded result/);assert.match(ctx.buildText(n),/AIMS · Score: 2/);assert.equal(n.resultsMonitoringVersion,1);
+});
