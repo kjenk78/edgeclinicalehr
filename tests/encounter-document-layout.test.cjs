@@ -78,3 +78,23 @@ test("formatter preserves text safety, distinct history labels and repeat HPI he
   assert.match(html,/Past medical history/);assert.match(html,/<strong>Family history:<\/strong> Example/);
   assert.match(h.noteBodyHtml("History: objective reference","OBJECTIVE"),/<strong>History:<\/strong>/);
 });
+
+test("structured print uses the frozen management rows in Plan and does not repeat the captured chart list",()=>{
+  const h=runtime();
+  h.stamp=x=>x;h.stockSupplyLabel=()=>"";
+  vm.runInContext(func("printManagedMedSection"),h);
+  const body="SUBJECTIVE\nHistory of Present Illness: Test history\n\nOBJECTIVE\n[Not entered]\n\nASSESSMENT\n[Not entered]\n\nPLAN\nMedication plan:\n- Legacy medication text";
+  const documentBody=body.replace("Medication plan:\n- Legacy medication text","[Not entered]");
+  h.printBody=f=>f.documentBody;
+  const note={status:"Signed",providerSignature:{name:"Fictional clinician"},signedBody:{body,documentBody,medManagementVersion:1,medManagementRows:[{name:"Synthetic medication",chartId:"a",chart:{id:"a",name:"Synthetic medication",dose:"Existing dose",status:"Active"},reconciliation:"Confirmed",action:"Dose change",dose:"New directions",indication:"Example",response:"Test response"}],medSnapshot:[{id:"a",name:"Synthetic medication",dose:"Existing dose",status:"Active"}],medImported:true,medCapturedAt:"2026-12-20",medReview:"Reviewed",identity:{clinic:"Test clinic",patient:"Fictional patient",patientId:"test"},date:"2026-12-20",provider:"Fictional clinician",id:"fictional",type:"Follow-up",specialty:"Weight management",dx:[],cpt:""}};
+  const original=JSON.stringify(note);
+  for(const printing of [false,true]){
+    const html=h.noteDocument(note,printing);
+    assert.match(html,/finalized-soap/);assert.match(html,/Medication management &amp; reconciliation/);
+    assert.equal((html.match(/Synthetic medication/g)||[]).length,1);
+    assert.match(html,/Existing dose/);assert.match(html,/New directions/);assert.match(html,/Dose change/);assert.match(html,/Test response/);
+    assert.doesNotMatch(html,/Legacy medication text|Medication snapshot/);
+    assert.ok(html.indexOf("Medication management &amp; reconciliation")>html.indexOf(">Plan</h2>"));
+    assert.equal(JSON.stringify(note),original);
+  }
+});

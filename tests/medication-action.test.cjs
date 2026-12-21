@@ -70,3 +70,40 @@ test("stock dispensing prefill does not mix the selected medication action into 
     assert.equal(pre.indication,"Example indication",tpl);
   }
 });
+
+test("combined editor shows one management grid, row controls, all captured medications, and legacy actions without global pills",()=>{
+  const snapshot=Array.from({length:9},(_,i)=>({id:"id-"+i,name:"Synthetic medication "+i,dose:"Example dose "+i,frequency:"Example schedule",status:"Active",source:"Patient report"}));
+  for(const tpl of Object.keys(PN.TEMPLATES)){
+    const note={tpl,v:PN.prefill(tpl,null,{meds:snapshot}).v};
+    note.v.action=["Continue"];note.v.action_x="Legacy decision";
+    PN.syncMedicationSnapshot(note,snapshot);
+    const opts={combinedMedications:true,medSnapshot:snapshot};
+    const s=PN.render(note,{}, {...opts,part:"S"}),p=PN.render(note,{rx:true},{...opts,part:"P"});
+    assert.doesNotMatch(s,/name="psyg_meds_|data-psy-sec="med(?:s|rev)?"/);
+    assert.doesNotMatch(p,/name="psy_action"/);
+    assert.match(p,/Previously documented section-wide action/);
+    assert.match(p,/Legacy decision/);
+    assert.equal((p.match(/name="psyg_rxT_\d+_action"/g)||[]).length,9);
+    assert.equal((p.match(/name="psyg_rxT_\d+_reconciliation"/g)||[]).length,9);
+    assert.equal((p.match(/data-action="psyrx:\d+"/g)||[]).length,9);
+    assert.match(p,/Synthetic medication 8/);
+    assert.equal(PN.medicationRows(note,snapshot).length,9);
+    assert.ok(PN.medicationRows(note,snapshot).every(r=>!r.action&&r.chart.id===r.chartId));
+  }
+});
+
+test("snapshot refresh and template changes retain user decisions and don't merge equal names with different regimens",()=>{
+  const snapshot=[{id:"a",name:"Synthetic medication",dose:"Dose A"},{id:"b",name:"Synthetic medication",dose:"Dose B"}];
+  const n={tpl:"pcinit",v:PN.prefill("pcinit",null,{meds:snapshot}).v};
+  n.v.rxT["0_action"]="Dose change";n.v.rxT["0_2"]="New directions";n.v.rxT["0_reconciliation"]="Confirmed";n.v.rxT["0_response"]="Fictional response";
+  const original=JSON.stringify(snapshot);
+  PN.syncMedicationSnapshot(n,snapshot);
+  PN.syncMedicationSnapshot(n,[...snapshot,{id:"c",name:"Synthetic medication",dose:"Dose C"}]);
+  assert.equal(PN.medicationRows(n,snapshot).length,3);
+  const target={tpl:"pcfu",v:{rxT:PN.remapMedicationGrid(n,"pcfu")}};
+  const r=PN.medicationRows(target,snapshot).find(x=>x.chartId==="a");
+  assert.equal(r.action,"Dose change");assert.equal(r.dose,"New directions");assert.equal(r.reconciliation,"Confirmed");assert.equal(r.response,"Fictional response");assert.equal(r.chart.dose,"Dose A");
+  assert.equal(JSON.stringify(snapshot),original);
+  assert.match(PN.text(target,"P"),/Response \/ adverse effects Fictional response/);
+  assert.doesNotMatch(PN.text(target,"P",{skipMedicationGrid:true}),/New directions/);
+});

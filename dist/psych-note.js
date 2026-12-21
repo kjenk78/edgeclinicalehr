@@ -347,7 +347,7 @@
   // Per-row clinical decisions are documentation only; they do not prescribe,
   // modify, or discontinue a chart medication. Preserve any legacy free-text
   // action rather than silently replacing it with the first menu option.
-  var MED_ACTIONS = ["New", "Continue", "Dose change", "Discontinue", "Refill", "Hold", "Taper", "Reconcile"];
+  var MED_ACTIONS = ["New", "Continue", "Dose change", "Increase", "Decrease", "Discontinue", "Refill", "Hold", "Taper", "Cross-taper", "Reconcile", "Defer", "Patient declined"];
   function medAction(g, i, cols) {
     var action = cols.indexOf("Action");
     return g[i + "_action"] != null ? String(g[i + "_action"]) : action >= 0 ? String(g[i + "_" + action] || "") : "";
@@ -359,6 +359,78 @@
       return '<option value="' + esc(o) + '"' + (o === value ? " selected" : "") + '>' + esc(o || "Select action") + '</option>';
     }).join("") + '</select></td>';
   }
+
+  // Keep existing template grid keys, including legacy free-text, for draft compatibility.
+  function medicationRowCount(psy) {
+    var g = (psy.v || {}).rxT || {};
+    return Math.max(6, Number(g._rows) || 0, ...Object.keys(g).map(function(k){var m=k.match(/^(\d+)_/);return m ? Number(m[1])+1 : 0;}));
+  }
+  function medicationColumns(psy) {
+    var cols = itemOf(psy.tpl, "rxT")[3];
+    return {cols:cols, dose:cols.findIndex(function(c,j){return j && /dose/i.test(c);}), ind:cols.findIndex(function(c,j){return j && /indication/i.test(c)&&!/dose/i.test(c);})};
+  }
+  function chartRegimen(m) { return [m.strength,m.dose,m.route,m.frequency].filter(Boolean).join(" "); }
+  function normalizeMedication(s) { return String(s||"").trim().toLowerCase().replace(/\s+/g," "); }
+  function syncMedicationSnapshot(psy, snapshot) {
+    if(!psy || !TEMPLATES[psy.tpl]) return;
+    var v=psy.v=psy.v||{},g=v.rxT=v.rxT||{},c=medicationColumns(psy);
+    var used=new Set(), rows=medicationRowCount(psy);
+    (snapshot||[]).forEach(function(m){
+      var matches=[];
+      for(var i=0;i<rows;i++) if(m.id && g[i+"_chartId"]===m.id) matches.push(i);
+      if(matches.length!==1) {
+        matches=[];
+        for(var i=0;i<rows;i++) if(!used.has(i)&&!g[i+"_chartId"]&&normalizeMedication(g[i+"_0"])===normalizeMedication(m.name)&&normalizeMedication(g[i+"_"+c.dose])===normalizeMedication(chartRegimen(m))) matches.push(i);
+        // Never associate an ambiguous legacy row with a particular chart entry.
+        var same=(snapshot||[]).filter(function(x){return normalizeMedication(x.name)===normalizeMedication(m.name)&&normalizeMedication(chartRegimen(x))===normalizeMedication(chartRegimen(m));});
+        if(same.length!==1) matches=[];
+      }
+      var idx=matches.length===1&&!used.has(matches[0])?matches[0]:-1;
+      if(idx<0){
+        for(var i=0;i<rows;i++) if(!Object.keys(g).some(function(k){return k.indexOf(i+"_")===0&&g[k];})){idx=i;break;}
+        if(idx<0) idx=rows++;
+        g[idx+"_0"]=m.name||"";
+        if(c.dose>0)g[idx+"_"+c.dose]=chartRegimen(m);
+        if(c.ind>0)g[idx+"_"+c.ind]=m.indication||"";
+      }
+      if(m.id)g[idx+"_chartId"]=m.id;
+      used.add(idx);
+    });
+  }
+  function medicationRows(psy,snapshot) {
+    if(!psy||!TEMPLATES[psy.tpl])return [];
+    var g=(psy.v||{}).rxT||{},c=medicationColumns(psy),rows=[];
+    for(var i=0;i<medicationRowCount(psy);i++){
+      var name=g[i+"_0"]||"",dose=g[i+"_"+c.dose]||"",ind=g[i+"_"+c.ind]||"",action=medAction(g,i,c.cols);
+      if(!name&&!dose&&!ind)continue;
+      var chart=(snapshot||[]).find(function(m){return !!m.id&&m.id===g[i+"_chartId"];})||null;
+      rows.push({index:i,name:name,dose:dose,indication:ind,action:action,reconciliation:g[i+"_reconciliation"]||"",response:g[i+"_response"]||"",chartId:g[i+"_chartId"]||"",chart:chart});
+    }
+    return rows;
+  }
+  function remapMedicationGrid(psy,target) {
+    if(!psy||!TEMPLATES[psy.tpl]||!TEMPLATES[target])return undefined;
+    var source=medicationColumns(psy),dest=medicationColumns({tpl:target}),old=(psy.v||{}).rxT||{},g={};
+    if(old._rows)g._rows=old._rows;
+    for(var i=0;i<medicationRowCount(psy);i++){
+      ["_0","_chartId","_reconciliation","_response"].forEach(function(k){if(old[i+k])g[i+k]=old[i+k];});
+      if(old[i+"_"+source.dose])g[i+"_"+dest.dose]=old[i+"_"+source.dose];
+      if(old[i+"_"+source.ind])g[i+"_"+dest.ind]=old[i+"_"+source.ind];
+      var action=medAction(old,i,source.cols);if(action)g[i+"_action"]=action;
+    }
+    return g;
+  }
+  function medicationGrid(psy,it,v,opts) {
+    var c=medicationColumns(psy),g=v.rxT||{},snapshot=opts.medSnapshot||[];
+    var input=function(i,j,label,readOnly=false){return '<input name="psyg_rxT_'+i+'_'+j+'" value="'+esc(g[i+"_"+j]||"")+'" maxlength="600" aria-label="'+esc(label+' row '+(i+1))+'"'+(readOnly?' readonly':'')+'>';};
+    return '<div class="psy-grid-wrap"><table class="psy-grid medication-management-grid"><thead><tr><th>Medication / chart regimen</th><th>Reconciliation</th><th>Action</th><th>Planned dose / directions</th><th>Indication / instructions</th><th>Order</th></tr></thead><tbody>'+Array.from({length:medicationRowCount(psy)},function(_,i){
+      var id=g[i+"_chartId"]||"",m=snapshot.find(function(x){return id&&x.id===id;});
+      var src=m?'<small class="med-chart-context">'+esc([chartRegimen(m),m.status,m.source].filter(Boolean).join(" · "))+'</small>':id?'<small class="med-chart-context">Not in captured chart list; verify</small>':"";
+      var reconciliation=g[i+"_reconciliation"]||"",o=["","Confirmed","Discrepancy noted","Not taking","Review deferred"];if(reconciliation&&o.indexOf(reconciliation)<0)o.push(reconciliation);
+      return '<tr><td>'+input(i,0,"Medication",!!m)+(id?'<input type="hidden" name="psyg_rxT_'+i+'_chartId" value="'+esc(id)+'">':"")+src+'</td><td><select name="psyg_rxT_'+i+'_reconciliation" aria-label="Reconciliation row '+(i+1)+'">'+o.map(function(x){return '<option value="'+esc(x)+'"'+(x===reconciliation?" selected":"")+'>'+esc(x||"Select status")+'</option>';}).join("")+'</select></td>'+medActionSelect(g,i,c.cols)+'<td>'+input(i,c.dose,"Planned dose and directions")+'</td><td>'+input(i,c.ind,"Indication or instructions")+'<label class="med-chart-context">Response / adverse effects'+input(i,"response","Response or adverse effects")+'</label></td><td><button type="button" class="btn small soft" data-action="psyrx:'+i+'">Order</button></td></tr>';
+    }).join("")+'</tbody></table><input type="hidden" name="psyg_rxT__rows" value="'+medicationRowCount(psy)+'"></div><div><button type="button" class="btn small soft" data-action="psyaddmedrow">+ Add medication row</button></div><p class="psy-hint">Selections document your clinical decision only. Use Order to create a prescription or update the patient chart separately.</p>';
+  }
+  function isMedicationReview(sec) { return ["med","meds","medrev"].indexOf(sec.id)>=0; }
 
   // ---------- Rendering (inside the encounter composer form) ----------
   function itemHtml(it, v) {
@@ -398,10 +470,19 @@
   function render(psy, open, opts) {
     var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
     opts = opts || {};
-    var v = psy.v || {}, before = opts.before || {};
-    var html = tpl.sections.filter(function (sec) { return (!opts.part || sec.part === opts.part) && (!opts.only || opts.only.indexOf(sec.id) >= 0) && (!opts.skip || opts.skip.indexOf(sec.id) < 0); }).map(function (sec) {
+    var v = psy.v || {}, before = opts.before || {}, combined=opts.combinedMedications===true;
+    var html = tpl.sections.filter(function (sec) { return (!combined || !isMedicationReview(sec)) && (!opts.part || sec.part === opts.part) && (!opts.only || opts.only.indexOf(sec.id) >= 0) && (!opts.skip || opts.skip.indexOf(sec.id) < 0); }).map(function (sec) {
       var c = filledCount(sec, v), pre = before[sec.id] || "";
-      return '<details class="psy-sec" data-psy-sec="' + sec.id + '"' + (open && open[sec.id] ? " open" : "") + '><summary>' + esc(sec.h) + '<span class="muted"> ' + (c ? c + " documented" : "") + '</span></summary><div class="psy-body">' + pre + sec.items.map(function (it) { return itemHtml(it, v); }).join("") + '</div></details>';
+      var rx=combined&&sec.id==="rx";
+      var items=sec.items.map(function(it){
+        if(rx&&it[1]==="rxT")return medicationGrid(psy,it,v,opts);
+        if(rx&&it[1]==="action"){
+          var legacy=itemText(it,v);return legacy?'<p class="psy-hint">Previously documented section-wide action (not assigned to individual medications): '+esc(legacy)+'</p>':"";
+        }
+        return itemHtml(it,v);
+      }).join("");
+      var review=rx?tpl.sections.filter(isMedicationReview).flatMap(function(s){return s.items;}).filter(function(it){return it[0]!=="n"&&(it[1]!=="meds"||Object.values(v.meds||{}).some(Boolean));}).map(function(it){return itemHtml(it,v);}).join(""):"";
+      return '<details class="psy-sec" data-psy-sec="' + sec.id + '"' + (open && open[sec.id] ? " open" : "") + '><summary>' + esc(rx?"Medication management & reconciliation":sec.h) + '<span class="muted"> ' + (c ? c + " documented" : "") + '</span></summary><div class="psy-body">' + pre + items + (review?'<details class="med-review-details"><summary>Additional medication response, adherence and history</summary><div class="psy-body">'+review+'</div></details>':"") + '</div></details>';
     }).join("");
     return html ? '<div class="psy-note">' + html + '</div>' : "";
   }
@@ -427,6 +508,7 @@
       sec.items.forEach(function (it) {
         var t = it[0], k = it[1];
         if (t === "c" || t === "r") { var ox = form.querySelector('[name="psyx_' + k + '"]'); if (ox) v[k + "_x"] = ox.value; }
+        if (k === "action" && !form.querySelector('[name="psy_action"]')) return;
         if (t === "c") v[k] = Array.prototype.map.call(form.querySelectorAll('[name="psy_' + k + '"]:checked'), function (e) { return e.value; });
         else if (t === "r") { var e = form.querySelector('[name="psy_' + k + '"]:checked'); v[k] = e ? e.value : ""; }
         else if (t === "t" || t === "a") { var x = form.querySelector('[name="psy_' + k + '"]'); if (x) v[k] = x.value; }
@@ -445,7 +527,7 @@
     if (t === "r") { var rv = [clean(x), other].filter(Boolean).join(", "); return rv ? label + ": " + rv : ""; }
     if (t === "t" || t === "a") return clean(x) ? label + ": " + clean(x) : "";
     if (t === "g") {
-      var cols = it[3], rows = rowsOf(it), g = x || {}, lines = [];
+      var cols = it[3], rows = k==="rxT"?Array.from({length:medicationRowCount({v:v})},function(){return "";}):rowsOf(it), g = x || {}, lines = [];
       rows.forEach(function (r, i) {
         var cells = cols.map(function (c, j) { return j === 0 && r ? r : (g[i + "_" + j] || ""); });
         if (k === "rxT") {
@@ -457,6 +539,8 @@
           // its own stable key. Keep existing combined dose/details untouched.
           var tokens = cells.map(function(c,j){return c && j>0 && cols[j]?cols[j]+" "+c:c;});
           if (idx < 0 && action) tokens.splice(1,0,"Action "+action);
+          if(g[i+"_reconciliation"])tokens.push("Reconciliation "+g[i+"_reconciliation"]);
+          if(g[i+"_response"])tokens.push("Response / adverse effects "+g[i+"_response"]);
           lines.push("- " + tokens.filter(Boolean).join(" \u00b7 "));
           return;
         }
@@ -473,7 +557,7 @@
     var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
     var v = psy.v || {};
     return tpl.sections.filter(function (s) { return s.part === part && (!opts.only || opts.only.indexOf(s.id) >= 0) && (!opts.skip || opts.skip.indexOf(s.id) < 0); }).map(function (sec) {
-      var body = sec.items.map(function (it) { return itemText(it, v); }).filter(Boolean);
+      var body = sec.items.filter(function(it){return !opts.skipMedicationGrid || it[1]!=="rxT";}).map(function (it) { var t=itemText(it,v);return opts.skipMedicationGrid&&it[1]==="action"&&t?"Previously recorded section-wide action (not assigned to rows): "+t:t; }).filter(Boolean);
       if (!body.length) return "";
       if (sec.id === "vs" || sec.id === "enc") return body.join("\n");
       // One entry: no separate section heading. A lone table sits under the section heading without its own label.
@@ -624,11 +708,11 @@
     var fam = TEMPLATES[tplId].family, fu = /fu$/.test(tplId), tele = chart.modality === "Telehealth", pcfu = fu && fam !== "psych";
     if (chart.modality) v.modality = tele ? (/^(pc|wm)init$/.test(tplId) ? "Telehealth" : "Video") : (fam === "psych" ? "In person" : "In-person");
     if (chart.vitals && !tele) v.vsSrc = { init: "Clinic measured", fu: "Measured", pcinit: "Clinic measured", pcfu: "Clinic", wminit: "Clinic measured", wmfu: "Clinic" }[tplId];
-    var meds = (chart.meds || []).slice(0, 6), rxIt = itemOf(tplId, "rxT");
+    var meds = (chart.meds || []), rxIt = itemOf(tplId, "rxT");
     if (meds.length && rxIt) {
       var cols = rxIt[3], rg = {}, dc = -1, ic = -1;
       cols.forEach(function (c, j) { if (j && dc < 0 && /dose/i.test(c)) dc = j; if (j && ic < 0 && /indication/i.test(c) && !/dose/i.test(c)) ic = j; });
-      meds.forEach(function (m, i) { rg[i + "_0"] = m.name; var d = [m.strength, m.dose, m.route, m.frequency].filter(Boolean).join(" "); if (d && dc > 0) rg[i + "_" + dc] = d; if (m.indication && ic > 0) rg[i + "_" + ic] = m.indication; });
+      meds.forEach(function (m, i) { rg[i + "_0"] = m.name; if(m.id)rg[i+"_chartId"]=m.id; var d = [m.strength, m.dose, m.route, m.frequency].filter(Boolean).join(" "); if (d && dc > 0) rg[i + "_" + dc] = d; if (m.indication && ic > 0) rg[i + "_" + ic] = m.indication; });
       v.rxT = rg; filled.push("current medications in the medication plan");
     }
     var last = chart.last; if (!fu || !last) return;
@@ -971,6 +1055,6 @@
     ".psy-grid-wrap{overflow-x:auto}.psy-grid{border-collapse:collapse;width:100%;margin-top:4px;font-size:13px}.psy-grid th,.psy-grid td{border:1px solid #dde5ea;padding:3px 5px;text-align:left}.psy-grid thead th{background:#eef3f6;font-weight:600}.psy-grid tbody th{font-weight:500;white-space:nowrap;background:#f6f9fa}.psy-hint{margin:0;font-size:12.5px;color:#5c6f79}" +
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}";
 
-  var PN = { TEMPLATES: TEMPLATES, render: render, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS };
+  var PN = { TEMPLATES: TEMPLATES, render: render, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid };
   if (typeof module !== "undefined" && module.exports) module.exports = PN; else root.PN = PN;
 })(typeof self !== "undefined" ? self : this);
