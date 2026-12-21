@@ -4,7 +4,7 @@
 //   signed-in user on every request and scopes records by clinic and patient.
 // Google Cloud Run handles TLS.
 import http from "node:http";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { session, loadDb, saveRecords, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
@@ -15,6 +15,7 @@ import { csmdSiteApi } from "./lib/csmd-site.mjs";
 import { clinicIdentifiersApi } from "./lib/clinic-identifiers.mjs";
 import { bulkApi } from "./lib/bulk-inventory.mjs";
 import { inventoryApi } from "./lib/inventory-audit.mjs";
+import { telehealthApi, pilotConfig } from "./lib/telehealth.mjs";
 
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -32,7 +33,7 @@ const mainStart = workspaceSource.lastIndexOf("<script>");
 if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart) +
-  '<script src="/edge-auth.js"></script><script src="/edge-scan.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-scan.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   workspaceSource.slice(mainStart + "<script>".length)
 );
 
@@ -52,6 +53,7 @@ const assets = new Map([
   ["/edge-csmd.js", asset("edge-csmd.js", JS)],
   ["/edge-bulk.js", asset("edge-bulk.js", JS)],
   ["/edge-inventory-audit.js", asset("edge-inventory-audit.js", JS)],
+  ["/edge-telehealth.js", asset("edge-telehealth.js", JS)],
   ["/downloads/EdgeClinical_Scan_Connector.zip", { ...asset("downloads/EdgeClinical_Scan_Connector.zip", "application/zip"), private:true }],
   ["/health-history.js", asset("health-history.js", JS)],
   ["/psych-intake.js", asset("psych-intake.js", JS)],
@@ -72,6 +74,11 @@ const assets = new Map([
   ["/health", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
   ["/healthz", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
 ]);
+
+// The optional vendor SDK is built into the pilot image, never pulled from a CDN by browsers.
+const videoSdkPath="vendor/livekit-client.umd.js";
+const videoSdkAvailable=existsSync(new URL("./dist/"+videoSdkPath,import.meta.url));
+if(videoSdkAvailable)assets.set("/"+videoSdkPath,asset(videoSdkPath,JS));
 
 // Public address. Other custom domains (www, edgeehr.com) redirect here.
 const CANONICAL_HOST = "edgeclinicalehr.com";
@@ -121,6 +128,7 @@ async function handleApi(req, path) {
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
+  if (path.startsWith("/api/telehealth/")) return telehealthApi(me,req.method,path.slice("/api/telehealth/".length),req.method==="POST"?await readBody(req,2048):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/csmd-site/")) { const action=path.slice("/api/csmd-site/".length); return csmdSiteApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="certificate"?5600000:8192):null); }
   if (path === "/api/clinic-identifiers") return clinicIdentifiersApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
   if (path.startsWith("/api/inventory-audit/") && ["GET","POST"].includes(req.method)) return inventoryApi(me,req.method,path.slice("/api/inventory-audit/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,8192):null);
@@ -132,7 +140,9 @@ async function handleApi(req, path) {
     // Staff sign-ins also run the hourly new-patient form reminder sweep (no scheduler needed).
     if (me.kind !== "patient") runPacketReminders(false).catch(e => console.error("packet sweep", e.message));
     if (me.kind !== "patient") runSmsReminders(false).catch(e => console.error("sms sweep", e.message));
-    return { me, db: await loadDb(me) };
+    const vc=pilotConfig(process.env,videoSdkAvailable && !isMock);
+    const telehealthPilot=Boolean(vc && vc.clinics.has(me.clinic) && (me.kind==="staff"||me.kind==="patient"&&vc.patients.has(me.recordId)));
+    return { me, db: await loadDb(me), telehealthPilot };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));
