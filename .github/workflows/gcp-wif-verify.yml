@@ -1,0 +1,49 @@
+name: Verify EdgeClinical staging Google Cloud OIDC
+on:
+  workflow_dispatch:
+    inputs:
+      workload_identity_provider:
+        description: "Staging workload identity provider full resource name"
+        required: true
+        type: string
+      service_account:
+        description: "Staging edge-ci-verifier service account email"
+        required: true
+        type: string
+permissions: {}
+jobs:
+  verify:
+    if: github.repository_id == '1502065826' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Validate staging verifier input
+        env:
+          PROVIDER: ${{ inputs.workload_identity_provider }}
+          SERVICE_ACCOUNT: ${{ inputs.service_account }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PROVIDER" =~ ^projects/[0-9]+/locations/global/workloadIdentityPools/edge-github-staging/providers/github$ ]]
+          [[ "$SERVICE_ACCOUNT" =~ ^edge-ci-verifier@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$ ]]
+      - name: Authenticate with short-lived Google credentials
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ inputs.workload_identity_provider }}
+          service_account: ${{ inputs.service_account }}
+          token_format: access_token
+          access_token_lifetime: 300s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Confirm token issuance without revealing token
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$TOKEN"
+          echo "Google Cloud federation authentication succeeded. No cloud resources accessed or deployed."
