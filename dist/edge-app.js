@@ -126,7 +126,7 @@ window.EdgeSync = (() => {
     if (!baseline) throw new Error("The workspace is still loading. Try again.");
     await flush();
     while (saving) await saving;
-    if (failed) throw new Error("Other changes have not saved. Resolve the save error before changing clinic access.");
+    if (failed) throw new Error("Other changes have not saved. Resolve the save error before continuing.");
   }
   return { schedule, flush, flushConfirmed, invite, accept, refresh };
 })();
