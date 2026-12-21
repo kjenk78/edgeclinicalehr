@@ -9,6 +9,7 @@ import { session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, delete
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
+import { migrationSourceApi } from "./lib/migration-source.mjs";
 import { csmdApi } from "./lib/csmd.mjs";
 import { csmdQueryApi } from "./lib/csmd-query.mjs";
 import { csmdSiteApi } from "./lib/csmd-site.mjs";
@@ -155,6 +156,7 @@ async function handleApi(req, path) {
   if (path === "/api/sms/status" && req.method === "GET") return smsStatus(me);
   if (path === "/api/sms/test" && req.method === "POST") return smsTest(me, await readBody(req, 4096));
   if (path === "/api/sms/followup-link" && req.method === "POST") return smsFollowupLink(me, await readBody(req, 4096));
+  if (path === "/api/migration/source" && ["GET","POST"].includes(req.method)) return migrationSourceApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,6*1024*1024):null);
   if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));
   if (path === "/api/invite" && req.method === "POST") return invite(me, await readBody(req));
   if (path === "/api/sign" && req.method === "POST") return signForm(me, await readBody(req, 600000), { ip: String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), userAgent: req.headers["user-agent"] || "" });
