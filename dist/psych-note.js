@@ -344,6 +344,22 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function rowsOf(it) { return Array.isArray(it[5 - 1]) ? it[4] : Array.from({ length: it[4] || 3 }, function () { return ""; }); }
 
+  // Per-row clinical decisions are documentation only; they do not prescribe,
+  // modify, or discontinue a chart medication. Preserve any legacy free-text
+  // action rather than silently replacing it with the first menu option.
+  var MED_ACTIONS = ["New", "Continue", "Dose change", "Discontinue", "Refill", "Hold", "Taper", "Reconcile"];
+  function medAction(g, i, cols) {
+    var action = cols.indexOf("Action");
+    return g[i + "_action"] != null ? String(g[i + "_action"]) : action >= 0 ? String(g[i + "_" + action] || "") : "";
+  }
+  function medActionSelect(g, i, cols) {
+    var value = medAction(g, i, cols), options = [""].concat(MED_ACTIONS);
+    if (value && options.indexOf(value) < 0) options.push(value);
+    return '<td><select name="psyg_rxT_' + i + '_action" aria-label="Medication action row ' + (i + 1) + '">' + options.map(function (o) {
+      return '<option value="' + esc(o) + '"' + (o === value ? " selected" : "") + '>' + esc(o || "Select action") + '</option>';
+    }).join("") + '</select></td>';
+  }
+
   // ---------- Rendering (inside the encounter composer form) ----------
   function itemHtml(it, v) {
     var t = it[0], k = it[1], label = it[2], val = v[k];
@@ -358,14 +374,16 @@
     }
     if (t === "g") {
       var cols = it[3], rows = rowsOf(it), choice = it[5], g = val || {};
-      return '<div class="psy-grid-wrap"><span class="psy-lab">' + esc(label) + '</span><table class="psy-grid"><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join("") + '</tr></thead><tbody>' + rows.map(function (r, i) {
+      var med = k === "rxT", extraAction = med && cols.indexOf("Action") < 0;
+      return '<div class="psy-grid-wrap"><span class="psy-lab">' + esc(label) + '</span><table class="psy-grid"><thead><tr>' + cols.map(function (c, j) { return '<th>' + esc(extraAction && c === "Action / dose / frequency" ? "Dose / frequency / details" : extraAction && c === "Action / indication" ? "Indication / details" : c) + '</th>' + (extraAction && j === 0 ? '<th>Action</th>' : ''); }).join("") + '</tr></thead><tbody>' + rows.map(function (r, i) {
         return '<tr>' + cols.map(function (c, j) {
           var key = i + "_" + j, cell = g[key] != null ? g[key] : (j === 0 && r ? r : "");
+          if (med && c === "Action") return medActionSelect(g, i, cols);
           if (j === 0 && r) return '<th scope="row">' + esc(r) + '</th>';
           if (choice && j === 1) return '<td><select name="psyg_' + k + '_' + key + '">' + choice.map(function (o) { return '<option' + (o === cell ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select></td>';
-          return '<td><input name="psyg_' + k + '_' + key + '" value="' + esc(cell) + '" maxlength="200" aria-label="' + esc(c + (r ? " " + r : " row " + (i + 1))) + '"></td>';
+          return '<td><input name="psyg_' + k + '_' + key + '" value="' + esc(cell) + '" maxlength="200" aria-label="' + esc(c + (r ? " " + r : " row " + (i + 1))) + '"></td>' + (extraAction && j === 0 ? medActionSelect(g, i, cols) : '');
         }).join("") + '</tr>';
-      }).join("") + '</tbody></table></div>';
+      }).join("") + '</tbody></table>' + (med ? '<p class="psy-hint">Action documents the plan only; use Medication orders or the chart medication list to make actual prescribing changes.</p>' : '') + '</div>';
     }
     if (t === "sc") {
       var list = Array.isArray(val) ? val : [], n = Math.max(list.length + 1, 3);
@@ -429,6 +447,18 @@
       var cols = it[3], rows = rowsOf(it), g = x || {}, lines = [];
       rows.forEach(function (r, i) {
         var cells = cols.map(function (c, j) { return j === 0 && r ? r : (g[i + "_" + j] || ""); });
+        if (k === "rxT") {
+          var action = medAction(g, i, cols), idx = cols.indexOf("Action");
+          // Use the new action key first; older draft action values remain readable.
+          if (idx >= 0) cells[idx] = action;
+          if (!cells.some(function(c,j){return j!==idx&&Boolean(c);})) return;
+          // The separate action column on legacy combined follow-up grids has
+          // its own stable key. Keep existing combined dose/details untouched.
+          var tokens = cells.map(function(c,j){return c && j>0 && cols[j]?cols[j]+" "+c:c;});
+          if (idx < 0 && action) tokens.splice(1,0,"Action "+action);
+          lines.push("- " + tokens.filter(Boolean).join(" \u00b7 "));
+          return;
+        }
         if (!cells.slice(r || k === "meds" ? 1 : 0).some(Boolean)) return;
         lines.push("- " + cells.map(function (c, j) { return c && j > 0 && cols[j] ? cols[j] + " " + c : c; }).filter(Boolean).join(" \u00b7 "));
       });
