@@ -212,3 +212,96 @@ test('MoCA, other instrument and previous result workflow keep actual details wi
  assert.equal(ctx.guidedScreenRecord('other',{...d,resultDate:'2026-12-22'}),null);
  assert.equal(ctx.scoreResultTemplate('pcl5',{resultSource:'Outside record',resultTotal:'33',screenMode:'recorded'}).score,33);
 });
+
+test('PHQ-2 uses the native two-item questionnaire, valid 0–6 scoring and its own threshold',()=>{
+ const {ctx}=fixture();
+ vm.runInContext(script.slice(script.indexOf('function screeningScore('),script.indexOf('function screeningResultText('))+'\n'+script.slice(script.indexOf('function screenQuestionnaire('),script.indexOf('function validCheckin('))+'\nconst phqGadSource="https://example.invalid";',ctx);
+ const form=ctx.screenQuestionnaire('phq2',false);
+ for(const k of ['q0','q1'])assert.ok(form.includes('name="'+k+'"'));
+ assert.doesNotMatch(form,/name="q2"|name="difficulty"/);
+ for(const [a,b,total] of [['0','0',0],['1','1',2],['1','2',3],['3','3',6]]){
+  const r=ctx.screeningScore('phq2',{q0:a,q1:b});
+  assert.equal(r.score,total);assert.equal(r.flag,false);assert.equal(r.urgent,false);assert.equal(r.difficulty,'');
+  assert.match(r.severity,total>=3?/^Positive depression screen/:/^Below PHQ-2 cutoff/);
+ }
+ assert.equal(ctx.screeningScore('phq2',{q0:'0'}),null);assert.equal(ctx.screeningScore('phq2',{q0:'4',q1:'0'}),null);
+ assert.equal(ctx.screeningScore('phq',{...Object.fromEntries(Array.from({length:9},(_,i)=>['q'+i,'0'])),q8:'1'}).flag,true);
+ assert.match(ctx.screenConfigFields([]),/name="screen_phq2"/);
+ assert.equal(ctx.checkedScreeners(['phq2'])[0],'phq2');
+ assert.equal(ctx.screenKeysFromForm({screen_phq2:true})[0],'phq2');
+});
+
+test('all five new screening choices appear in one picker; ADHD and MMSE are clinician-guided',()=>{
+ const {ctx}=fixture(),panel=ctx.resultsMonitoring(note('init','Psychiatry'),{});
+ for(const [k,label] of Object.entries({phq2:'PHQ-2',mmse:'MMSE',asrs:'ASRS v1.1 · Adult ADHD',vanderbiltParent:'Vanderbilt · Parent ADHD',vanderbiltTeacher:'Vanderbilt · Teacher ADHD'})){
+  assert.equal(panel.split('value="'+k+'">'+label+'</option>').length,2,k);
+  if(k==='phq2')continue;
+  const form=ctx.screeningResultTemplate(k);assert.match(form,/data-guided-fields/);assert.match(form,/data-guided-score/);assert.match(form,/Open authorized instrument/);
+  assert.equal(ctx.checkedScreeners([k]).length,0);
+ }
+ const asrs=ctx.screeningResultTemplate('asrs');
+ for(let i=0;i<6;i++)assert.ok(asrs.includes('name="gq'+i+'"'));
+ assert.match(asrs,/Never/);assert.match(asrs,/Very often/);
+ const mmse=ctx.screeningResultTemplate('mmse');assert.match(mmse,/name="gMMSECompleted"/);assert.match(mmse,/name="gMMSEScore"/);
+ for(const [k,n] of [['vanderbiltParent',55],['vanderbiltTeacher',43]]){
+  const form=ctx.screeningResultTemplate(k);for(let i=0;i<n;i++)assert.ok(form.includes('name="gq'+i+'"'),k+' '+i);
+  assert.doesNotMatch(form,new RegExp('name="gq'+n+'"'));assert.match(form,/Not rated \/ unavailable/);
+ }
+});
+
+test('ASRS counts the six classic item-specific thresholds, not the raw frequency sum',()=>{
+ const {ctx}=fixture();
+ const border=guidedAnswers(6,i=>i<3?'2':'3');
+ assert.equal(ctx.guidedScreenOutcome('asrs',border).score,6);
+ const justBelow=guidedAnswers(6,i=>i<3?'1':'2');
+ assert.equal(ctx.guidedScreenOutcome('asrs',justBelow).score,0);
+ const positive={...justBelow,gq0:'2',gq1:'2',gq2:'2',gq3:'3'};
+ assert.equal(ctx.guidedScreenOutcome('asrs',positive).score,4);assert.match(ctx.guidedScreenOutcome('asrs',positive).severity,/^Meets/);
+ assert.equal(ctx.guidedScreenOutcome('asrs',{...positive,gq3:'2'}).score,3);
+ assert.match(ctx.guidedScreenOutcome('asrs',{...positive,gq3:'2'}).severity,/ADHD is not excluded/);
+ assert.equal(ctx.guidedScreenOutcome('asrs',{...positive,gq5:''}),null);
+ assert.equal(ctx.guidedScreenOutcome('asrs',{...positive,gq0:'5'}),null);
+ assert.equal(ctx.scoreResultTemplate('asrs',{resultSource:'Outside record',resultTotal:'7'}),null);
+});
+
+test('Vanderbilt initial parent and teacher calculate core totals, domain counts, impairment and comorbidity separately',()=>{
+ const {ctx}=fixture();
+ for(const [kind,end,n] of [['vanderbiltParent',47,55],['vanderbiltTeacher',35,43]]){
+  const d={...guidedAnswers(n,i=>i<end?(i<6||i>=9&&i<15?'2':'0'):'1'),['gq'+end]:'4',gVInformant:'Informant',gVMedication:'On medication'};
+  let r=ctx.guidedScreenOutcome(kind,d);
+  assert.equal(r.score,24);assert.match(r.severity,/^Meets Vanderbilt ADHD screening criteria for inattention and hyperactivity/);
+  assert.match(r.answers.join('; '),/Inattention: 6\/9/);assert.match(r.answers.join('; '),/Performance: 1 impaired of 8\/8 rated; average 1\.38/);
+  assert.match(r.answers.join('; '),/Informant: Informant/);
+  r=ctx.guidedScreenOutcome(kind,{...d,['gq'+end]:'1'});assert.match(r.severity,/required performance impairment not documented/);
+  r=ctx.guidedScreenOutcome(kind,{...d,['gq'+end]:'NA'});assert.match(r.severity,/incomplete/);assert.match(r.answers.join('; '),/0 impaired of 7\/8 rated; average 1\.00/);
+  r=ctx.guidedScreenOutcome(kind,{...d,...Object.fromEntries(Array.from({length:8},(_,i)=>['gq'+(end+i),'NA']))});assert.match(r.severity,/incomplete/);assert.match(r.answers.join('; '),/average not available/);
+  assert.equal(ctx.guidedScreenOutcome(kind,{...d,gq0:''}),null);
+  assert.equal(ctx.guidedScreenOutcome(kind,{...d,['gq'+(n-1)]:'0'}),null);
+  assert.equal(ctx.guidedScreenOutcome(kind,{...d,['gq'+(n-1)]:''}),null);
+  r=ctx.guidedScreenOutcome(kind,guidedAnswers(n,i=>i<end?'3':'5'));
+  assert.equal(r.score,54);assert.match(r.answers.join('; '),/Additional screen criteria met/);assert.match(r.answers.join('; '),/8 impaired of 8\/8 rated; average 5\.00/);
+  r=ctx.guidedScreenOutcome(kind,guidedAnswers(n,i=>i<end?'0':'1'));assert.equal(r.score,0);assert.match(r.severity,/threshold not met/);
+ }
+});
+
+test('MMSE verifies completed authorized original form and accepts only scores 0–30',()=>{
+ const {ctx}=fixture(),base={gMMSECompleted:'on',gMMSEScore:'28',gMMSELanguage:'English',gMMSELimit:'Hearing limitation'};
+ const r=ctx.guidedScreenOutcome('mmse',base);assert.equal(r.score,28);assert.equal(r.severity,'');assert.match(r.answers.join(' '),/Hearing limitation/);
+ for(const invalid of ['','-1','31','25.5'])assert.equal(ctx.guidedScreenOutcome('mmse',{...base,gMMSEScore:invalid}),null);
+ assert.equal(ctx.guidedScreenOutcome('mmse',{...base,gMMSECompleted:''}),null);
+ assert.equal(ctx.guidedScreenOutcome('mmse',{...base,gMMSEScore:'0'}).score,0);
+ assert.equal(ctx.scoreResultTemplate('mmse',{resultSource:'Outside record',resultTotal:'30'}).score,30);
+});
+
+test('new screening results populate encounter text and retain item responses in the chart',()=>{
+ const {ctx,patient}=fixture(),n=note('init','Psychiatry'),base={resultSource:'Clinician-administered',resultDate:'2026-12-21'};
+ const records=[['asrs',guidedAnswers(6,'4')],['mmse',{gMMSECompleted:'on',gMMSEScore:'27'}],['vanderbiltParent',guidedAnswers(55,i=>i<47?'2':'4')],['vanderbiltTeacher',guidedAnswers(43,i=>i<35?'0':'1')]];
+ patient.screenings=records.map(([kind,d],i)=>({id:'r'+i,kind,encounter:n.id,review:{by:'Clinician'},...ctx.guidedScreenRecord(kind,{...base,...d})}));
+ patient.screenings.push({id:'phq2',kind:'phq2',encounter:n.id,score:3,severity:'Positive depression screen; follow up with PHQ-9 and clinical assessment',review:{by:'Clinician'},answers:[2,1]});
+ ctx.syncEncounterScreenings(n);const rendered=ctx.buildText(n);
+ for(const expected of ['ASRS v1.1 · Adult ADHD 6/6','MMSE 27/30','Vanderbilt · Parent ADHD 36/54','Vanderbilt · Teacher ADHD 0/54','PHQ-2 3/6'])assert.ok(rendered.includes(expected),expected);
+ assert.doesNotMatch(rendered,/Item 1 response/);assert.equal(patient.screenings[2].answers.filter(x=>x.startsWith('Item ')).length,55);
+ assert.equal(ctx.screeningSignGuard(n),'');
+ patient.screenings[2].review=null;assert.match(ctx.screeningSignGuard(n),/Review all associated/);
+ n.signedBody={body:'Signed original note'};patient.screenings.push({kind:'phq2',id:'later',encounter:n.id,score:6});ctx.syncEncounterScreenings(n);assert.equal(n.screeningSnapshot.length,5);assert.equal(n.signedBody.body,'Signed original note');
+});
