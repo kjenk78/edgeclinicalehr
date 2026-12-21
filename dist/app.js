@@ -132,6 +132,12 @@ nav.querySelectorAll("a,button").forEach(a=>a.addEventListener("click",closeMenu
 })();
 const loginHash = {"#admin-login":"admin","#staff-login":"staff","#patient-login":"patient"};
 if (loginHash[location.hash]) openLogin(loginHash[location.hash]);
+try {
+  if (sessionStorage.getItem("edge-idle-signout") && loginHash[location.hash]) {
+    sessionStorage.removeItem("edge-idle-signout");
+    showLoginStatus(loginHash[location.hash], "You were signed out after 15 minutes without activity. Your work was saved.");
+  }
+} catch {}
 
 // Contact us form (footer).
 (() => {

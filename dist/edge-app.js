@@ -147,4 +147,52 @@ window.EdgeSync = (() => {
     try { await EdgeSync.flush(); } catch {}
     EdgeAuth.signOut(); location.replace("/");
   });
+
+  // Automatic sign-out after 15 minutes without activity (any open workspace tab counts as activity).
+  // A warning with a countdown shows for the last minute. Kiosk mode is exempt: it has its own reset.
+  const IDLE_MS = 15 * 60 * 1000, WARN_MS = 60 * 1000, KEY = "edge-last-active";
+  const now = () => Date.now();
+  const last = () => Math.max(Number(localStorage.getItem(KEY)) || 0, lastLocal);
+  let lastLocal = now(), lastWrite = 0, warnEl = null, ending = false;
+  const touch = () => {
+    if (ending) return;
+    lastLocal = now();
+    if (lastLocal - lastWrite > 5000) { lastWrite = lastLocal; try { localStorage.setItem(KEY, String(lastLocal)); } catch {} }
+    if (warnEl) { warnEl.remove(); warnEl = null; }
+  };
+  touch();
+  ["pointerdown", "keydown", "wheel", "touchstart", "input", "mousemove", "scroll"].forEach(ev =>
+    document.addEventListener(ev, e => { if (!warnEl || e.type !== "mousemove") touch(); }, { capture: true, passive: true }));
+  const kiosk = () => { try { return !!JSON.parse(sessionStorage.getItem("edge-kiosk") || "null"); } catch { return false; } };
+  const warn = left => {
+    if (!warnEl) {
+      warnEl = document.createElement("div");
+      warnEl.setAttribute("role", "alertdialog");
+      warnEl.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(10,30,45,.55);display:grid;place-items:center;font:15px/1.45 system-ui,sans-serif";
+      warnEl.innerHTML = '<div style="background:#fff;color:#193241;border-radius:14px;padding:24px 26px;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.25)"><h2 style="margin:0 0 6px;font-size:20px">Still there?</h2><p style="margin:0 0 16px">For patient privacy you\u2019ll be signed out in <b id="edgeIdleLeft"></b> seconds. Your work is saved first.</p><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" id="edgeIdleOut" style="padding:9px 14px;border-radius:9px;border:1px solid #c9d6dd;background:#fff;cursor:pointer">Sign out now</button><button type="button" id="edgeIdleStay" style="padding:9px 16px;border-radius:9px;border:0;background:#0f6fa8;color:#fff;font-weight:600;cursor:pointer">Stay signed in</button></div></div>';
+      document.body.append(warnEl);
+      warnEl.querySelector("#edgeIdleStay").addEventListener("click", touch);
+      warnEl.querySelector("#edgeIdleOut").addEventListener("click", e => { e.stopPropagation(); end(); }, true);
+    }
+    warnEl.querySelector("#edgeIdleLeft").textContent = Math.max(0, Math.ceil(left / 1000));
+  };
+  async function end() {
+    if (ending) return; ending = true;
+    // Save an open visit draft, then hide the screen while pending saves finish.
+    try { if (typeof page !== "undefined" && page === "composer" && typeof noteDraft !== "undefined" && noteDraft && typeof locked === "function" && !locked(noteDraft) && typeof canEdit === "function" && canEdit()) saveNote("Draft"); } catch {}
+    const cover = document.createElement("div");
+    cover.style.cssText = "position:fixed;inset:0;z-index:100001;background:#f4f8fa";
+    document.body.append(cover);
+    try { await Promise.race([EdgeSync.flush(), new Promise(r => setTimeout(r, 8000))]); } catch {}
+    try { sessionStorage.setItem("edge-idle-signout", "1"); } catch {}
+    EdgeAuth.signOut();
+    location.replace("/#" + (window.EDGE_REAL?.me?.kind === "admin" ? "admin" : "staff") + "-login");
+  }
+  setInterval(() => {
+    if (ending || kiosk()) { if (kiosk()) touch(); return; }
+    const idle = now() - last();
+    if (idle >= IDLE_MS) end();
+    else if (idle >= IDLE_MS - WARN_MS) warn(IDLE_MS - idle);
+    else if (warnEl) { warnEl.remove(); warnEl = null; }
+  }, 1000);
 })();
