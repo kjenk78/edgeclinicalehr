@@ -31,10 +31,14 @@ window.EdgeAuth = (() => {
   const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; } };
   const write = s => sessionStorage.setItem(KEY, JSON.stringify(s));
 
+  // A fresh login opens the account preference; refreshes keep the selected
+  // site and current view for this session.
+  function clearWorkspaceSelection() { sessionStorage.removeItem("edge-clinic"); sessionStorage.removeItem("edge-view"); }
   async function signIn(email, password) {
     const c = await config();
-    if (c.mock) { write({ idToken: "mock:" + email.trim().toLowerCase(), refreshToken: "", exp: Date.now() + 3600e3 }); return; }
+    if (c.mock) { clearWorkspaceSelection(); write({ idToken: "mock:" + email.trim().toLowerCase(), refreshToken: "", exp: Date.now() + 3600e3 }); return; }
     const j = await identity("accounts:signInWithPassword", { email: email.trim(), password, returnSecureToken: true });
+    clearWorkspaceSelection();
     write({ idToken: j.idToken, refreshToken: j.refreshToken, exp: Date.now() + Number(j.expiresIn) * 1000 });
   }
 
@@ -53,7 +57,7 @@ window.EdgeAuth = (() => {
     return j.id_token;
   }
 
-  function signOut() { sessionStorage.removeItem(KEY); sessionStorage.removeItem("edge-clinic"); }
+  function signOut() { sessionStorage.removeItem(KEY); clearWorkspaceSelection(); }
 
   async function api(path, options = {}) {
     const t = await token();

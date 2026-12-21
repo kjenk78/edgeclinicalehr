@@ -149,7 +149,8 @@ async function handleApi(req, path) {
     const vc=pilotConfig(process.env,videoSdkAvailable && !isMock);
     const telehealthPilot=Boolean(vc && vc.clinics.has(me.clinic) && (me.kind==="staff"||me.kind==="patient"&&vc.patients.has(me.recordId)));
     const clinics = await clinicChoices(me);
-    return { me: { ...me, clinics }, db: await loadDb(me), telehealthPilot };
+    const defaultClinic = me.kind === "staff" && !clinics.some(c => c.id === me.defaultClinic) ? clinics[0]?.id || "" : me.defaultClinic;
+    return { me: { ...me, clinics, defaultClinic }, db: await loadDb(me), telehealthPilot };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));
