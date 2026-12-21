@@ -22,7 +22,16 @@ read -rp "Type the API key SID (starts with SK): " KS
 [[ "$KS" =~ ^SK[0-9a-fA-F]{32}$ ]] || { echo "That doesn't look like an API key SID (SK + 32 characters). Nothing changed."; exit 1; }
 read -rsp "Paste the API key secret (hidden), then press Enter: " KSEC; echo
 CODE=$(curl -s -o /dev/null -w "%{http_code}" -u "$KS:$KSEC" "https://api.twilio.com/2010-04-01/Accounts/$SID/Messages.json?PageSize=1")
-[ "$CODE" = "200" ] || { echo "Twilio did not accept that API key for this account (HTTP $CODE). Nothing changed."; exit 1; }
+if [ "$CODE" != "200" ]; then
+  echo "Twilio did not accept that API key for account ...${SID: -6} (HTTP $CODE). Nothing changed."
+  OWN=$(curl -s -u "$KS:$KSEC" "https://api.twilio.com/2010-04-01/Accounts.json?PageSize=5" | python3 -c 'import sys,json
+try:
+  a=json.load(sys.stdin).get("accounts",[]); print(", ".join("..."+x["sid"][-6:]+" ("+x.get("status","")+")" for x in a) or "none")
+except Exception: print("unknown")')
+  echo "This key/secret pair works for account(s): $OWN"
+  [ "$OWN" = "none" ] || [ "$OWN" = "unknown" ] && echo "Twilio rejects this SK + secret pair itself: the secret doesn't belong to this key, or the key was made in a non-US region."
+  exit 1
+fi
 echo "Twilio accepted the API key."
 gcloud secrets describe "$SECRET" --project "$P" >/dev/null 2>&1 || gcloud secrets create "$SECRET" --project "$P" --replication-policy automatic >/dev/null
 printf '%s' "$KSEC" | gcloud secrets versions add "$SECRET" --project "$P" --data-file=- >/dev/null; unset KSEC
