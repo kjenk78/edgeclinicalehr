@@ -40,8 +40,9 @@ window.EdgeVideo=(()=>{
     if(!["video","audio"].includes(track.kind))return;
     const dest=s.root.querySelector(remote?"[data-video-remote]":"[data-video-local]"),element=track.attach();
     element.autoplay=true;element.playsInline=true;element.muted=!remote;element.className="edge-video-media";
-    dest.append(element);element.play?.().catch(()=>{if(remote)show(s,"[data-video-audio]",true)});
+    dest.append(element);label(dest);element.play?.().catch(()=>{if(remote)show(s,"[data-video-audio]",true)});
   }
+  function label(dest){const t=dest.querySelector(":scope>span");if(t)t.hidden=!!dest.querySelector("video")}
   async function attach(s){
     if(!live(s)||s.busy||s.room)return;
     if(!s.root.querySelector("[data-video-confirm]").checked){set(s,"Confirm that you are using a fictional test patient.");return}
@@ -58,9 +59,9 @@ window.EdgeVideo=(()=>{
       if(s.role==="clinician")s.opened=true;
       const room=new LK.Room({adaptiveStream:true,dynacast:true});s.room=room;
       room.on(LK.RoomEvent.TrackSubscribed,track=>media(s,track,true));
-      room.on(LK.RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(e=>e.remove()));
+      room.on(LK.RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(e=>{const d=e.parentElement;e.remove();if(d)label(d)}));
       room.on(LK.RoomEvent.LocalTrackPublished,pub=>pub.track&&media(s,pub.track,false));
-      room.on(LK.RoomEvent.LocalTrackUnpublished,pub=>pub.track?.detach().forEach(e=>e.remove()));
+      room.on(LK.RoomEvent.LocalTrackUnpublished,pub=>pub.track?.detach().forEach(e=>{const d=e.parentElement;e.remove();if(d)label(d)}));
       room.on(LK.RoomEvent.ParticipantConnected,()=>set(s,"Other participant connected."));
       room.on(LK.RoomEvent.ParticipantDisconnected,()=>set(s,"Other participant left."));
       room.on(LK.RoomEvent.Reconnecting,()=>set(s,"Reconnecting…"));
