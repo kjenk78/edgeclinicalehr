@@ -454,10 +454,19 @@
     endo:L("Excessive thirst|Increased urination"),neuro:L("Headache|Dizziness"),
     psych:L("Anxiety|Depressed mood|Insomnia|Mood changes"),skin:L("Rash|Injection-site reaction")
   };
+  var COMBINED_ROS_HEADING="Focused ROS & medication tolerance";
+  var ROS_SEVERITIES=["Mild","Moderate","Severe"], ROS_TIMING=["Current","Since last visit, resolved","Current and since last visit"], ROS_ASSOCIATION=["Yes","No","Uncertain"];
+  var FOLLOWUP_ROS=WEIGHT_ROS.map(function(sys){
+    var extra={endo:["Low blood sugar episodes"],psych:["Irritability"],heent:["Dry mouth"]}[sys[0]]||[];
+    return [sys[0],sys[1],Array.from(new Set(sys[2].concat(extra)))];
+  });
+  WEIGHT_FOCUSED_ROS.endo.push("Low blood sugar episodes");
+  WEIGHT_FOCUSED_ROS.psych.push("Irritability");
+  WEIGHT_FOCUSED_ROS.heent=["Dry mouth"];
   function wmRosSystems(focused,values){
     if(!focused)return WEIGHT_ROS;
     var g=values||{};
-    return WEIGHT_ROS.map(function(sys){
+    return FOLLOWUP_ROS.map(function(sys){
       var choices=WEIGHT_FOCUSED_ROS[sys[0]]||[],symptoms=sys[2].filter(function(sym){
         return choices.includes(sym)||["endorsed","denied"].includes(g[wmRosKey(sys[0],sym)]);
       });
@@ -470,9 +479,12 @@
     sys[2].forEach(function(sym){var status=values[wmRosKey(sys[0],sym)];if(status==="endorsed")pos++;else if(status==="denied")neg++;});
     return [pos?pos+" endorsed":"",neg?neg+" denied":"",clean(values["other_"+sys[0]])?"other documented":""].filter(Boolean).join(" · ")||"Not reviewed";
   }
+  function wmRosMeta(key,kind,label,choices,g){
+    return '<label><span>'+esc(label)+'</span><select name="psy_wmros_'+kind+'_'+key+'" aria-label="'+esc(label+' — '+key.replace(/_/g," "))+'"><option value="">Not specified</option>'+choices.map(function(v){return '<option value="'+esc(v)+'"'+(g[kind+"_"+key]===v?' selected':'')+'>'+esc(v)+'</option>';}).join("")+'</select></label>';
+  }
   function wmRosHtml(values,focused){
     var g=values||{}, choices=[["","Not reviewed"],["denied","Denies"],["endorsed","Endorses"]];
-    return '<div class="wm-ros" data-wm-ros><p class="psy-hint">'+(focused?"Focused weight-management follow-up: symptoms and medication tolerance. ":"")+'Select individual symptoms. Unreviewed symptoms are omitted, not documented as negative.</p>'+
+    return '<div class="wm-ros" data-wm-ros'+(focused?' data-wm-ros-focused':"")+'><p class="psy-hint">'+(focused?"Review symptoms since the previous visit, including current symptoms. For endorsed symptoms, record timing, severity and patient-reported medication association when known. ":"")+'Select individual symptoms. Unreviewed symptoms are omitted, not documented as negative.</p>'+
       wmRosSystems(focused,g).map(function(sys){
         var id=sys[0],label=sys[1],summary=wmRosSummary(sys,g);
         return '<details class="wm-ros-system" data-wm-ros-system="'+id+'"><summary><span>'+esc(label)+'</span><small data-wm-ros-summary>'+esc(summary)+'</small></summary><div class="wm-ros-body">'+
@@ -481,16 +493,21 @@
             var key=wmRosKey(id,sym),status=g[key];if(status!=="denied"&&status!=="endorsed")status="";
             return '<div class="wm-ros-row" role="group" aria-label="'+esc(label+" — "+sym)+'"><span>'+esc(sym)+'</span><div class="wm-ros-choice">'+choices.map(function(c){
               return '<label><input type="radio" name="psy_wmros_'+key+'" value="'+c[0]+'"'+(status===c[0]?' checked':'')+' aria-label="'+esc(sym+" — "+c[1])+'"><span>'+esc(c[1])+'</span></label>';
-            }).join("")+'</div></div>';
+            }).join("")+'</div>'+(focused?'<div class="wm-ros-meta">'+wmRosMeta(key,"severity","Severity",ROS_SEVERITIES,g)+wmRosMeta(key,"timing","Timing",ROS_TIMING,g)+wmRosMeta(key,"association","Patient associates with medication",ROS_ASSOCIATION,g)+'</div>':"")+'</div>';
           }).join("")+
           '<label class="wm-ros-other">Other symptoms / details<textarea rows="2" name="psy_wmros_other_'+id+'" maxlength="3000" placeholder="Additional findings and context">'+esc(g["other_"+id]||"")+'</textarea></label></div></details>';
       }).join("")+
       '<label class="wm-ros-other">Additional ROS narrative<textarea rows="3" maxlength="12000" name="psy_wmros_additional" placeholder="Any additional symptoms or clarifications">'+esc(g.additional||"")+'</textarea></label></div>';
   }
-  function captureWeightRos(form){
+  function captureWeightRos(form,focused){
     var g={};
-    WEIGHT_ROS.forEach(function(sys){
-      sys[2].forEach(function(sym){var key=wmRosKey(sys[0],sym),e=form.querySelector('[name="psy_wmros_'+key+'"]:checked');if(e&&(e.value==="denied"||e.value==="endorsed"))g[key]=e.value;});
+    (focused?FOLLOWUP_ROS:WEIGHT_ROS).forEach(function(sys){
+      sys[2].forEach(function(sym){var key=wmRosKey(sys[0],sym),e=form.querySelector('[name="psy_wmros_'+key+'"]:checked');if(e&&(e.value==="denied"||e.value==="endorsed")){g[key]=e.value;
+        if(focused&&e.value==="endorsed")[["severity",ROS_SEVERITIES],["timing",ROS_TIMING],["association",ROS_ASSOCIATION]].forEach(function(pair){
+          var input=form.querySelector('[name="psy_wmros_'+pair[0]+'_'+key+'"]');
+          if(input&&pair[1].includes(input.value))g[pair[0]+"_"+key]=input.value;
+        });
+      }});
       var other=form.querySelector('[name="psy_wmros_other_'+sys[0]+'"]');if(other&&other.value.trim())g["other_"+sys[0]]=other.value;
     });
     var extra=form.querySelector('[name="psy_wmros_additional"]');if(extra&&extra.value.trim())g.additional=extra.value;
@@ -498,13 +515,19 @@
   }
   function weightRosText(g,focused){
     g=g||{};
-    var lines=WEIGHT_ROS.map(function(sys){
-      var p=sys[2].filter(function(sym){return g[wmRosKey(sys[0],sym)]==="endorsed";}),n=sys[2].filter(function(sym){return g[wmRosKey(sys[0],sym)]==="denied";});
-      var parts=[p.length?"Endorses "+p.join(", ").toLowerCase()+".":"",n.length?"Denies "+n.join(", ").toLowerCase()+".":"",clean(g["other_"+sys[0]])?"Other: "+clean(g["other_"+sys[0]]):""].filter(Boolean);
+    var lines=(focused?FOLLOWUP_ROS:WEIGHT_ROS).map(function(sys){
+      var p=sys[2].filter(function(sym){return g[wmRosKey(sys[0],sym)]==="endorsed";}).map(function(sym){
+        var key=wmRosKey(sys[0],sym),severity=focused&&ROS_SEVERITIES.includes(g["severity_"+key])?g["severity_"+key].toLowerCase()+" ":"";
+        var timing=focused&&ROS_TIMING.includes(g["timing_"+key])?g["timing_"+key].toLowerCase():"";
+        var assoc=focused?{"Yes":"patient associates with medication","No":"patient does not associate with medication","Uncertain":"patient uncertain about medication association"}[g["association_"+key]]:"";
+        var details=[timing,assoc].filter(Boolean).join("; ");
+        return severity+sym.toLowerCase()+(details?" ("+details+")":"");
+      }),n=sys[2].filter(function(sym){return g[wmRosKey(sys[0],sym)]==="denied";});
+      var parts=[p.length?"Endorses "+p.join(", ")+".":"",n.length?"Denies "+n.join(", ").toLowerCase()+".":"",clean(g["other_"+sys[0]])?"Other: "+clean(g["other_"+sys[0]]):""].filter(Boolean);
       return parts.length?sys[1]+": "+parts.join(" "):"";
     }).filter(Boolean);
     if(clean(g.additional))lines.push("Additional ROS findings: "+clean(g.additional));
-    return lines.length?(focused?"Focused review of systems:\n":"Review of systems:\n")+lines.join("\n"):"";
+    return lines.length?(focused?COMBINED_ROS_HEADING+":\n":"Review of systems:\n")+lines.join("\n"):"";
   }
   // Use existing native radio controls, preserving positive findings when denying
   // only the remaining unreviewed symptoms. Never select denials on opening.
@@ -519,7 +542,10 @@
   }
   function updateWeightRosSummaries(root,values){
     if(!root)return;
-    WEIGHT_ROS.forEach(function(sys){var el=root.querySelector('[data-wm-ros-system="'+sys[0]+'"] [data-wm-ros-summary]');if(el)el.textContent=wmRosSummary(sys,values||{});});
+    var focused=!!root.querySelector("[data-wm-ros-focused]"),catalog=focused?FOLLOWUP_ROS:WEIGHT_ROS,g=values||{};
+    catalog.forEach(function(sys){var el=root.querySelector('[data-wm-ros-system="'+sys[0]+'"] [data-wm-ros-summary]');if(el)el.textContent=wmRosSummary(sys,g);
+      if(focused)sys[2].forEach(function(sym){var key=wmRosKey(sys[0],sym);if(g[key]!=="endorsed")["severity","timing","association"].forEach(function(kind){var field=root.querySelector('[name="psy_wmros_'+kind+'_'+key+'"]');if(field)field.value="";});});
+    });
   }
   // Historical draft data must not be silently dropped. Preserve original field
   // labels and values as narrative rather than guessing individual symptom status.
@@ -547,6 +573,40 @@
     return history;
   }
 
+  var LEGACY_SE_MAP={nausea:"gi_nausea",vomiting:"gi_vomiting",diarrhea:"gi_diarrhea",constipation:"gi_constipation",abdpain:"gi_abdominal_pain",reflux:"gi_heartburn",injsite:"skin_injection_site_reaction",hypogly:"endo_low_blood_sugar_episodes",insomnia:"psych_insomnia",palpitations:"cv_palpitations",drymouth:"heent_dry_mouth",headache:"neuro_headache"};
+  function appendRosNarrative(g,line){
+    if(line&&!String(g.additional||"").includes(line))g.additional=[g.additional,line].filter(Boolean).join("\n\n");
+  }
+  function mergeLegacySideEffects(psy,se,labels){
+    if(!psy||psy.tpl!=="wmfu"||!se)return;
+    var v=psy.v=psy.v||{},g=v.wmRos=v.wmRos||{},prior=[],none=[];
+    Object.entries(se).forEach(function(pair){
+      var k=pair[0],value=pair[1],key=LEGACY_SE_MAP[k],label=labels[k]||k;
+      if(value==="None"){if(!key||g[key]!=="denied")none.push(label);return;}
+      if(!ROS_SEVERITIES.includes(value))return;
+      if(key&&(!g[key]||g[key]==="endorsed")&&(!g["severity_"+key]||g["severity_"+key]===value)){
+        g[key]="endorsed";g["severity_"+key]=value;
+      }else prior.push(label+" ("+value.toLowerCase()+")");
+    });
+    if(prior.length)appendRosNarrative(g,"Previously recorded side effects since last visit (clarify/review): "+prior.join(", ")+".");
+    if(none.length)appendRosNarrative(g,"Previous side-effect entries marked None (review before treating as current denials): "+none.join(", ")+".");
+  }
+  function combinedRosSeverities(psy){
+    var g=psy?.v?.wmRos||{},out={};
+    Object.entries(LEGACY_SE_MAP).forEach(function(pair){
+      var key=pair[1];if(g[key]==="endorsed"&&ROS_SEVERITIES.includes(g["severity_"+key]))out[pair[0]]=g["severity_"+key];
+    });
+    return out;
+  }
+  var QUESTIONNAIRE_ROS_MAP={"Nausea":"gi_nausea","Vomiting":"gi_vomiting","Constipation":"gi_constipation","Diarrhea":"gi_diarrhea","Reflux":"gi_heartburn","Abdominal pain":"gi_abdominal_pain","Headache":"neuro_headache","Dizziness":"neuro_dizziness","Injection-site reaction":"skin_injection_site_reaction"};
+  function mergeQuestionnaireRos(psy,answers,source){
+    if(!psy||psy.tpl!=="wmfu"||!Array.isArray(answers))return;
+    var v=psy.v=psy.v||{},g=v.wmRos=v.wmRos||{},reported=answers.filter(function(x){return typeof x==="string"&&x.trim();});
+    if(!reported.length)return;
+    var extra=[];
+    reported.forEach(function(x){var key=QUESTIONNAIRE_ROS_MAP[x];if(key&&!g[key])g[key]="endorsed";else if(!key||g[key]!=="endorsed")extra.push(x==="None"?"No side effects reported":x==="Other"?"Other symptoms (see questionnaire)":x+" (questionnaire differs from documented ROS)");});
+    appendRosNarrative(g,"Patient-reported follow-up questionnaire"+(source?" ("+source+")":"")+(extra.length?": "+extra.join(", "):" reviewed as source for the above symptoms")+". Clinician review of timing and severity required.");
+  }
   function usesStructuredRos(tpl){
     return ["init","wminit","wmfu"].includes(tpl);
   }
@@ -582,7 +642,7 @@
   function itemHtml(it, v) {
     var t = it[0], k = it[1], label = it[2], val = v[k];
     if (t === "n") return '<p class="psy-hint">' + esc(it[1]) + '</p>';
-    if (t === "wmros") return wmRosHtml(val,label==="Focused review of systems");
+    if (t === "wmros") return wmRosHtml(val,label===COMBINED_ROS_HEADING);
     if (t === "t") return '<label class="psy-line"><span>' + esc(label) + '</span><input name="psy_' + k + '" value="' + esc(val || "") + '" maxlength="600"></label>';
     if (t === "a") return '<label class="psy-line psy-area"><span>' + esc(label) + '</span><textarea name="psy_' + k + '" rows="2" maxlength="3000">' + esc(val || "") + '</textarea></label>';
     if (t === "c" || t === "r") {
@@ -660,7 +720,7 @@
         else if (t === "r") { var e = form.querySelector('[name="psy_' + k + '"]:checked'); v[k] = e ? e.value : ""; }
         else if (t === "t" || t === "a") { var x = form.querySelector('[name="psy_' + k + '"]'); if (x) v[k] = x.value; }
         else if (t === "g") { var g = {}; Array.prototype.forEach.call(form.querySelectorAll('[name^="psyg_' + k + '_"]'), function (e) { if (e.value.trim()) g[e.name.slice(("psyg_" + k + "_").length)] = e.value.trim(); }); v[k] = g; }
-        else if (t === "wmros") { if(form.querySelector("[data-wm-ros]"))v[k]=captureWeightRos(form); }
+        else if (t === "wmros") { if(form.querySelector("[data-wm-ros]"))v[k]=captureWeightRos(form,psy.tpl==="wmfu"); }
         else if (t === "sc") { var out = []; for (var i = 0; ; i++) { var tl = form.querySelector('[name="psys_' + i + '_tool"]'); if (!tl) break; var r = { tool: tl.value.trim(), score: form.querySelector('[name="psys_' + i + '_score"]').value.trim(), interp: form.querySelector('[name="psys_' + i + '_interp"]').value.trim() }; if (r.tool || r.score || r.interp) out.push(r); } v[k] = out; }
       });
     });
@@ -674,7 +734,7 @@
     if (t === "c") { var parts = (Array.isArray(x) ? x : []).slice(); if (k === "attest") return parts.length ? "Provider attestation: " + parts[0] : ""; if (other) parts.push(other); return parts.length ? label + ": " + parts.join(", ") : ""; }
     if (t === "r") { var rv = [clean(x), other].filter(Boolean).join(", "); return rv ? label + ": " + rv : ""; }
     if (t === "t" || t === "a") return clean(x) ? label + ": " + clean(x) : "";
-    if (t === "wmros") return weightRosText(x,label==="Focused review of systems");
+    if (t === "wmros") return weightRosText(x,label===COMBINED_ROS_HEADING);
     if (t === "g") {
       var cols = it[3], rows = k==="rxT"?Array.from({length:medicationRowCount({v:v})},function(){return "";}):rowsOf(it), g = x || {}, lines = [];
       rows.forEach(function (r, i) {
@@ -1206,7 +1266,7 @@
   function weightSections(base, choices, focused=false) {
     return base.map(function (sec) {
       if (["hpi","int"].includes(sec.id)) return Object.assign({},sec,{h:"History of Present Illness",items:[]});
-      if (sec.id==="ros") {var heading=focused?"Focused review of systems":"Review of systems";return Object.assign({},sec,{h:heading,items:[["wmros","wmRos",heading]]});}
+      if (sec.id==="ros") {var heading=focused?COMBINED_ROS_HEADING:"Review of systems";return Object.assign({},sec,{h:heading,items:[["wmros","wmRos",heading]]});}
       if (sec.id !== "enc") return sec;
       return Object.assign({}, sec, {items: sec.items.map(function (it) {
         return it[1] === "visit" ? ["c", "visit", "Visit type", choices, "preserve-legacy"] : it;
@@ -1230,6 +1290,7 @@
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}" +
     ".wm-ros{display:grid;gap:8px}.wm-ros-system{border:1px solid #d7e1e7;border-radius:8px;background:#fff;overflow:hidden}.wm-ros-system>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 12px;font-weight:650;list-style:none}.wm-ros-system>summary::-webkit-details-marker{display:none}.wm-ros-system>summary::before{content:'▶';font-size:11px;color:#5c6f79}.wm-ros-system[open]>summary::before{transform:rotate(90deg)}.wm-ros-system>summary small{margin-left:auto;color:#526976;font-weight:500;text-align:right}.wm-ros-body{display:grid;gap:7px;padding:9px 12px 13px;border-top:1px solid #e4ebee}.wm-ros-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 3px}.wm-ros-row{display:grid;grid-template-columns:minmax(110px,1fr) auto;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid #edf2f5;font-size:13px}.wm-ros-choice{display:inline-flex;flex-wrap:wrap;gap:3px}.wm-ros-choice label{display:inline-flex;position:relative;cursor:pointer}.wm-ros-choice input{position:absolute;opacity:0;width:1px;height:1px}.wm-ros-choice span{border:1px solid #c9d6dd;border-radius:6px;background:#fff;padding:5px 9px;white-space:nowrap;font-size:12px}.wm-ros-choice input:checked+span{border-color:#9aabb5;background:#edf2f5;color:#33454f}.wm-ros-choice input[value=denied]:checked+span{border-color:#2c7969;background:#e5f4ed;color:#185d4d;font-weight:700}.wm-ros-choice input[value=endorsed]:checked+span{border-color:#b7791f;background:#fff3d8;color:#825712;font-weight:700}.wm-ros-choice input:focus-visible+span{outline:2px solid #1678a0;outline-offset:2px}.wm-ros-other{display:grid;gap:5px;font-size:13px;font-weight:600;margin-top:5px}.wm-ros-other textarea{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:7px 9px;font:inherit;font-weight:400;resize:vertical;background:#fff}@media(max-width:640px){.wm-ros-row{grid-template-columns:1fr;gap:5px}.wm-ros-choice span{padding:5px 7px}}";
 
-  var PN = { TEMPLATES: TEMPLATES, render: render, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
+  CSS += ".wm-ros-meta{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;padding:5px 0 8px}.wm-ros-meta label{display:grid;gap:4px;font-size:12px;font-weight:600;color:#33454f}.wm-ros-meta select{width:100%;font:inherit;border:1px solid #c9d6dd;border-radius:6px;padding:5px;background:#fff}.wm-ros-row:not(:has(input[value=endorsed]:checked)) .wm-ros-meta{display:none}";
+  var PN = { TEMPLATES: TEMPLATES, render: render, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, mergeLegacySideEffects:mergeLegacySideEffects, combinedRosSeverities:combinedRosSeverities, mergeQuestionnaireRos:mergeQuestionnaireRos, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
   if (typeof module !== "undefined" && module.exports) module.exports = PN; else root.PN = PN;
 })(typeof self !== "undefined" ? self : this);
