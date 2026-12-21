@@ -88,5 +88,5 @@ test('final / printed note renderer emphasizes endorsed symptoms, preserves nega
   assert.doesNotMatch(html,/input|checkbox|Not reviewed/);
   assert.doesNotMatch(sandbox.noteBodyHtml(body,'SUBJECTIVE',false),/doc-ros-positive/);
  }
- assert.match(workspace,/noteBodyHtml\(body,title,f\.specialty==="Weight management"\)/);
+ assert.ok(workspace.includes('noteBodyHtml(body,title,["Weight management","Psychiatry","Psychotherapy"].includes(f.specialty))'));
 });

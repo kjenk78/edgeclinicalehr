@@ -547,6 +547,37 @@
     return history;
   }
 
+  function usesStructuredRos(tpl){
+    return ["init","wminit","wmfu"].includes(tpl);
+  }
+  // Legacy psychiatric initial evaluations recorded a whole-system finding,
+  // not individual symptoms. Preserve the exact finding as editable narrative.
+  // Also handle follow-up checkboxes when switching templates on the same draft.
+  function psychLegacyRosText(v){
+    v=v||{};
+    var items=Array.isArray(v.ros)?FU.find(function(sec){return sec.id==="ims";}).items.filter(function(it){return it[1]==="ros"||it[1]==="rosD";}):INIT.find(function(sec){return sec.id==="ros";}).items;
+    return items.map(function(it){return itemText(it,v);}).filter(Boolean).join("\n").replace(/^Review of systems:\n/,"");
+  }
+  function upgradePsychInitialRos(psy){
+    if(!psy||psy.tpl!=="init")return;
+    var v=psy.v=psy.v||{},legacy=psychLegacyRosText(v);
+    if(legacy){
+      var g=v.wmRos=v.wmRos||{};
+      g.additional=[g.additional,"Previously recorded ROS (review and update): "+legacy].filter(Boolean).join("\n\n");
+    }
+    delete v.ros;delete v.ros_x;delete v.rosD;
+  }
+  // A visit-template change must not silently discard the structured ROS.
+  // Preserve initial-evaluation findings as narrative in the unchanged follow-up form.
+  function remapPsychRos(values,from,to){
+    if(from!=="init"||to!=="fu")return values;
+    var v=Object.assign({},values||{}),structured=weightRosText(v.wmRos,false),legacy=psychLegacyRosText(v);
+    var recorded=[structured,legacy].filter(Boolean).join("\n");
+    delete v.wmRos;delete v.ros;delete v.ros_x;delete v.rosD;
+    if(recorded)v.rosD="Previously entered in initial evaluation (review and update): "+clean(recorded);
+    return v;
+  }
+
   // ---------- Rendering (inside the encounter composer form) ----------
   function itemHtml(it, v) {
     var t = it[0], k = it[1], label = it[2], val = v[k];
@@ -680,6 +711,11 @@
         var legacy=weightLegacyText(psy,sec.id==="ros"?"ros":"history");
         if(legacy)body.push((sec.id==="ros"?"Previously recorded ROS:":"Previously recorded history details:")+"\n"+legacy);
         if(sec.id==="ros"&&body.length)return body[0].startsWith(sec.h+":\n")?body.join("\n"):sec.h+":\n"+body.join("\n");
+      }
+      if(psy.tpl==="init"&&sec.id==="ros"){
+        var prior=psychLegacyRosText(v);
+        if(prior)body.push("Previously recorded ROS:\n"+prior);
+        if(body.length)return body[0].startsWith(sec.h+":\n")?body.join("\n"):sec.h+":\n"+body.join("\n");
       }
       if (!body.length) return "";
       if (sec.id === "vs" || sec.id === "enc") return body.join("\n");
@@ -1180,7 +1216,11 @@
   var WMINIT = weightSections(PCINIT, L("Establish care|New patient evaluation|Follow up|Acute complaint|Other"));
   var WMFU = weightSections(PCFU, L("Follow up|Acute concern|Medication refill|Results review|Other"),true);
 
-  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: INIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" }, wminit: { name: "Weight management initial evaluation", sections: WMINIT, family: "wm" }, wmfu: { name: "Weight management follow-up", sections: WMFU, family: "wm" } };
+  var PSYINIT = INIT.map(function(sec){
+    if(sec.id!=="ros")return sec;
+    return Object.assign({},sec,{h:"Review of systems",items:[["wmros","wmRos","Review of systems"]]});
+  });
+  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: PSYINIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" }, wminit: { name: "Weight management initial evaluation", sections: WMINIT, family: "wm" }, wmfu: { name: "Weight management follow-up", sections: WMFU, family: "wm" } };
   var CSS = ".psy-note .psy-part{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:15px}.psy-note .psy-part .soap-letter{width:24px;height:24px;font-size:13px}" +
     ".psy-sec{border:1px solid #d7e1e7;border-radius:10px;margin:6px 0;background:#fbfcfd}.psy-sec>summary{cursor:pointer;padding:10px 14px;font-weight:650;list-style:none}.psy-sec>summary::-webkit-details-marker{display:none}.psy-sec>summary::before{content:'\\25B8';display:inline-block;margin-right:8px;transition:transform .15s}.psy-sec[open]>summary::before{transform:rotate(90deg)}" +
     ".psy-body{padding:4px 14px 14px;display:grid;gap:10px}.psy-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:start}.psy-lab{font-size:13px;font-weight:600;color:#33454f;padding-top:4px}" +
@@ -1190,6 +1230,6 @@
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}" +
     ".wm-ros{display:grid;gap:8px}.wm-ros-system{border:1px solid #d7e1e7;border-radius:8px;background:#fff;overflow:hidden}.wm-ros-system>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 12px;font-weight:650;list-style:none}.wm-ros-system>summary::-webkit-details-marker{display:none}.wm-ros-system>summary::before{content:'▶';font-size:11px;color:#5c6f79}.wm-ros-system[open]>summary::before{transform:rotate(90deg)}.wm-ros-system>summary small{margin-left:auto;color:#526976;font-weight:500;text-align:right}.wm-ros-body{display:grid;gap:7px;padding:9px 12px 13px;border-top:1px solid #e4ebee}.wm-ros-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 3px}.wm-ros-row{display:grid;grid-template-columns:minmax(110px,1fr) auto;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid #edf2f5;font-size:13px}.wm-ros-choice{display:inline-flex;flex-wrap:wrap;gap:3px}.wm-ros-choice label{display:inline-flex;position:relative;cursor:pointer}.wm-ros-choice input{position:absolute;opacity:0;width:1px;height:1px}.wm-ros-choice span{border:1px solid #c9d6dd;border-radius:6px;background:#fff;padding:5px 9px;white-space:nowrap;font-size:12px}.wm-ros-choice input:checked+span{border-color:#9aabb5;background:#edf2f5;color:#33454f}.wm-ros-choice input[value=denied]:checked+span{border-color:#2c7969;background:#e5f4ed;color:#185d4d;font-weight:700}.wm-ros-choice input[value=endorsed]:checked+span{border-color:#b7791f;background:#fff3d8;color:#825712;font-weight:700}.wm-ros-choice input:focus-visible+span{outline:2px solid #1678a0;outline-offset:2px}.wm-ros-other{display:grid;gap:5px;font-size:13px;font-weight:600;margin-top:5px}.wm-ros-other textarea{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:7px 9px;font:inherit;font-weight:400;resize:vertical;background:#fff}@media(max-width:640px){.wm-ros-row{grid-template-columns:1fr;gap:5px}.wm-ros-choice span{padding:5px 7px}}";
 
-  var PN = { TEMPLATES: TEMPLATES, render: render, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
+  var PN = { TEMPLATES: TEMPLATES, render: render, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
   if (typeof module !== "undefined" && module.exports) module.exports = PN; else root.PN = PN;
 })(typeof self !== "undefined" ? self : this);
