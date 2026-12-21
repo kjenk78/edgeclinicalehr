@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { session, loadDb, saveRecords, setDefaultClinic, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, setDefaultClinic, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
@@ -159,6 +159,7 @@ async function handleApi(req, path) {
   if (path === "/api/sign" && req.method === "POST") return signForm(me, await readBody(req, 600000), { ip: String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/sign-links" && req.method === "POST") return createSignLink(me, await readBody(req, 4096));
   if (path === "/api/sign-requests/notify" && req.method === "POST") return notifySignRequests(me, await readBody(req, 4096));
+  if (path === "/api/screening/notify" && req.method === "POST") return notifyScreeningAssignment(me, await readBody(req, 4096));
   if (path === "/api/billing/usage" && req.method === "GET") return billingUsage(me, new URL(req.url, "http://x").searchParams.get("month"));
   if (path === "/api/billing/settings" && req.method === "POST") return billingSettingsSave(me, await readBody(req, 4096));
   throw new HttpError(404, "Not found.");

@@ -73,9 +73,10 @@ test('all additional screening choices launch guided clinician forms in the one 
   assert.ok(panel.includes('value="'+k+'">'+label+'</option>'),k);
   const form=ctx.screeningResultTemplate(k);
   assert.match(form,/resultSource/);assert.match(form,/resultDate/);assert.match(form,/resultInterpretation/);assert.match(form,/data-guided-fields/);assert.match(form,/data-recorded-fields hidden disabled/);assert.doesNotMatch(panel,/result template/);
-  assert.doesNotMatch(ctx.screenConfigFields([]),new RegExp('name="screen_'+k+'"'));
-  assert.equal(Array.from(ctx.checkedScreeners([k])).length,0);
-  assert.equal(Array.from(ctx.screenKeysFromForm({['screen_'+k]:true})).length,0);
+  const patientReady=['mdq','pcl5','auditc','dast10'].includes(k);
+  assert.equal(ctx.screenConfigFields([]).includes('name="screen_'+k+'"'),patientReady);
+  assert.equal(Array.from(ctx.checkedScreeners([k])).length,patientReady?1:0);
+  assert.equal(Array.from(ctx.screenKeysFromForm({['screen_'+k]:true})).length,patientReady?1:0);
  }
  assert.match(panel,/PHQ-9/);assert.match(panel,/GAD-7/);assert.match(panel,/C-SSRS/);
  assert.match(ctx.screenConfigFields([]),/screen_phq/);
@@ -149,7 +150,7 @@ test('saving clinician result template associates it with the actual note, prese
  vm.runInContext(score+'\n'+save,ctx);
  ctx.saveScreening({resultSource:'Outside record',resultDate:'2026-12-19',resultTotal:'31',resultInterpretation:'Documented interpretation',resultReviewed:'on'});
  const r=patient.screenings[0];assert.equal(r.kind,'pcl5');assert.equal(r.encounter,'n1');assert.equal(r.appointment,'a1');assert.equal(r.score,31);assert.equal(r.source,'Outside record');assert.equal(r.date,'2026-12-19');assert.equal(r.review.by,'Test clinician');assert.match(ctx.buildText(n),/PCL-5 31\/80/);
- ctx.screeningFormState={scope:'scope',patient:'p1',kind:'pcl5',encounter:'n1',appointment:'a1',patientEntry:true};
+ ctx.screeningFormState={scope:'scope',patient:'p1',kind:'pcl5',encounter:'n1',appointment:'a1',patientEntry:true};ctx.syncScheduleFromStorage=()=>{};ctx.patientScreenAllowed=()=>false;
  ctx.saveScreening({resultSource:'Outside record',resultTotal:'30'});assert.equal(patient.screenings.length,1);
  ctx.screeningFormState={scope:'scope',patient:'p1',kind:'pcl5',encounter:'n1',appointment:'a1',patientEntry:false};
  ctx.saveScreening({resultSource:'Outside record',resultTotal:'100'});assert.equal(patient.screenings.length,1);assert.match(ctx.lastToast,/valid source/);
@@ -237,7 +238,7 @@ test('all five new screening choices appear in one picker; ADHD and MMSE are cli
   assert.equal(panel.split('value="'+k+'">'+label+'</option>').length,2,k);
   if(k==='phq2')continue;
   const form=ctx.screeningResultTemplate(k);assert.match(form,/data-guided-fields/);assert.match(form,/data-guided-score/);assert.match(form,/Open authorized instrument/);
-  assert.equal(ctx.checkedScreeners([k]).length,0);
+  assert.equal(ctx.checkedScreeners([k]).length,k==='asrs'?1:0);
  }
  const asrs=ctx.screeningResultTemplate('asrs');
  for(let i=0;i<6;i++)assert.ok(asrs.includes('name="gq'+i+'"'));
@@ -304,4 +305,117 @@ test('new screening results populate encounter text and retain item responses in
  assert.equal(ctx.screeningSignGuard(n),'');
  patient.screenings[2].review=null;assert.match(ctx.screeningSignGuard(n),/Review all associated/);
  n.signedBody={body:'Signed original note'};patient.screenings.push({kind:'phq2',id:'later',encounter:n.id,score:6});ctx.syncEncounterScreenings(n);assert.equal(n.screeningSnapshot.length,5);assert.equal(n.signedBody.body,'Signed original note');
+});
+
+const patientReadyKeys=['phq','phq2','gad','cssrs','pcl5','auditc','dast10','asrs','mdq'];
+function patientForms(ctx){
+ vm.runInContext(script.slice(script.indexOf('function screeningScore('),script.indexOf('function screeningResultText('))+'\n'+script.slice(script.indexOf('function screenQuestionnaire('),script.indexOf('function validCheckin('))+'\nconst phqGadSource="https://example.invalid";',ctx);
+}
+test('all self-report standard tools are ready to assign without custom templates; cognitive and informant tools are not',()=>{
+ const {ctx}=fixture();patientForms(ctx);
+ assert.deepEqual(Array.from(ctx.checkedScreeners(patientReadyKeys)),patientReadyKeys);
+ for(const [k,n] of [['pcl5',20],['auditc',3],['dast10',10],['asrs',6],['mdq',13]]){
+  assert.match(ctx.screenConfigFields([]),new RegExp('name="screen_'+k+'"'));
+  const html=ctx.screenQuestionnaire(k,true);
+  for(let i=0;i<n;i++)assert.ok(html.includes('name="gq'+i+'"'),k+' item '+i);
+  assert.match(html,/Open the complete official questionnaire/);assert.match(html,/rel="noopener noreferrer"/);
+  assert.match(html,/name="officialFormRead" required/);assert.doesNotMatch(html,/name="resultSource"|name="resultReviewed"|name="resultTotal"/);
+ }
+ const mdq=ctx.screenQuestionnaire('mdq',true);for(const field of ['gTogether','gImpact','gFamily','gPrior'])assert.ok(mdq.includes('name="'+field+'"'));
+ for(const k of ['mmse','moca','aims','vanderbiltParent','vanderbiltTeacher','other']){
+  assert.equal(ctx.checkedScreeners([k]).length,0);
+  assert.equal(ctx.screenQuestionnaire(k,true),'');
+  assert.equal(ctx.screeningScore(k,{resultTotal:'1',resultSource:'Clinician-administered'},true),null);
+ }
+});
+test('patient versions validate required fields and use clinical scoring, not patient-supplied totals or interpretation',()=>{
+ const {ctx}=fixture();patientForms(ctx);const read={officialFormRead:'on',resultSource:'Faked source',resultTotal:'99',resultFlag:'on',resultVersion:'fake-version',resultReviewed:'on'};
+ const pcl={...read,...guidedAnswers(20,'4')};
+ let r=ctx.screeningScore('pcl5',pcl,true);assert.equal(r.score,80);assert.match(r.severity,/provisional/);assert.equal(r.flag,false);assert.doesNotMatch(r.version,/fake-version/);
+ assert.equal(ctx.screeningScore('pcl5',{...pcl,gq19:''},true),null);
+ assert.equal(ctx.screeningScore('pcl5',{...pcl,officialFormRead:''},true),null);
+ assert.equal(ctx.screeningScore('auditc',{...read,gq0:'0',gq1:'none',gq2:'0'},true).score,0);
+ assert.equal(ctx.screeningScore('auditc',{...read,gq0:'0',gq1:'0',gq2:'0'},true),null);
+ assert.equal(ctx.screeningScore('auditc',{...read,gq0:'1',gq1:'none',gq2:'0'},true),null);
+ assert.equal(ctx.screeningScore('auditc',{...read,gq0:'4',gq1:'4',gq2:'4'},true).score,12);
+ assert.equal(ctx.screeningScore('dast10',{...read,...guidedAnswers(10,'No'),gq2:'Yes'},true).score,0);
+ assert.equal(ctx.screeningScore('dast10',{...read,...guidedAnswers(10,'Yes'),gq2:'No'},true).score,10);
+ assert.equal(ctx.screeningScore('asrs',{...read,...guidedAnswers(6,i=>i<3?'2':i===3?'3':'0')},true).score,4);
+ const mdq={...read,...guidedAnswers(13,i=>i<7?'Yes':'No'),gTogether:'Yes',gImpact:'Moderate'};
+ assert.match(ctx.screeningScore('mdq',mdq,true).severity,/^Meets MDQ/);
+ assert.match(ctx.screeningScore('mdq',{...mdq,gTogether:'No'},true).severity,/Does not meet/);
+ assert.match(ctx.screeningScore('mdq',{...mdq,gImpact:'Minor'},true).severity,/Does not meet/);
+ assert.equal(ctx.screeningScore('mdq',{...mdq,gImpact:''},true),null);
+});
+
+test('standard legacy aliases normalize to one assignable tool, retain old responses and clinic authorized wording without leaking between clinics',()=>{
+ const {ctx,patient}=fixture();patient.clinic='c1';patient.screenings=[{kind:'x_old',appointment:'a1',score:5,answers:['yes']}];
+ const template=(id,clinic,standard,retired)=>({id,clinic,kind:'screen',name:'Legacy MDQ',standard,items:Array.from({length:15},(_,i)=>'Authorized '+(i+1)),options:[['No',0],['Yes',1]],bands:[],retired});
+ ctx.db={patients:[patient],templates:[template('old','c1','mdq'),template('other','c2','mdq')]};ctx.sc=()=>({types:[]});
+ vm.runInContext(script.slice(script.indexOf('function syncCustomScreens('),script.indexOf('function lines('))+'\n'+fn('assignedScreeners')+'\n'+fn('pendingScreeners'),ctx);
+ ctx.syncCustomScreens();assert.deepEqual(Array.from(ctx.checkedScreeners(['x_old','mdq'])),['mdq']);
+ assert.equal(ctx.clinicianScreenKeys().filter(k=>k==='mdq'||k==='x_old').length,1);
+ assert.equal(ctx.screeningResults(patient)[0].kind,'x_old');
+ assert.equal(vm.runInContext('builtinStandardWording.mdq.items.length',ctx),15);
+ const a={id:'a1',patient:'p1',screeners:['x_old','mdq','phq']};
+ assert.deepEqual(Array.from(ctx.pendingScreeners(a)),['phq']);
+ ctx.db.templates[0].retired='2026-12-21';ctx.syncCustomScreens();assert.deepEqual(Array.from(ctx.checkedScreeners(['x_old'])),['mdq']);assert.equal(ctx.screeningResults(patient).length,1);
+ assert.equal(vm.runInContext('builtinStandardWording.mdq',ctx),undefined);
+ ctx.clinicId='c2';ctx.syncCustomScreens();assert.deepEqual(Array.from(ctx.checkedScreeners(['x_old','x_other'])),['mdq']);assert.equal(ctx.screeningResults(patient).length,0);
+});
+test('Templates has one built-in catalog, with correct availability and no duplicate clinic standard rows',()=>{
+ const {ctx}=fixture();
+ ctx.panel=(title,sub,action,body)=>'<section><h2>'+title+'</h2>'+sub+action+body+'</section>';ctx.badge=s=>'<span>'+s+'</span>';ctx.empty=s=>s;
+ ctx.customTemplates=()=>[{id:'s1',standard:'mdq',name:'Legacy MDQ',items:[],options:[]},{id:'c1',name:'Clinic questionnaire',items:['Question'],options:[['Yes',1]]}];
+ vm.runInContext(script.slice(script.indexOf('function builtInScreensPanel('),script.indexOf('function stdScreenForm('))+'\n'+fn('tplScreensTab'),ctx);
+ const h=ctx.tplScreensTab();assert.match(h,/Clinic screening tools/);assert.match(h,/Clinic questionnaire/);assert.doesNotMatch(h,/Legacy MDQ|Standard tools patients can complete|Not set up/);
+ assert.equal((h.match(/Patient-ready<\/span>/g)||[]).length,9);assert.match(h,/Built-in screening tools/);assert.match(h,/Parent \/ teacher informant/);
+});
+test('a real patient submission saves only derived responses, links the actual appointment and remains awaiting clinical review',()=>{
+ const {ctx,patient}=fixture(),n=note('pcfu');patient.clinic='c1';
+ Object.assign(ctx,{noteDraft:n,screeningFormState:{scope:'scope',patient:'p1',kind:'asrs',encounter:'',appointment:'a1',patientEntry:true},clinicalSessionKey:()=>'scope',sessionBlocked:()=>false,external:false,screeningAppointment:id=>({id,patient:'p1',screeners:['asrs']}),screenAudit:()=>{},recordTransaction:fn=>{fn();return true},role:'Patient',uid:()=> 'patient-result',close:()=>{},render:()=>{},toast:msg=>{ctx.lastToast=msg},syncScheduleFromStorage:()=>{},patientScreenAllowed:()=>true,sc:()=>({types:[]})});
+ patientForms(ctx);vm.runInContext(fn('assignedScreeners')+'\n'+fn('pendingScreeners')+'\n'+script.slice(script.indexOf('function saveScreening('),script.indexOf('function screenRecord(')),ctx);
+ ctx.saveScreening({officialFormRead:'on',...guidedAnswers(6,'4'),resultReviewed:'on',resultSource:'Outside record',resultDate:'2020-01-01',resultFlag:'on'});
+ const r=patient.screenings[0];assert.equal(r.kind,'asrs');assert.equal(r.appointment,'a1');assert.equal(r.score,6);assert.equal(r.review,null);assert.equal(r.source,'Patient self-report');assert.equal(r.date,'2026-12-21');assert.equal(r.flag,false);
+ ctx.syncEncounterScreenings(n);assert.match(ctx.buildText(n),/ASRS v1.1 · Adult ADHD 6\/6/);assert.match(ctx.screeningSignGuard(n),/Review all associated/);
+ assert.equal(ctx.pendingScreeners({id:'a1',patient:'p1',screeners:['asrs']}).length,0);
+ ctx.screeningFormState={scope:'scope',patient:'p1',kind:'asrs',encounter:'',appointment:'a1',patientEntry:true};ctx.saveScreening({officialFormRead:'on',...guidedAnswers(6,'4')});assert.equal(patient.screenings.length,1);
+});
+
+const apiSource=fs.readFileSync(path.join(__dirname,'../lib/api.mjs'),'utf8');
+const apiSlice=(start,end)=>apiSource.slice(apiSource.indexOf(start),apiSource.indexOf(end,apiSource.indexOf(start)));
+const document=(coll,item,patient='')=>({_id:coll+'__'+item.id,clinic:item.clinic||item.id,patient,coll,data:JSON.stringify(item)});
+test('patient DB projection includes only assigned and online-bookable screening templates, not SOAP or other-clinic templates',()=>{
+ const ctx=vm.createContext({});
+ vm.runInContext(apiSlice('function patientScreenTemplateDocs(','// Everything this person may see'),ctx);
+ const me={clinic:'c1',recordId:'p1'},clinic=document('clinics',{id:'c1',scheduling:{types:[{id:'t1',screeners:['x_default']},{id:'online',online:true,active:true,screeners:['x_bookable']}]}}),own=[
+  document('appointments',{id:'a1',clinic:'c1',patient:'p1',screeners:['mdq','x_old']},'p1'),
+  document('appointments',{id:'a2',clinic:'c1',patient:'p1',typeId:'t1'},'p1'),
+  document('patients',{id:'p1',clinic:'c1',screenings:[{kind:'x_history'}]},'p1'),
+  document('appointments',{id:'wrong',clinic:'c1',patient:'p2',screeners:['x_secret']},'p2')];
+ const tpl=(id,standard,extra={})=>document('templates',{id,clinic:'c1',kind:'screen',name:id,standard,items:['Q'],options:[['Yes',1]],updatedBy:'Staff name',...extra});
+ const candidates=[tpl('old','mdq'),tpl('current','mdq'),tpl('default',''),tpl('bookable',''),tpl('history','',{retired:'y'}),tpl('secret',''),tpl('soap','',{kind:'note'}),tpl('other','mdq',{clinic:'c2'})];
+ const visible=ctx.patientScreenTemplateDocs(me,own,clinic,candidates).map(x=>JSON.parse(x.data));
+ assert.deepEqual(Array.from(visible.map(t=>t.id)),['old','current','default','bookable','history']);
+ assert.ok(visible.every(t=>!Object.hasOwn(t,'updatedBy')&&t.kind==='screen'&&t.clinic==='c1'));
+});
+test('email request only sends when eligible assigned results remain outstanding; generic link respects tenant and portal access',async()=>{
+ const ctx=vm.createContext({console,notifyTimes:new Map(),mailConfigured:true,SITE:'https://ehr.example.invalid',clinicTz:()=> 'America/Chicago',normEmail:x=>String(x||'').trim().toLowerCase(),emailOk:x=>x.includes('@'),HttpError:class extends Error{constructor(status,m){super(m);this.status=status}},Date});
+ const clinic={id:'c1',scheduling:{types:[]},portalVisibility:{defaults:{appointments:true}}};
+ const patient={id:'p1',clinic:'c1',email:'test@example.invalid',portalAccess:{status:'Enabled'},screenings:[]};
+ const date=new Date(Date.now()+864e5).toISOString().slice(0,10);
+ const a={id:'a1',clinic:'c1',patient:'p1',date,status:'Scheduled',screeners:['mdq','x_old','mmse']};
+ const templates=[{id:'old',clinic:'c1',kind:'screen',standard:'mdq',items:['Q'],options:[['Yes',1]]}];
+ const mail=[];ctx.sendMail=async x=>mail.push(x);ctx.store={query:async()=>templates.map(t=>document('templates',t))};
+ ctx.readRecord=async (coll,id)=>coll==='appointments'&&id==='a1'?{clinic:'c1',item:a}:coll==='patients'&&id==='p1'?{clinic:'c1',item:patient}:coll==='clinics'&&id==='c1'?{clinic:'c1',item:clinic}:null;
+ vm.runInContext(apiSlice('function pendingPatientQuestionnaires(','export { HttpError };').replace('export async function notifyScreeningAssignment','async function notifyScreeningAssignment'),ctx);
+ assert.deepEqual(Array.from(ctx.pendingPatientQuestionnaires(a,patient,clinic,templates)),['mdq']);
+ const staff={kind:'staff',role:'Clinician',clinic:'c1',recordId:'s1'};
+ await assert.rejects(ctx.notifyScreeningAssignment({kind:'patient',clinic:'c1'},{appointment:'a1'}),e=>e.status===403);
+ await assert.rejects(ctx.notifyScreeningAssignment({...staff,clinic:'c2'},{appointment:'a1'}),e=>e.status===404);
+ patient.portalVisibility={overrides:{appointments:'hide'}};await assert.rejects(ctx.notifyScreeningAssignment(staff,{appointment:'a1'}),/portal access/);
+ patient.portalVisibility={overrides:{}};ctx.mailConfigured=false;await assert.rejects(ctx.notifyScreeningAssignment(staff,{appointment:'a1'}),/not configured/);ctx.mailConfigured=true;
+ const sent=await ctx.notifyScreeningAssignment(staff,{appointment:'a1'});assert.equal(sent.sent,true);assert.equal(mail.length,1);assert.match(mail[0].text,/https:\/\/ehr\.example\.invalid\/patient-sign-in/);assert.doesNotMatch(mail[0].text,/MDQ|MMSE|a1|p1/);assert.match(mail[0].html,/Sign in to your patient portal/);
+ patient.screenings=[{kind:'x_old',appointment:'a1'}];assert.equal(ctx.pendingPatientQuestionnaires(a,patient,clinic,templates).length,0);
+ await assert.rejects(ctx.notifyScreeningAssignment(staff,{appointment:'a1'}),/No assigned questionnaires/);assert.equal(mail.length,1);
 });
