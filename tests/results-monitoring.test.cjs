@@ -10,7 +10,7 @@ const fixture=()=>{
  const patient={id:'p1',screenings:[]};
  const orders=[{id:'cbc',test:'CBC',kind:'Laboratory',requested:'2026-12-15',results:[{reported:'2026-12-15',items:[{test:'Hgb',value:'13',units:'g/dL'}]}]}];
 
- const ctx=vm.createContext({PN,window:{PN},clinicId:'c1',P:id=>id==='p1'?patient:null,clinicNow:()=>({date:"2026-12-21"}),validDate:x=>/^\d{4}-\d{2}-\d{2}$/.test(x),select:(l,k,opts,v)=>'<select name="'+k+'">'+opts.map(o=>'<option>'+(Array.isArray(o)?o[1]:o)+'</option>').join("")+'</select>',clone:x=>JSON.parse(JSON.stringify(x)),locked:n=>!!n?.signedBody,esc:x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),icon:()=>'',fmtDate:x=>x,canEdit:()=>true,clinicOrders:()=>orders,resultLatest:o=>o.results.at(-1),screeningAppointment:id=>({id}),pendingScreeners:()=>[],btn:(label,act)=>'<button data-action="'+act+'">'+label+'</button>',field:(l,k,t,v)=>'<input name="'+k+'" value="'+(v||'')+'">',area:(l,k,v)=>'<textarea name="'+k+'">'+(v||'')+'</textarea>',psyActive:n=>!!n.psy?.tpl,psyFam:n=>n.specialty==='Weight management'?'wm':n.specialty==='Psychiatry'||n.specialty==='Psychotherapy'?'psych':'pc',console});
+ const ctx=vm.createContext({document:{addEventListener(){}},PN,window:{PN},clinicId:'c1',P:id=>id==='p1'?patient:null,clinicNow:()=>({date:"2026-12-21"}),validDate:x=>/^\d{4}-\d{2}-\d{2}$/.test(x),select:(l,k,opts,v)=>'<select name="'+k+'">'+opts.map(o=>'<option>'+(Array.isArray(o)?o[1]:o)+'</option>').join("")+'</select>',clone:x=>JSON.parse(JSON.stringify(x)),locked:n=>!!n?.signedBody,esc:x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),icon:()=>'',fmtDate:x=>x,canEdit:()=>true,clinicOrders:()=>orders,resultLatest:o=>o.results.at(-1),screeningAppointment:id=>({id}),pendingScreeners:()=>[],btn:(label,act)=>'<button data-action="'+act+'">'+label+'</button>',field:(l,k,t,v)=>'<input name="'+k+'" value="'+(v||'')+'">',area:(l,k,v)=>'<textarea name="'+k+'">'+(v||'')+'</textarea>',psyActive:n=>!!n.psy?.tpl,psyFam:n=>n.specialty==='Weight management'?'wm':n.specialty==='Psychiatry'||n.specialty==='Psychotherapy'?'psych':'pc',console});
  for(const k of ['noteVitalsText','historicalVitalsText','rosNarrative','medReviewText','historyText','physicalText','mseText','wlText','problemPlanText','notePlanOrdersText','followUpText','dispenseText','vaccineText'])ctx[k]=()=>'';ctx.noteTpl=()=>null;
  const definitions=script.slice(script.indexOf('const screenDefs='),script.indexOf('const phqGadSource='));
  const code=definitions+'\n'+['checkedScreeners','screenConfigFields','screenKeysFromForm','screeningResults','screeningResultText','screeningText','syncEncounterScreenings','screeningSignGuard','screenResultRow','screenToolPicker','encounterScreenings','psyScreenRow','dataReviewed','dataReviewedText','reviewableResults','resultSummary','buildText','captureGuided'].map(fn).join('\n')+'\n'+rmb;
@@ -66,13 +66,13 @@ test('template-off supports manual lab and home readings without defaults and pr
  ctx.rmCapture(f,n);assert.match(ctx.buildText(n),/122\/76 mmHg/);assert.match(ctx.buildText(n),/CBC · Result: Recorded result/);assert.match(ctx.buildText(n),/AIMS · Score: 2/);assert.match(ctx.buildText(n),/Interpretation: Reviewed-abnormal/);assert.equal(n.resultsMonitoringVersion,1);
 });
 
-test('all former outside screening choices are now clinician result templates in the one picker only',()=>{
+test('all additional screening choices launch guided clinician forms in the one picker only',()=>{
  const {ctx}=fixture(),n=note('pcfu');
  const panel=ctx.resultsMonitoring(n,{});
  for(const [k,label] of Object.entries({mdq:'MDQ',pcl5:'PCL-5',aims:'AIMS',moca:'MoCA',auditc:'AUDIT-C',dast10:'DAST-10',other:'Other screening tool'})){
-  assert.ok(panel.includes('value="'+k+'">'+label+' · result template'),k);
+  assert.ok(panel.includes('value="'+k+'">'+label+'</option>'),k);
   const form=ctx.screeningResultTemplate(k);
-  assert.match(form,/resultSource/);assert.match(form,/resultDate/);assert.match(form,/resultInterpretation/);
+  assert.match(form,/resultSource/);assert.match(form,/resultDate/);assert.match(form,/resultInterpretation/);assert.match(form,/data-guided-fields/);assert.match(form,/data-recorded-fields hidden disabled/);assert.doesNotMatch(panel,/result template/);
   assert.doesNotMatch(ctx.screenConfigFields([]),new RegExp('name="screen_'+k+'"'));
   assert.equal(Array.from(ctx.checkedScreeners([k])).length,0);
   assert.equal(Array.from(ctx.screenKeysFromForm({['screen_'+k]:true})).length,0);
@@ -152,6 +152,63 @@ test('saving clinician result template associates it with the actual note, prese
  ctx.screeningFormState={scope:'scope',patient:'p1',kind:'pcl5',encounter:'n1',appointment:'a1',patientEntry:true};
  ctx.saveScreening({resultSource:'Outside record',resultTotal:'30'});assert.equal(patient.screenings.length,1);
  ctx.screeningFormState={scope:'scope',patient:'p1',kind:'pcl5',encounter:'n1',appointment:'a1',patientEntry:false};
- ctx.saveScreening({resultSource:'Outside record',resultTotal:'100'});assert.equal(patient.screenings.length,1);assert.match(ctx.lastToast,/valid result/);
+ ctx.saveScreening({resultSource:'Outside record',resultTotal:'100'});assert.equal(patient.screenings.length,1);assert.match(ctx.lastToast,/valid source/);
  ctx.saveScreening({resultSource:'Outside record',resultTotal:'30',resultFlag:'on',resultReviewed:'on'});assert.equal(patient.screenings[1].review,null);assert.match(ctx.screeningSignGuard(n),/Review all associated/);
+});
+
+test('all named tools render the full required guided response fields by default',()=>{
+ const {ctx}=fixture();
+ for(const [k,n] of [['mdq',13],['pcl5',20],['aims',12],['auditc',3],['dast10',10]]){
+  const f=ctx.screeningResultTemplate(k);
+  for(let i=0;i<n;i++)assert.ok(f.includes('name="gq'+i+'"'),k+' item '+i);
+  assert.match(f,/data-guided-fields style/);assert.match(f,/data-guided-score/);
+  assert.match(f,/Complete the screening tool/);
+ }
+ const mdq=ctx.screeningResultTemplate('mdq');assert.match(mdq,/name="gTogether"/);assert.match(mdq,/name="gImpact"/);
+ const moca=ctx.screeningResultTemplate('moca');for(const name of ['gMocaVersion','gMocaMax','gMocaCompleted','gMocaScore','gMocaEducation'])assert.ok(moca.includes('name="'+name+'"'));
+ assert.match(moca,/without reproducing protected test tasks/);
+ assert.match(ctx.screeningResultTemplate('other'),/name="gOtherResponses"/);
+});
+function guidedAnswers(count,val){return Object.fromEntries(Array.from({length:count},(_,i)=>['gq'+i,typeof val==='function'?val(i):val]))}
+test('MDQ requires all symptom answers plus concurrence and functional impact',()=>{
+ const {ctx}=fixture(),d={...guidedAnswers(13,i=>i<7?'Yes':'No'),gTogether:'Yes',gImpact:'Moderate'};
+ assert.equal(ctx.guidedScreenOutcome('mdq',d).score,7);assert.match(ctx.guidedScreenOutcome('mdq',d).severity,/^Meets MDQ/);
+ assert.match(ctx.guidedScreenOutcome('mdq',{...d,gTogether:'No'}).severity,/Does not meet/);
+ assert.match(ctx.guidedScreenOutcome('mdq',{...d,gImpact:'Minor'}).severity,/Does not meet/);
+ assert.equal(ctx.guidedScreenOutcome('mdq',{...d,gImpact:''}),null);
+ assert.equal(ctx.guidedScreenOutcome('mdq',{...d,gq12:''}),null);
+ assert.equal(ctx.guidedScreenOutcome('mdq',{...d,gTogether:'Not applicable (fewer than two endorsements)'}),null);
+ const zero={...guidedAnswers(13,'No'),gTogether:'Not applicable (fewer than two endorsements)',gImpact:'Not applicable (no endorsements)'};
+ assert.equal(ctx.guidedScreenOutcome('mdq',zero).score,0);
+});
+test('PCL-5, AUDIT-C, DAST-10 and all AIMS ratings calculate correctly without defaulting missing answers',()=>{
+ const {ctx}=fixture();
+ const pcl=guidedAnswers(20,'4');assert.equal(ctx.guidedScreenOutcome('pcl5',pcl).score,80);assert.equal(ctx.guidedScreenOutcome('pcl5',{...pcl,gq19:''}),null);
+ const audit={gq0:'4',gq1:'4',gq2:'4'};assert.equal(ctx.guidedScreenOutcome('auditc',audit).score,12);assert.equal(ctx.guidedScreenOutcome('auditc',{...audit,gq0:'0'}),null);assert.equal(ctx.guidedScreenOutcome('auditc',{...audit,gq1:''}),null);
+ const noProblems={...guidedAnswers(10,'No'),gq2:'Yes'};assert.equal(ctx.guidedScreenOutcome('dast10',noProblems).score,0);assert.equal(ctx.guidedScreenOutcome('dast10',{...noProblems,gq2:'No'}).score,1);assert.equal(ctx.guidedScreenOutcome('dast10',{...guidedAnswers(10,'Yes'),gq2:'No'}).score,10);assert.equal(ctx.guidedScreenOutcome('dast10',{...noProblems,gq9:''}),null);
+ const aims={...guidedAnswers(10,'4'),gq10:'Yes',gq11:'No'};assert.equal(ctx.guidedScreenOutcome('aims',aims).score,28);assert.equal(ctx.guidedScreenOutcome('aims',{...aims,gq7:'0',gq8:'0',gq9:'0'}).score,28);assert.equal(ctx.guidedScreenOutcome('aims',{...aims,gq11:''}),null);assert.match(ctx.guidedScreenOutcome('aims',aims).answers.join(' '),/Dental problems: Yes/);
+});
+test('guided MoCA requires authorized administration, records exact version denominator and rejects out-of-range score',()=>{
+ const {ctx}=fixture(),d={gMocaVersion:'standard',gMocaScore:'24',gMocaCompleted:'on',gMocaEducation:'Already incorporated per official instructions'};
+ assert.equal(ctx.guidedScreenOutcome('moca',d).scoreText,'24/30');assert.equal(ctx.guidedScreenOutcome('moca',{...d,gMocaVersion:'blind',gMocaScore:'21'}).scoreText,'21/22');
+ assert.equal(ctx.guidedScreenOutcome('moca',{...d,gMocaVersion:'blind'}),null);
+ assert.equal(ctx.guidedScreenOutcome('moca',{...d,gMocaCompleted:''}),null);
+ assert.equal(ctx.guidedScreenOutcome('moca',{...d,gMocaEducation:''}),null);
+ assert.equal(ctx.guidedScreenOutcome('moca',{...d,gMocaVersion:'other',gMocaMax:'40'}).scoreText,'24/40');
+ assert.equal(ctx.guidedScreenOutcome('moca',{...d,gMocaVersion:'other',gMocaMax:''}),null);
+});
+test('guided result fires existing save workflow, preserves responses, and automatically populates note',()=>{
+ const {ctx,patient}=fixture(),n=note('pcfu');
+ Object.assign(ctx,{noteDraft:n,screeningFormState:{scope:'scope',patient:'p1',kind:'dast10',encounter:'n1',appointment:'a1',patientEntry:false},clinicalSessionKey:()=>'scope',sessionBlocked:()=>false,external:false,screeningAppointment:id=>({id,patient:'p1'}),screenAudit:()=>{},recordTransaction:fn=>{fn();return true},previewAccount:()=>({name:'Test clinician'}),role:'Provider',uid:()=> 'guided-id',close:()=>{},render:()=>{},captured:()=>{},toast:msg=>{ctx.lastToast=msg}});
+ vm.runInContext(script.slice(script.indexOf('function screeningScore('),script.indexOf('function screeningResultText('))+'\n'+script.slice(script.indexOf('function saveScreening('),script.indexOf('function screenRecord(')),ctx);
+ const d={screenMode:'guided',...guidedAnswers(10,'No'),gq2:'Yes',resultSource:'Clinician-administered',resultDate:'2026-12-21',resultReviewed:'on'};
+ ctx.saveScreening({...d,gq9:''});assert.equal(patient.screenings.length,0);
+ ctx.saveScreening(d);assert.equal(patient.screenings.length,1);const r=patient.screenings[0];assert.equal(r.score,0);assert.equal(r.guidedResult,true);assert.equal(r.answers.length,10);assert.equal(r.review.by,'Test clinician');assert.match(ctx.buildText(n),/DAST-10 0\/10/);assert.match(ctx.resultsMonitoring(n,{}),/Responses/);assert.doesNotMatch(ctx.buildText(n),/Item 1 response/);
+});
+test('MoCA, other instrument and previous result workflow keep actual details without inventing scores',()=>{
+ const {ctx}=fixture(),d={resultSource:'Outside record',resultDate:'2026-12-20',screenMode:'guided',resultName:'Example validated tool',gOtherResponses:'Recorded actual responses'};
+ const r=ctx.guidedScreenRecord('other',d);assert.equal(r.resultName,'Example validated tool');assert.match(r.answers[0],/Recorded actual responses/);assert.equal(r.score,null);
+ assert.equal(ctx.guidedScreenRecord('other',{...d,resultName:''}),null);
+ assert.equal(ctx.guidedScreenRecord('other',{...d,resultDate:'2026-12-22'}),null);
+ assert.equal(ctx.scoreResultTemplate('pcl5',{resultSource:'Outside record',resultTotal:'33',screenMode:'recorded'}).score,33);
 });
