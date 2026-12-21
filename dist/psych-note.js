@@ -368,8 +368,9 @@
     if (t === "a") return '<label class="psy-line psy-area"><span>' + esc(label) + '</span><textarea name="psy_' + k + '" rows="2" maxlength="3000">' + esc(val || "") + '</textarea></label>';
     if (t === "c" || t === "r") {
       var sel = t === "c" ? (Array.isArray(val) ? val : []) : [val];
-      return '<div class="psy-row"><span class="psy-lab">' + esc(label) + '</span><div class="psy-opts">' + it[3].map(function (o) {
-        return '<label class="psy-opt"><input type="' + (t === "c" ? "checkbox" : "radio") + '" name="psy_' + k + '" value="' + esc(o) + '"' + (sel.indexOf(o) >= 0 ? " checked" : "") + (t === "r" ? ' data-psy-radio="1"' : "") + '><span>' + esc(o) + '</span></label>';
+      var options = it[4] === "preserve-legacy" ? it[3].concat(sel.filter(function (o) {return o && it[3].indexOf(o) < 0;})) : it[3];
+      return '<div class="psy-row"><span class="psy-lab">' + esc(label) + '</span><div class="psy-opts">' + options.map(function (o) {
+        return '<label class="psy-opt"><input type="' + (t === "c" ? "checkbox" : "radio") + '" name="psy_' + k + '" value="' + esc(o) + '"' + (sel.indexOf(o) >= 0 ? " checked" : "") + (t === "r" ? ' data-psy-radio="1"' : "") + '><span>' + esc(o) + (it[4] === "preserve-legacy" && it[3].indexOf(o) < 0 ? ' <small>(previous selection)</small>' : '') + '</span></label>';
       }).join("") + (k === "attest" ? "" : '<input class="psy-other" name="psyx_' + k + '" value="' + esc(v[k + "_x"] || "") + '" maxlength="500" placeholder="Other / details (optional)" aria-label="' + esc(label) + ' — other or details">') + '</div></div>';
     }
     if (t === "g") {
@@ -478,7 +479,7 @@
       // One entry: no separate section heading. A lone table sits under the section heading without its own label.
       if (body.length === 1) { var one = body[0], nl = one.indexOf(":\n"), lab = one.slice(0, one.indexOf(":")).toLowerCase(); if (nl > 0 && one.indexOf("\n- ") > 0) return sec.h + ":" + one.slice(nl + 1); if (lab === sec.h.toLowerCase()) return one; }
       return sec.h + ":\n" + body.join("\n");
-    }).filter(Boolean).join("\n");
+    }).filter(Boolean).join(opts.sectionSpacing ? "\n\n" : "\n");
   }
   function documented(psy) { var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return 0; return tpl.sections.reduce(function (a, s) { return a + filledCount(s, psy.v || {}); }, 0); }
 
@@ -948,7 +949,20 @@
     filled.push("primary care intake");
   }
 
-  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: INIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" }, wminit: { name: "Weight management initial evaluation", sections: PCINIT, family: "wm" }, wmfu: { name: "Weight management follow-up", sections: PCFU, family: "wm" } };
+  // Weight management shares the clinical SOAP layout with primary care, but
+  // uses its own encounter visit choices. Do not mutate the primary-care templates.
+  function weightSections(base, choices) {
+    return base.map(function (sec) {
+      if (sec.id !== "enc") return sec;
+      return Object.assign({}, sec, {items: sec.items.map(function (it) {
+        return it[1] === "visit" ? ["c", "visit", "Visit type", choices, "preserve-legacy"] : it;
+      })});
+    });
+  }
+  var WMINIT = weightSections(PCINIT, L("Establish care|New patient evaluation|Follow up|Acute complaint|Other"));
+  var WMFU = weightSections(PCFU, L("Follow up|Acute concern|Medication refill|Results review|Other"));
+
+  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: INIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" }, wminit: { name: "Weight management initial evaluation", sections: WMINIT, family: "wm" }, wmfu: { name: "Weight management follow-up", sections: WMFU, family: "wm" } };
   var CSS = ".psy-note .psy-part{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:15px}.psy-note .psy-part .soap-letter{width:24px;height:24px;font-size:13px}" +
     ".psy-sec{border:1px solid #d7e1e7;border-radius:10px;margin:6px 0;background:#fbfcfd}.psy-sec>summary{cursor:pointer;padding:10px 14px;font-weight:650;list-style:none}.psy-sec>summary::-webkit-details-marker{display:none}.psy-sec>summary::before{content:'\\25B8';display:inline-block;margin-right:8px;transition:transform .15s}.psy-sec[open]>summary::before{transform:rotate(90deg)}" +
     ".psy-body{padding:4px 14px 14px;display:grid;gap:10px}.psy-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:start}.psy-lab{font-size:13px;font-weight:600;color:#33454f;padding-top:4px}" +
