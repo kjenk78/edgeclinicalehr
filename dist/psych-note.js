@@ -344,6 +344,22 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function rowsOf(it) { return Array.isArray(it[5 - 1]) ? it[4] : Array.from({ length: it[4] || 3 }, function () { return ""; }); }
 
+  // Per-row clinical decisions are documentation only; they do not prescribe,
+  // modify, or discontinue a chart medication. Preserve any legacy free-text
+  // action rather than silently replacing it with the first menu option.
+  var MED_ACTIONS = ["New", "Continue", "Dose change", "Discontinue", "Refill", "Hold", "Taper", "Reconcile"];
+  function medAction(g, i, cols) {
+    var action = cols.indexOf("Action");
+    return g[i + "_action"] != null ? String(g[i + "_action"]) : action >= 0 ? String(g[i + "_" + action] || "") : "";
+  }
+  function medActionSelect(g, i, cols) {
+    var value = medAction(g, i, cols), options = [""].concat(MED_ACTIONS);
+    if (value && options.indexOf(value) < 0) options.push(value);
+    return '<td><select name="psyg_rxT_' + i + '_action" aria-label="Medication action row ' + (i + 1) + '">' + options.map(function (o) {
+      return '<option value="' + esc(o) + '"' + (o === value ? " selected" : "") + '>' + esc(o || "Select action") + '</option>';
+    }).join("") + '</select></td>';
+  }
+
   // ---------- Rendering (inside the encounter composer form) ----------
   function itemHtml(it, v) {
     var t = it[0], k = it[1], label = it[2], val = v[k];
@@ -352,20 +368,23 @@
     if (t === "a") return '<label class="psy-line psy-area"><span>' + esc(label) + '</span><textarea name="psy_' + k + '" rows="2" maxlength="3000">' + esc(val || "") + '</textarea></label>';
     if (t === "c" || t === "r") {
       var sel = t === "c" ? (Array.isArray(val) ? val : []) : [val];
-      return '<div class="psy-row"><span class="psy-lab">' + esc(label) + '</span><div class="psy-opts">' + it[3].map(function (o) {
-        return '<label class="psy-opt"><input type="' + (t === "c" ? "checkbox" : "radio") + '" name="psy_' + k + '" value="' + esc(o) + '"' + (sel.indexOf(o) >= 0 ? " checked" : "") + (t === "r" ? ' data-psy-radio="1"' : "") + '><span>' + esc(o) + '</span></label>';
+      var options = it[4] === "preserve-legacy" ? it[3].concat(sel.filter(function (o) {return o && it[3].indexOf(o) < 0;})) : it[3];
+      return '<div class="psy-row"><span class="psy-lab">' + esc(label) + '</span><div class="psy-opts">' + options.map(function (o) {
+        return '<label class="psy-opt"><input type="' + (t === "c" ? "checkbox" : "radio") + '" name="psy_' + k + '" value="' + esc(o) + '"' + (sel.indexOf(o) >= 0 ? " checked" : "") + (t === "r" ? ' data-psy-radio="1"' : "") + '><span>' + esc(o) + (it[4] === "preserve-legacy" && it[3].indexOf(o) < 0 ? ' <small>(previous selection)</small>' : '') + '</span></label>';
       }).join("") + (k === "attest" ? "" : '<input class="psy-other" name="psyx_' + k + '" value="' + esc(v[k + "_x"] || "") + '" maxlength="500" placeholder="Other / details (optional)" aria-label="' + esc(label) + ' — other or details">') + '</div></div>';
     }
     if (t === "g") {
       var cols = it[3], rows = rowsOf(it), choice = it[5], g = val || {};
-      return '<div class="psy-grid-wrap"><span class="psy-lab">' + esc(label) + '</span><table class="psy-grid"><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join("") + '</tr></thead><tbody>' + rows.map(function (r, i) {
+      var med = k === "rxT", extraAction = med && cols.indexOf("Action") < 0;
+      return '<div class="psy-grid-wrap"><span class="psy-lab">' + esc(label) + '</span><table class="psy-grid"><thead><tr>' + cols.map(function (c, j) { return '<th>' + esc(extraAction && c === "Action / dose / frequency" ? "Dose / frequency / details" : extraAction && c === "Action / indication" ? "Indication / details" : c) + '</th>' + (extraAction && j === 0 ? '<th>Action</th>' : ''); }).join("") + '</tr></thead><tbody>' + rows.map(function (r, i) {
         return '<tr>' + cols.map(function (c, j) {
           var key = i + "_" + j, cell = g[key] != null ? g[key] : (j === 0 && r ? r : "");
+          if (med && c === "Action") return medActionSelect(g, i, cols);
           if (j === 0 && r) return '<th scope="row">' + esc(r) + '</th>';
           if (choice && j === 1) return '<td><select name="psyg_' + k + '_' + key + '">' + choice.map(function (o) { return '<option' + (o === cell ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select></td>';
-          return '<td><input name="psyg_' + k + '_' + key + '" value="' + esc(cell) + '" maxlength="200" aria-label="' + esc(c + (r ? " " + r : " row " + (i + 1))) + '"></td>';
+          return '<td><input name="psyg_' + k + '_' + key + '" value="' + esc(cell) + '" maxlength="200" aria-label="' + esc(c + (r ? " " + r : " row " + (i + 1))) + '"></td>' + (extraAction && j === 0 ? medActionSelect(g, i, cols) : '');
         }).join("") + '</tr>';
-      }).join("") + '</tbody></table></div>';
+      }).join("") + '</tbody></table>' + (med ? '<p class="psy-hint">Action documents the plan only; use Medication orders or the chart medication list to make actual prescribing changes.</p>' : '') + '</div>';
     }
     if (t === "sc") {
       var list = Array.isArray(val) ? val : [], n = Math.max(list.length + 1, 3);
@@ -429,6 +448,18 @@
       var cols = it[3], rows = rowsOf(it), g = x || {}, lines = [];
       rows.forEach(function (r, i) {
         var cells = cols.map(function (c, j) { return j === 0 && r ? r : (g[i + "_" + j] || ""); });
+        if (k === "rxT") {
+          var action = medAction(g, i, cols), idx = cols.indexOf("Action");
+          // Use the new action key first; older draft action values remain readable.
+          if (idx >= 0) cells[idx] = action;
+          if (!cells.some(function(c,j){return j!==idx&&Boolean(c);})) return;
+          // The separate action column on legacy combined follow-up grids has
+          // its own stable key. Keep existing combined dose/details untouched.
+          var tokens = cells.map(function(c,j){return c && j>0 && cols[j]?cols[j]+" "+c:c;});
+          if (idx < 0 && action) tokens.splice(1,0,"Action "+action);
+          lines.push("- " + tokens.filter(Boolean).join(" \u00b7 "));
+          return;
+        }
         if (!cells.slice(r || k === "meds" ? 1 : 0).some(Boolean)) return;
         lines.push("- " + cells.map(function (c, j) { return c && j > 0 && cols[j] ? cols[j] + " " + c : c; }).filter(Boolean).join(" \u00b7 "));
       });
@@ -448,7 +479,7 @@
       // One entry: no separate section heading. A lone table sits under the section heading without its own label.
       if (body.length === 1) { var one = body[0], nl = one.indexOf(":\n"), lab = one.slice(0, one.indexOf(":")).toLowerCase(); if (nl > 0 && one.indexOf("\n- ") > 0) return sec.h + ":" + one.slice(nl + 1); if (lab === sec.h.toLowerCase()) return one; }
       return sec.h + ":\n" + body.join("\n");
-    }).filter(Boolean).join("\n");
+    }).filter(Boolean).join(opts.sectionSpacing ? "\n\n" : "\n");
   }
   function documented(psy) { var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return 0; return tpl.sections.reduce(function (a, s) { return a + filledCount(s, psy.v || {}); }, 0); }
 
@@ -918,7 +949,20 @@
     filled.push("primary care intake");
   }
 
-  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: INIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" }, wminit: { name: "Weight management initial evaluation", sections: PCINIT, family: "wm" }, wmfu: { name: "Weight management follow-up", sections: PCFU, family: "wm" } };
+  // Weight management shares the clinical SOAP layout with primary care, but
+  // uses its own encounter visit choices. Do not mutate the primary-care templates.
+  function weightSections(base, choices) {
+    return base.map(function (sec) {
+      if (sec.id !== "enc") return sec;
+      return Object.assign({}, sec, {items: sec.items.map(function (it) {
+        return it[1] === "visit" ? ["c", "visit", "Visit type", choices, "preserve-legacy"] : it;
+      })});
+    });
+  }
+  var WMINIT = weightSections(PCINIT, L("Establish care|New patient evaluation|Follow up|Acute complaint|Other"));
+  var WMFU = weightSections(PCFU, L("Follow up|Acute concern|Medication refill|Results review|Other"));
+
+  var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: INIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" }, wminit: { name: "Weight management initial evaluation", sections: WMINIT, family: "wm" }, wmfu: { name: "Weight management follow-up", sections: WMFU, family: "wm" } };
   var CSS = ".psy-note .psy-part{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:15px}.psy-note .psy-part .soap-letter{width:24px;height:24px;font-size:13px}" +
     ".psy-sec{border:1px solid #d7e1e7;border-radius:10px;margin:6px 0;background:#fbfcfd}.psy-sec>summary{cursor:pointer;padding:10px 14px;font-weight:650;list-style:none}.psy-sec>summary::-webkit-details-marker{display:none}.psy-sec>summary::before{content:'\\25B8';display:inline-block;margin-right:8px;transition:transform .15s}.psy-sec[open]>summary::before{transform:rotate(90deg)}" +
     ".psy-body{padding:4px 14px 14px;display:grid;gap:10px}.psy-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:start}.psy-lab{font-size:13px;font-weight:600;color:#33454f;padding-top:4px}" +
