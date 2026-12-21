@@ -11,7 +11,7 @@ function func(name){
 }
 const escapeHtml=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function runtime(){
-  const h={PN,window:{PN},esc:escapeHtml,icon:()=>"",fmtDate:x=>x??"",printBody:f=>f.body,
+  const h={PN,window:{PN},rmObjectivePsy:(n,pt)=>pt,rmText:()=>"",esc:escapeHtml,icon:()=>"",fmtDate:x=>x??"",printBody:f=>f.body,
     printMedSection:()=>'<section class="doc-section">Medication snapshot</section>',printVaccineSection:()=>"",printRxSection:()=>"",printDispenseSection:()=>"",printOrderSection:()=>"",
     signatureCard:s=>'<div class="signature-card">'+escapeHtml(s.name)+'</div>',pendingSupervision:()=>false,needsReviewRouting:()=>false,canSeeSupervision:()=>false,noteStatus:()=>"Locked · completed",
     freezeBody:()=>{throw Error("A frozen note must not be rebuilt")},psyFam:n=>PN.TEMPLATES[n.psy.tpl].family,
