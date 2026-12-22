@@ -31,6 +31,9 @@ const base="http://localhost:18891";
     const actions=await page.locator(".heading-actions").first().locator("button").allInnerTexts();
     assert.deepEqual(actions.slice(-3).map(t=>t.trim()),["Inventory & dispensing reports","Manage medication prices","Inventory expenses"]);
     assert.equal(await page.getByText("Clinic-specific self-pay rates").count(),0);
+    const tiles=(await page.locator(".panel-head h2").allInnerTexts()).map(t=>t.trim());
+    assert.deepEqual(tiles,["Stock catalog","Recent dispensing","Inventory counts","Inventory documents","Recent stock movements"]);
+    if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,"tiles.png"),fullPage:true});
     // Add and remove start empty; a correction keeps the prefilled count.
     const adjust=async(mode,qty)=>{
       await page.evaluate(()=>{close();stockAdjustForm("flot")});
