@@ -1,0 +1,37 @@
+name: Billing foundation tests
+on:
+  pull_request:
+  push:
+    branches: [feature-electronic-claims-foundation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  billing-unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/claim-formats.test.mjs tests/clearinghouse-preflight.test.mjs tests/billing-automation-policy.test.mjs
+  billing-browser-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EDGE_STORE: memory
+      EDGE_AUTH: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/*.test.mjs tests/*.test.cjs
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/billing-browser.cjs

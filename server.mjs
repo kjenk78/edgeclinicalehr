@@ -17,6 +17,7 @@ import { clinicIdentifiersApi } from "./lib/clinic-identifiers.mjs";
 import { bulkApi } from "./lib/bulk-inventory.mjs";
 import { inventoryApi } from "./lib/inventory-audit.mjs";
 import { telehealthApi, pilotConfig } from "./lib/telehealth.mjs";
+import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
 
 const port = Number(process.env.PORT || "8080");
@@ -33,10 +34,12 @@ const HTML = "text/html; charset=utf-8", JS = "text/javascript; charset=utf-8";
 const workspaceSource = file("workspace.html").toString("utf8");
 const mainStart = workspaceSource.lastIndexOf("<script>");
 if (mainStart < 0) throw new Error("workspace.html has no inline script");
+// Extend the existing billing page without changing its ledger or claim worksheet handlers.
+const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart) +
   '<script src="/edge-auth.js"></script><script src="/edge-scan.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
-  workspaceSource.slice(mainStart + "<script>".length)
+  claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
 
 const home = asset("index.html", HTML);
@@ -139,6 +142,7 @@ async function handleApi(req, path) {
   if (path === "/api/clinic-access" && ["GET","POST"].includes(req.method)) { try { return await clinicAccessApi(me, req.method, req.method === "POST" ? await readBody(req, 4096) : null, (ups, who) => saveRecords(who, { upserts: ups })); } catch (e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); } }
   if (path.startsWith("/api/telehealth/")) return telehealthApi(me,req.method,path.slice("/api/telehealth/".length),req.method==="POST"?await readBody(req,2048):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/csmd-site/")) { const action=path.slice("/api/csmd-site/".length); return csmdSiteApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="certificate"?5600000:8192):null); }
+  if (path === "/api/insurance-billing/settings") return insuranceSettingsApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
   if (path === "/api/clinic-identifiers") return clinicIdentifiersApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
   if (path.startsWith("/api/inventory-audit/") && ["GET","POST"].includes(req.method)) return inventoryApi(me,req.method,path.slice("/api/inventory-audit/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,8192):null);
   if (path.startsWith("/api/bulk-inventory/") && ["GET","POST"].includes(req.method)) return bulkApi(me,req.method,path.slice("/api/bulk-inventory/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,32768):null);
