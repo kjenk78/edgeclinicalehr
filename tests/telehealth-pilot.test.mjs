@@ -7,9 +7,9 @@ const {store}=await import("../lib/store.mjs");
 const {telehealthApi,pilotConfig}=await import("../lib/telehealth.mjs");
 const {loadDb,saveRecords}=await import("../lib/api.mjs");
 const clinic={id:"test-clinic",name:"Fictional Clinic",scheduling:{timezone:"America/Chicago"}};
-const staff={id:"s1",clinic:clinic.id,role:"Clinician",name:"Fictional Clinician"};
-const pat={id:"p1",clinic:clinic.id,name:"Fictional Patient",portalAccess:{status:"Enabled"}};
-const appt={id:"a1",clinic:clinic.id,patient:pat.id,provider:staff.name,date:"2026-12-20",time:"10:00",duration:30,mode:"Telehealth",status:"Scheduled"};
+const staff={id:"fictional-staff-record",clinic:clinic.id,role:"Clinician",name:"Fictional Clinician"};
+const pat={id:"fictional-patient-record",clinic:clinic.id,name:"Fictional Patient",portalAccess:{status:"Enabled"}};
+const appt={id:"fictional-appointment-reference",clinic:clinic.id,patient:pat.id,provider:staff.name,date:"2026-12-20",time:"10:00",duration:30,mode:"Telehealth",status:"Scheduled"};
 const now=Date.parse("2026-12-20T16:00:00Z");
 const provider={uid:"test-provider",kind:"staff",role:"Clinician",recordId:staff.id,clinic:clinic.id};
 const patient={uid:"test-patient",kind:"patient",role:"Patient",recordId:pat.id,clinic:clinic.id};
@@ -33,7 +33,7 @@ const fetch=async (url,req)=>{
   return {ok:true,json:async()=>({name:b.name||b.room})};
 };
 const opts={env,now,sdkAvailable:true,fetch};
-const api=(me,action,body={appointment:"a1",confirm:true},overrides={})=>telehealthApi(me,"POST",action,body,{...opts,...overrides});
+const api=(me,action,body={appointment:"fictional-appointment-reference",confirm:true},overrides={})=>telehealthApi(me,"POST",action,body,{...opts,...overrides});
 
 test("pilot disabled without explicit flag, SDK, allowlists, wss and adequately long secret",async()=>{
   for(const [e,sdk] of [[{},true],[env,false],[{...env,EDGE_LIVEKIT_URL:"http://example.invalid"},true],[{...env,EDGE_TELEHEALTH_TEST_PATIENTS:""},true],[{...env,EDGE_LIVEKIT_SECRET:"short"},true],[{...env,EDGE_LIVEKIT_URL:"wss://video.example.invalid/other"},true]])assert.equal(pilotConfig(e,sdk),null);
@@ -45,8 +45,8 @@ test("access is appointment, clinic, provider, test patient, date, role and stat
   for(const me of [admin,{...provider,recordId:"s9"},{...provider,role:"Nurse"},{...provider,clinic:"other-clinic"},{...patient,recordId:"p2"}])
     await assert.rejects(api(me,"start"),e=>[403,404].includes(e.status));
   for(const id of ["in-person","cancelled","future","other-patient","nonexistent"])await assert.rejects(api(provider,"start",{appointment:id,confirm:true}),e=>[403,404].includes(e.status));
-  await assert.rejects(api(provider,"start",{appointment:"a1",confirm:true,room:"attacker"}),{status:400});
-  await assert.rejects(api(provider,"start",{appointment:"a1",confirm:false}),{status:400});
+  await assert.rejects(api(provider,"start",{appointment:"fictional-appointment-reference",confirm:true,room:"attacker"}),{status:400});
+  await assert.rejects(api(provider,"start",{appointment:"fictional-appointment-reference",confirm:false}),{status:400});
   await assert.rejects(api(patient,"start"),{status:403});
   await assert.rejects(api(patient,"join"),{status:409});
   await assert.rejects(api(provider,"start",undefined,{now:Date.parse("2026-12-20T14:00:00Z")}),{status:403});
@@ -74,7 +74,21 @@ test("clinician opens one two-person room, patient admitted only after start, sh
   assert.equal(d.video.roomJoin,true);assert.equal(d.video.roomCreate,undefined);assert.equal(d.video.roomAdmin,undefined);assert.equal(d.video.canPublishData,false);
   assert.deepEqual(d.video.canPublishSources,["camera","microphone"]);
   assert.ok(/^edge-[a-f0-9-]+$/.test(d.video.room));
-  for(const value of [provider.uid,patient.uid,clinic.id,staff.name,pat.name,appt.id,env.EDGE_LIVEKIT_SECRET])assert.ok(!JSON.stringify(d).includes(value));
+  // Use distinctive fictional identifiers, never short hexadecimal substrings such as
+  // "a1": a random UUID can legitimately contain them without exposing an EHR ID.
+  // Validate BOTH client tokens against an exact claim allowlist, UUID format,
+  // privilege values and all private fixture identifiers.
+  const uuid="[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+  for(const [claims,role] of [[d,"clinician"],[e,"patient"]]){
+    assert.match(claims.sub,new RegExp("^"+role+"-"+uuid+"$"));
+    assert.match(claims.video.room,new RegExp("^edge-"+uuid+"$"));
+    assert.deepEqual(claims,{
+      iss:env.EDGE_LIVEKIT_KEY,sub:claims.sub,nbf:Math.floor(now/1000)-5,exp:Math.floor(now/1000)+60,
+      video:{room:claims.video.room,roomJoin:true,canPublish:true,canSubscribe:true,canPublishData:false,canPublishSources:["camera","microphone"]}
+    });
+    for(const value of [provider.uid,patient.uid,clinic.id,staff.id,pat.id,staff.name,pat.name,appt.id,env.EDGE_LIVEKIT_SECRET])
+      assert.ok(!JSON.stringify(claims).includes(value),"Client token contains a private fixture identifier");
+  }
   assert.equal(calls[0].b.max_participants,2);assert.equal(calls.length,1);
   await api(provider,"start");assert.equal(calls.length,1);
   assert.equal((await api(patient,"check")).status,"ready");
