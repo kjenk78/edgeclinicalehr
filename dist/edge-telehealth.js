@@ -4,7 +4,8 @@
 window.EdgeVideo=(()=>{
   let current=null,sdkPromise=null;
   class VideoMessage extends Error {}
-  const call=(action,appointment,confirm=false)=>EdgeAuth.api("/api/telehealth/"+action,{method:"POST",body:JSON.stringify({appointment,confirm})});
+  // A direct visit-link page supplies its own api(action,confirm); signed-in pages use EdgeAuth.
+  const call=(action,appointment,confirm=false)=>current?.api?current.api(action,confirm):EdgeAuth.api("/api/telehealth/"+action,{method:"POST",body:JSON.stringify({appointment,confirm})});
   function sdk(){
     if(window.LivekitClient)return Promise.resolve(window.LivekitClient);
     if(!sdkPromise)sdkPromise=new Promise((resolve,reject)=>{
@@ -16,7 +17,7 @@ window.EdgeVideo=(()=>{
     }).catch(e=>{sdkPromise=null;throw e});
     return sdkPromise;
   }
-  function live(s){return current===s&&s.valid()&&EdgeAuth.isSignedIn()}
+  function live(s){return current===s&&s.valid()&&(s.api?true:EdgeAuth.isSignedIn())}
   const set=(s,message)=>{if(current===s)s.root.querySelector("[data-video-status]").textContent=message};
   const show=(s,selector,visible)=>{const e=s.root.querySelector(selector);if(e)e.hidden=!visible};
   function stopTracks(s){
@@ -71,7 +72,7 @@ window.EdgeVideo=(()=>{
         clearInterval(s.poll);stopTracks(s);
         set(s,"Disconnected. Rejoin if the room is still available.");show(s,"[data-video-preflight]",true);show(s,"[data-video-controls]",false);
       });
-      set(s,"Connecting to test room…");
+      set(s,"Connecting to the video visit…");
       await room.connect(info.url,info.token,{autoSubscribe:true});
       // Abort stale connection attempts even if the operator navigated away.
       if(!live(s)){room.disconnect();return}
@@ -90,7 +91,7 @@ window.EdgeVideo=(()=>{
         }finally{s.checking=false}
       },10000);
     }catch(e){
-      if(current===s){stopTracks(s);set(s,e.status===503?"Video pilot is not configured or the service is unavailable.":(e instanceof VideoMessage||Number.isInteger(e.status)?String(e.message).slice(0,200):"Unable to connect to the video service."));show(s,"[data-video-preflight]",true);show(s,"[data-video-controls]",false);show(s,"[data-video-end]",s.opened)}
+      if(current===s){stopTracks(s);set(s,e.status===503?"Video visits are not set up for this clinic, or the video service is unavailable.":(e instanceof VideoMessage||Number.isInteger(e.status)?String(e.message).slice(0,200):"Unable to connect to the video service."));show(s,"[data-video-preflight]",true);show(s,"[data-video-controls]",false);show(s,"[data-video-end]",s.opened)}
     }finally{if(current===s){s.busy=false;s.root.querySelector("[data-video-connect]").disabled=false}}
   }
   async function toggle(s,camera){
@@ -111,22 +112,22 @@ window.EdgeVideo=(()=>{
     s.ending=true;clearInterval(s.poll);stopTracks(s);
     if(s.role==="clinician"&&s.opened){
       try{await call("end",s.appointment)}
-      catch{if(current===s){set(s,"Media disconnected locally. Server room closure could not be confirmed. Retry End test room.");s.ending=false;return}}
+      catch{if(current===s){set(s,"Media disconnected locally. Server room closure could not be confirmed. Retry End visit.");s.ending=false;return}}
     }
     dispose(s,true);s.notify("Disconnected. Your encounter remains unchanged.");
   }
   function open(opts){
     if(current){if(current.appointment===opts.appointment)return;dispose(current)}
-    const root=document.createElement("aside");root.className="th-panel edge-video-panel";root.setAttribute("aria-label","EdgeClinical video pilot");
-    root.innerHTML='<div class="th-panel-top"><div><strong>EdgeClinical Telehealth</strong><small>Restricted test environment</small></div></div>'+
-      '<div class="th-demo-label">PILOT · FICTIONAL PATIENTS ONLY</div>'+
+    const root=document.createElement("aside");root.className="th-panel edge-video-panel";root.setAttribute("aria-label","EdgeClinical video visit");
+    root.innerHTML='<div class="th-panel-top"><div><strong>EdgeClinical Telehealth</strong><small>Private video visit</small></div></div>'+
+      
       '<div class="edge-video-remote" data-video-remote><span>Remote participant</span></div>'+
       '<div class="edge-video-local" data-video-local><span>Your camera (off until enabled)</span></div>'+
       '<p class="th-explainer" role="status" aria-live="polite" data-video-status>Ready to check access.</p>'+
-      '<div data-video-preflight><label class="check"><input type="checkbox" data-video-confirm> I am in a private place and agree to this video visit.</label><button type="button" class="btn primary" data-video-connect>'+ (opts.role==="clinician"?"Open test room":"Join test room")+'</button></div>'+
+      '<div data-video-preflight><label class="check"><input type="checkbox" data-video-confirm> I am in a private place and agree to this video visit.</label><button type="button" class="btn primary" data-video-connect>'+ (opts.role==="clinician"?"Start video visit":"Join video visit")+'</button></div>'+
       '<div class="th-controls" data-video-controls hidden><button type="button" class="btn small" data-video-camera aria-pressed="false">Camera on</button><button type="button" class="btn small" data-video-mic aria-pressed="false">Unmute</button><button type="button" class="btn small" data-video-audio hidden>Enable sound</button></div>'+
-      '<div class="th-controls"><button type="button" class="btn small danger" data-video-end hidden>End test room</button><button type="button" class="btn small" data-video-leave>Leave panel</button></div>'+
-      '<p class="th-explainer">No recording, transcription or clinical billing. Confirm identity and applicable consent separately before any future clinical use.</p>';
+      '<div class="th-controls"><button type="button" class="btn small danger" data-video-end hidden>End visit</button><button type="button" class="btn small" data-video-leave>Leave panel</button></div>'+
+      '<p class="th-explainer">This visit is not recorded. Video is encrypted in transit.</p>';
     const s={...opts,root,room:null,busy:false,opened:false};current=s;
     root.querySelector("[data-video-connect]").onclick=()=>attach(s);
     root.querySelector("[data-video-camera]").onclick=()=>toggle(s,true);

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Video visit</title>
+<style>
+:root{--line:#d9e3e8;--muted:#5e6f78;--ink:#1d2b28;--brand:#0f5f8c}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:#eef4f6}
+main{max-width:720px;margin:0 auto;padding:18px 14px 40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 6px 24px #0e3a5614}
+h1{font-size:21px;margin:0 0 4px}
+p{line-height:1.5}
+.muted{color:var(--muted)}
+label.field{display:grid;gap:6px;font-weight:600;margin:16px 0 10px}
+input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;max-width:240px}
+.btn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 14px;cursor:pointer}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.btn.small{padding:6px 10px;font-size:14px}
+.btn.danger{color:#a3261b;border-color:#e7b8b2}
+.btn:disabled{opacity:.6;cursor:default}
+.error{color:#a3261b;min-height:1.4em}
+.check{display:flex;gap:8px;align-items:flex-start}
+#edgeLiveVideoHost{margin-top:14px}
+.th-panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px}
+.th-panel-top{margin-bottom:9px}.th-panel-top strong{font-size:15px}.th-panel-top small{display:block;color:var(--muted);margin-top:3px}
+.edge-video-panel{display:flex;flex-direction:column;gap:8px}
+.edge-video-panel [hidden]{display:none!important}
+.edge-video-remote,.edge-video-local{position:relative;display:grid;place-items:center;border-radius:9px;overflow:hidden;background:#102f39;color:#c7e4df;font-size:13px}
+.edge-video-remote{aspect-ratio:4/3;min-height:220px;max-height:62vh}
+.edge-video-local{aspect-ratio:4/3;width:38%;min-width:110px;max-width:200px;align-self:flex-end;background:#183e47}
+.edge-video-media{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0b1f26;display:block}
+.edge-video-local .edge-video-media{object-fit:cover}
+.edge-video-remote:has(video)>span,.edge-video-local:has(video)>span{display:none}
+.edge-video-panel [data-video-preflight]{display:grid;gap:10px}
+.edge-video-panel [data-video-status]{border:1px solid #d6e6e3;padding:8px;background:#f4fbf8;border-radius:8px;margin:0}
+.th-controls{display:flex;flex-wrap:wrap;gap:8px}
+.th-explainer{font-size:13px;color:var(--muted);margin:4px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <div class="card" id="intro">
+    <h1 id="title">Video visit</h1>
+    <p class="muted" id="sub">Confirm your date of birth to continue.</p>
+    <form id="dobForm">
+      <label class="field">Date of birth<input type="date" id="dob" required autocomplete="bday"></label>
+      <p class="error" id="err" role="alert"></p>
+      <button class="btn primary" type="submit" id="go">Continue</button>
+    </form>
+    <div id="ready" hidden>
+      <p id="visitLine"></p>
+      <p class="muted">Use a phone or computer with a camera, in a private place. When your clinician starts the visit, tick the box and press <strong>Join video visit</strong>. Your camera and microphone stay off until you turn them on.</p>
+    </div>
+  </div>
+  <div id="edgeLiveVideoHost"></div>
+</main>
+<script src="/edge-telehealth.js"></script>
+<script>
+"use strict";
+(()=>{
+  const link=decodeURIComponent(location.hash.slice(1));
+  // Keep the link out of the visible address and history once read.
+  try{history.replaceState(null,"",location.pathname)}catch{}
+  const $=id=>document.getElementById(id);
+  let dob="",ended=false;
+  async function post(action,extra){
+    const r=await fetch("/api/public-visit/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({link,dob,...extra})});
+    let data={};try{data=await r.json()}catch{}
+    if(!r.ok){const e=new Error(data.error||data.message||"Something went wrong. Please call the clinic.");e.status=r.status;throw e}
+    return data;
+  }
+  if(!/^[A-Za-z0-9_-]{24,100}$/.test(link)){$("sub").textContent="This video visit link isn’t complete. Open the full link from your email or text, or call the clinic.";$("dobForm").hidden=true;return}
+  $("dobForm").addEventListener("submit",async e=>{
+    e.preventDefault();$("err").textContent="";$("go").disabled=true;dob=$("dob").value;
+    try{
+      const info=await post("open");
+      $("title").textContent="Video visit with "+info.clinic;
+      $("sub").textContent="Hi "+(info.firstName||"there")+".";
+      $("visitLine").textContent="Your visit: "+info.when+".";
+      $("dobForm").hidden=true;$("ready").hidden=false;
+      if(!info.video){$("visitLine").textContent+=" Video visits aren’t available for this appointment right now. Please call the clinic.";return}
+      if(["Cancelled","No show","Completed"].includes(info.status)){$("visitLine").textContent+=" This appointment is "+String(info.status).toLowerCase()+".";return}
+      window.EdgeVideo.open({appointment:"visit",role:"patient",valid:()=>!ended,change:()=>{},notify:()=>{ended=true;$("visitLine").textContent="You’ve left the video visit. You can close this page, or reopen your link to rejoin."},
+        api:(action,confirm)=>post(action,action==="join"?{confirm:confirm===true}:{})});
+    }catch(err){$("err").textContent=err.message}
+    finally{$("go").disabled=false}
+  });
+})();
+</script>
+</body>
+</html>

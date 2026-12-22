@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { telehealthLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
@@ -55,6 +55,7 @@ const assets = new Map([
   ["/activate", { ...asset("activate.html", HTML), private: true }],
   ["/questionnaires", { ...asset("questionnaires.html", HTML), private:true }],
   ["/sign", { ...asset("sign.html", HTML), private: true }],
+  ["/visit", { ...asset("visit.html", HTML), private: true }],
   ["/book", { ...asset("book.html", HTML), private: true }],
   ["/style.css", asset("style.css", "text/css; charset=utf-8")],
   ["/app.js", asset("app.js", JS)],
@@ -142,6 +143,13 @@ async function handleApi(req, path) {
   if (path === "/api/public-sign/photo-id" && req.method === "POST") return photoIdViaLink(await readBody(req, 700000), clientIp);
   if (path === "/api/public-sign/intake" && req.method === "POST") return intakeViaLink(await readBody(req, 60000), clientIp);
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
+  if (path.startsWith("/api/public-visit/") && req.method === "POST") {
+    const action = path.slice("/api/public-visit/".length), body = await readBody(req, 2048);
+    if (!["open", "status", "join", "check"].includes(action)) throw new HttpError(404, "Not found.");
+    const v = await checkVisitLink(body, clientIp);
+    if (action === "open") { const vc = pilotConfig(process.env, videoSdkAvailable && !isMock); return { ...v.info, video: Boolean(vc && vc.clinics.has(v.me.clinic) && patientAllowed(vc, v.me.recordId)) }; }
+    return telehealthApi(v.me, "POST", action, { appointment: v.appointment, ...(action === "join" ? { confirm: body?.confirm === true } : {}) }, { sdkAvailable: videoSdkAvailable && !isMock });
+  }
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
   if (path === "/api/admin/clinic-status" && req.method === "POST") return setClinicStatus(me, await readBody(req, 8192));

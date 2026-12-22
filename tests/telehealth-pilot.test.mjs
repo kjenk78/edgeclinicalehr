@@ -58,9 +58,10 @@ test("suspended and ambiguous staff or hidden/disabled patient portal deny acces
   await store.commit([row("staff",staff),row("staff",{...staff,id:"duplicate"})]);
   await assert.rejects(api(provider,"start"),{status:403});
   await store.commit([{coll:"records",id:"staff__duplicate",delete:true},row("patients",{...pat,portalAccess:{status:"Disabled"}})]);
-  await assert.rejects(api(provider,"start"),{status:403});
+  // A portal sign-in needs an enabled portal; the clinician side does not (visit links).
+  await assert.rejects(api(patient,"join"),{status:403});
   await store.commit([row("patients",{...pat,portalVisibility:{overrides:{appointments:"hide"}}})]);
-  await assert.rejects(api(provider,"start"),{status:403});
+  await assert.rejects(api(patient,"join"),{status:403});
   await store.commit([row("patients",pat),row("clinics",{...clinic,access:{status:"Suspended"}})]);
   await assert.rejects(api(provider,"start"),{status:403});
   await store.commit([row("clinics",clinic)]);
