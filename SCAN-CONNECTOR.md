@@ -42,9 +42,11 @@ Windows 10/11, .NET Framework 4.8+, manufacturer WIA driver, Chrome/Edge directo
 Run `node --test tests/scan.test.mjs tests/scan-http.test.mjs tests/scan-manager.test.mjs`.
 The eleven tests cover scope, labels, saves, validation, duplicate handling,
 HTTP routes, manifest bounds and ordering, and selected source invariants.
-ZIP integrity and JS syntax were checked. The native PowerShell code,
-actual Windows setup, driver transfer (including duplex), tray behavior,
-and browser clickthrough are NOT verified in this Linux environment.
+The legacy ZIP and PowerShell tests remain for regression coverage only. Run
+`node --test tests/scan-installer.test.mjs` for the approved-installer digest gate.
+The new Windows workflow builds and smoke-tests setup and uninstall. Actual
+Windows driver transfer (including duplex), tray behavior, hardware and
+browser clickthrough must be independently verified before approval.
 `tests/scan-browser.cjs` requires a working Playwright Chromium installation and
 a separate memory/mock test server.
 
