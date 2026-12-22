@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const base=process.env.TEST_URL||'http://127.0.0.1:18888';
 const auth={Authorization:'Bearer mock:scan-test@example.invalid','Content-Type':'application/json'};
-const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO9ZxFAAAAAASUVORK5CYII=','base64');
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4nGP4jwMwDC0JALoev0Ewkwr8AAAAAElFTkSuQmCC','base64');
 (async()=>{
  const response=await fetch(base+'/api/session',{headers:auth});const {db}=await response.json();
  const clinic=db.clinics[0].id;
