@@ -113,3 +113,16 @@ test("UI loads own-origin SDK, only advertises pilot for eligible signed-in sess
   assert.doesNotMatch(app,/localStorage|sessionStorage|https:\/\//);
   assert.match(app,/pagehide/);
 });
+
+const { patientAllowed: _patientAllowed } = await import("../lib/telehealth.mjs");
+test("patient allowlist '*' admits every patient of an allowed clinic, never widens clinics", () => {
+  const env = { EDGE_TELEHEALTH_PILOT: "true", EDGE_LIVEKIT_URL: "wss://video.example.test", EDGE_LIVEKIT_KEY: "k", EDGE_LIVEKIT_SECRET: "x".repeat(40), EDGE_TELEHEALTH_TEST_CLINICS: "cA,*", EDGE_TELEHEALTH_TEST_PATIENTS: "*" };
+  const c = pilotConfig(env, true);
+  assert.ok(c);
+  assert.deepEqual([...c.clinics], ["cA"]);
+  assert.equal(_patientAllowed(c, "anyone"), true);
+  const c2 = pilotConfig({ ...env, EDGE_TELEHEALTH_TEST_PATIENTS: "p1" }, true);
+  assert.equal(_patientAllowed(c2, "p1"), true);
+  assert.equal(_patientAllowed(c2, "p2"), false);
+  assert.equal(_patientAllowed(null, "p1"), false);
+});

@@ -17,7 +17,7 @@ import { clinicIdentifiersApi } from "./lib/clinic-identifiers.mjs";
 import { bulkApi } from "./lib/bulk-inventory.mjs";
 import { inventoryCostApi } from "./lib/inventory-acquisition-cost.mjs";
 import { inventoryApi } from "./lib/inventory-audit.mjs";
-import { telehealthApi, pilotConfig } from "./lib/telehealth.mjs";
+import { telehealthApi, pilotConfig, patientAllowed } from "./lib/telehealth.mjs";
 import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
@@ -159,7 +159,7 @@ async function handleApi(req, path) {
     if (me.kind !== "patient") runPacketReminders(false).catch(e => console.error("packet sweep", e.message));
     if (me.kind !== "patient") runSmsReminders(false).catch(e => console.error("sms sweep", e.message));
     const vc=pilotConfig(process.env,videoSdkAvailable && !isMock);
-    const telehealthPilot=Boolean(vc && vc.clinics.has(me.clinic) && (me.kind==="staff"||me.kind==="patient"&&vc.patients.has(me.recordId)));
+    const telehealthPilot=Boolean(vc && vc.clinics.has(me.clinic) && (me.kind==="staff"||me.kind==="patient"&&patientAllowed(vc,me.recordId)));
     const clinics = await clinicChoices(me);
     const defaultClinic = me.kind === "staff" && !clinics.some(c => c.id === me.defaultClinic) ? clinics[0]?.id || "" : me.defaultClinic;
     return { me: { ...me, clinics, defaultClinic }, db: await loadDb(me), telehealthPilot };
