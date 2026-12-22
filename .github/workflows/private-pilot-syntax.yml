@@ -1,0 +1,23 @@
+name: Private scanner pilot script syntax
+on:
+  pull_request:
+    paths:
+      - 'connector/native/build-private-pilot.ps1'
+      - '.github/workflows/private-pilot-syntax.yml'
+permissions:
+  contents: read
+jobs:
+  parse-only:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse only (never create certificates or change certificate trust in CI)
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path 'connector/native/build-private-pilot.ps1').Path,
+            [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { $errors | Format-List; throw 'PowerShell syntax error' }
+          Write-Host 'Private pilot script syntax is valid; not executed in CI.'

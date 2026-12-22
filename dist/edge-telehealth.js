@@ -30,7 +30,7 @@ window.EdgeVideo=(()=>{
   }
   function dispose(s=current,notify=false){
     if(!s)return;
-    s.closed=true;clearInterval(s.poll);stopTracks(s);s.root.remove();
+    s.closed=true;clearTimeout(s.waitTimer);clearInterval(s.poll);stopTracks(s);s.root.remove();
     if(current===s){current=null;if(notify)s.change()}
   }
   function sync(){if(current&&!live(current))dispose(current,false)}
@@ -46,6 +46,7 @@ window.EdgeVideo=(()=>{
   function label(dest){const t=dest.querySelector(":scope>span");if(t)t.hidden=!!dest.querySelector("video")}
   async function attach(s){
     if(!live(s)||s.busy||s.room)return;
+    clearTimeout(s.waitTimer);
     if(!s.root.querySelector("[data-video-confirm]").checked){set(s,"Tick the box to confirm you are in a private place and agree to the video visit.");return}
     s.busy=true;s.root.querySelector("[data-video-connect]").disabled=true;
     try{
@@ -53,7 +54,13 @@ window.EdgeVideo=(()=>{
       const ready=await call("status",s.appointment);
       if(!live(s))return;
       if(ready.status==="closed")throw new VideoMessage("This appointment's video room is no longer available.");
-      if(s.role==="patient"&&ready.status!=="ready")throw new VideoMessage("Waiting for your clinician to open the room. Try again shortly.");
+      if(s.role==="patient"&&ready.status!=="ready"){
+        set(s,"Waiting for your clinician to open the room. We'll check again automatically; keep this window open.");
+        if((s.waitAttempts=(s.waitAttempts||0)+1)<=30)s.waitTimer=setTimeout(()=>attach(s),20000);
+        else set(s,"Still waiting. Select Join video visit to check again or contact the clinic.");
+        return;
+      }
+      s.waitAttempts=0;
       const LK=await sdk();if(!live(s))return;
       const info=await call(s.role==="clinician"?"start":"join",s.appointment,true);
       if(!live(s))return;
@@ -109,7 +116,7 @@ window.EdgeVideo=(()=>{
   }
   async function end(s){
     if(current!==s||s.ending)return;
-    s.ending=true;clearInterval(s.poll);stopTracks(s);
+    s.ending=true;clearTimeout(s.waitTimer);clearInterval(s.poll);stopTracks(s);
     if(s.role==="clinician"&&s.opened){
       try{await call("end",s.appointment)}
       catch{if(current===s){set(s,"Media disconnected locally. Server room closure could not be confirmed. Retry End visit.");s.ending=false;return}}

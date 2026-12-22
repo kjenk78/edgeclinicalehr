@@ -46,3 +46,14 @@ test("a link that reaches no one is withdrawn",async()=>{
   const added=(await store.query("telehealthVisitLinks",[["appointment","va1"]])).filter(x=>!before.has(x.createdAt+x.expiresAt));
   assert.equal(added.length,1);assert.equal(added[0].revoked,"unsent");
 });
+test("valid long-visit checks do not exhaust public form or DOB attempts; incorrect DOB is still locked",async()=>{
+ const token=await makeLink("va1"),ip="10.11.12.13";
+ for(let i=0;i<75;i++){
+  const result=await checkVisitLink({link:token,dob:pat.dob},ip,i%2?"check":"status");
+  assert.equal(result.appointment,"va1");
+ }
+ assert.equal((await checkVisitLink({link:token,dob:pat.dob},ip,"join")).appointment,"va1");
+ const bad=await makeLink("va2");
+ for(let i=0;i<5;i++)await assert.rejects(checkVisitLink({link:bad,dob:"1900-01-01"},ip,"check"),{status:403});
+ await assert.rejects(checkVisitLink({link:bad,dob:other.dob},ip,"status"),{status:423});
+});

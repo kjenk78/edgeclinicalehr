@@ -51,11 +51,13 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   // Chart group may be named Documents or Records; use known chart navigation state.
   await page.evaluate(()=>{chartTab="Documents";chartSub="";render()});
   await page.getByRole("button",{name:"Scan document",exact:true}).waitFor();
-  await page.getByRole("button",{name:"Scan document",exact:true}).click();
+  await page.getByRole("button",{name:"Add scanned file",exact:true}).click();
+  assert.ok(await page.getByRole("dialog",{name:"Add scanned file"}).isVisible());
   await page.locator("#edge-scan-category").waitFor();
   assert.equal(await page.locator("#edge-scan-category").inputValue(),"");
   await page.waitForFunction(()=>document.getElementById("edge-scan-message")?.textContent.includes("Choose the document type"));
   assert.ok(await page.locator("#edge-scan-pick").isDisabled());
+  assert.ok(!(await page.locator("#edge-scan-connect").isVisible()));
   const categories=await page.locator("#edge-scan-category option").allTextContents();
   assert.equal(categories.length,10);assert.ok(categories.includes("Referral Document"));
   await page.locator("#edge-scan-category").selectOption("Referral Document");
