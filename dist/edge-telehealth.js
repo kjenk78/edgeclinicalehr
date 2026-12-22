@@ -45,7 +45,7 @@ window.EdgeVideo=(()=>{
   function label(dest){const t=dest.querySelector(":scope>span");if(t)t.hidden=!!dest.querySelector("video")}
   async function attach(s){
     if(!live(s)||s.busy||s.room)return;
-    if(!s.root.querySelector("[data-video-confirm]").checked){set(s,"Confirm that you are using a fictional test patient.");return}
+    if(!s.root.querySelector("[data-video-confirm]").checked){set(s,"Tick the box to confirm you are in a private place and agree to the video visit.");return}
     s.busy=true;s.root.querySelector("[data-video-connect]").disabled=true;
     try{
       set(s,"Checking appointment access…");
@@ -123,7 +123,7 @@ window.EdgeVideo=(()=>{
       '<div class="edge-video-remote" data-video-remote><span>Remote participant</span></div>'+
       '<div class="edge-video-local" data-video-local><span>Your camera (off until enabled)</span></div>'+
       '<p class="th-explainer" role="status" aria-live="polite" data-video-status>Ready to check access.</p>'+
-      '<div data-video-preflight><label class="check"><input type="checkbox" data-video-confirm> This is a fictional-data test; no real clinical information.</label><button type="button" class="btn primary" data-video-connect>'+ (opts.role==="clinician"?"Open test room":"Join test room")+'</button></div>'+
+      '<div data-video-preflight><label class="check"><input type="checkbox" data-video-confirm> I am in a private place and agree to this video visit.</label><button type="button" class="btn primary" data-video-connect>'+ (opts.role==="clinician"?"Open test room":"Join test room")+'</button></div>'+
       '<div class="th-controls" data-video-controls hidden><button type="button" class="btn small" data-video-camera aria-pressed="false">Camera on</button><button type="button" class="btn small" data-video-mic aria-pressed="false">Unmute</button><button type="button" class="btn small" data-video-audio hidden>Enable sound</button></div>'+
       '<div class="th-controls"><button type="button" class="btn small danger" data-video-end hidden>End test room</button><button type="button" class="btn small" data-video-leave>Leave panel</button></div>'+
       '<p class="th-explainer">No recording, transcription or clinical billing. Confirm identity and applicable consent separately before any future clinical use.</p>';
