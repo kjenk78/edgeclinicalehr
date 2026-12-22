@@ -1,0 +1,33 @@
+name: Windows Scan Manager build and smoke test
+on:
+  pull_request:
+    paths:
+      - 'connector/native/**'
+      - '.github/workflows/windows-scan-manager.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-installer:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Inno Setup tool
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) { throw 'Inno Setup is not installed on this runner.' }
+      - name: Build and run protocol self-test
+        shell: pwsh
+        run: ./connector/native/build-windows.ps1
+      - name: Test per-user installation and uninstall
+        shell: pwsh
+        run: ./connector/native/test-install.ps1
+      - name: Upload unsigned fictional-data test installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: EdgeClinical-Scan-Manager-unsigned-test
+          path: connector/native/artifacts/EdgeClinical_Scan_Manager_Setup.exe
+          if-no-files-found: error
+          retention-days: 7
