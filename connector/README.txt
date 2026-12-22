@@ -1,3 +1,5 @@
+LEGACY SOURCE PACKAGE — DO NOT DISTRIBUTE FOR CLINICAL INSTALLATION
+
 EdgeClinical Scan Manager 1.1.0 — update 2026.12.20.2, Windows 11
 ================================================================
 Scans paper documents, IDs and insurance cards straight into a patient's
@@ -7,8 +9,7 @@ elevation, network listener or background document capture.
 
 Install or upgrade:
 1. Exit any older Scan Manager from the Windows notification area.
-2. Right-click the ZIP > Properties > tick Unblock > OK. Extract the
-   complete ZIP and run Setup.cmd as the workstation user. This opens the setup
+2. For historical reference: this ZIP used Setup.cmd. Do not run it without IT review and approval; use the signed native installer instead. This opens the setup
    confirmation, installs the per-user protocol/Start menu shortcut and
    launches Scan Manager. Windows policy still applies.
 3. In Scan Manager, Refresh to discover WIA scanners, choose a default
@@ -41,9 +42,7 @@ Scanning:
 8. To uninstall, exit the tray app and run the installed Uninstall.ps1.
    Delete any leftover files in the ScanInbox folder.
 
-If Windows says "running scripts is disabled on this system", open
-PowerShell and run:  Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-then run Setup.cmd again.
+This is the legacy source package, retired from the EHR download route. Do not alter PowerShell execution policy or unblock scripts to install it. Use the approved signed native setup when available; see connector/native/RELEASE.md.
 
 Device preferences remain on the individual Windows user profile, NOT on
 the EHR server. The native job carries only a random UUID and page limit.

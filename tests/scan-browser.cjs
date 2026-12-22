@@ -13,6 +13,38 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
  try{
   const page=await browser.newPage({viewport:{width:1280,height:950}});page.on("pageerror",e=>console.error("PAGE",e.message));
   await page.addInitScript(()=>sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:scan-test@example.invalid",refreshToken:"",exp:Date.now()+3600000})));
+  // Emulate only the local directory/protocol boundary with synthetic JPEGs;
+  // the real EHR browser, document preview and API remain under test.
+  await page.addInitScript(()=>{
+    const files=new Map([
+      ["edgeclinical-connector.json",new File([JSON.stringify({connector:"EdgeClinical Scan Connector",version:2,managerVersion:"2.0.0"})],"edgeclinical-connector.json",{type:"application/json"})],
+      ["unrelated.txt",new File(["synthetic sentinel"],"unrelated.txt",{type:"text/plain"})]
+    ]);
+    function missing(){return new DOMException("Missing test file","NotFoundError")}
+    window.showDirectoryPicker=async()=>({
+      name:"ScanInbox",
+      async getFileHandle(name,{create=false}={}){
+        if(!files.has(name)&&!create)throw missing();
+        return {
+          async getFile(){if(!files.has(name))throw missing();return files.get(name)},
+          async createWritable(){let value="";return {async write(v){value=v},async close(){files.set(name,new File([value],name,{type:"text/plain"}))}}}
+        };
+      },
+      async removeEntry(name){if(!files.delete(name))throw missing()}
+    });
+    window.scanFixture={
+      names:()=>Array.from(files.keys()),
+      text:async(name)=>await files.get(name).text(),
+      putText:(name,value)=>files.set(name,new File([value],name,{type:"application/json"})),
+      async putPage(name,number){
+        const canvas=document.createElement("canvas");canvas.width=480;canvas.height=320;
+        const g=canvas.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,480,320);
+        g.fillStyle="#174b65";g.font="22px sans-serif";g.fillText("FICTIONAL TEST PAGE "+number,15,80);
+        const image=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.9));
+        files.set(name,new File([image],name,{type:"image/jpeg"}));
+      }
+    };
+  });
   await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
   await page.locator('[data-action="nav:patients"]').click();
   await page.locator('[data-action="openchart:scan-patient"]').first().click();
@@ -42,10 +74,63 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
   await page.getByRole("button",{name:"Scan ID",exact:true}).click();
   assert.equal(await page.locator("#edge-scan-category").inputValue(),"Identification");
   assert.ok(await page.locator("#edge-scan-category").isDisabled());
-  await page.getByRole("button",{name:"Close",exact:true}).last().click();
+  // Use actual chart commands and the v2 request/manifest protocol for an ID batch.
+  await page.locator("#edge-scan-connect").click();
+  await page.waitForFunction(()=>!document.getElementById("edge-scan-start").disabled);
+  async function request(){
+    await page.locator("#edge-scan-start").click();
+    const link=page.getByRole("link",{name:"Open scanner",exact:true});
+    await link.waitFor();
+    const href=await link.getAttribute("href");
+    assert.match(href,/^edgeclinical-scan:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    const prefix="scan-"+href.slice("edgeclinical-scan:".length);
+    assert.deepEqual(JSON.parse(await page.evaluate(prefix=>window.scanFixture.text(prefix+".request"),prefix)),{v:2,remaining:6});
+    return prefix;
+  }
+  async function cleaned(){
+    await page.waitForFunction(()=>window.scanFixture.names().length===2);
+    assert.deepEqual((await page.evaluate(()=>window.scanFixture.names())).sort(),["edgeclinical-connector.json","unrelated.txt"]);
+  }
+  let prefix=await request();
+  // Simulated native output, published only after the full batch.
+  await page.evaluate(async(prefix)=>{
+    await window.scanFixture.putPage(prefix+"-1.jpg",1);
+    await window.scanFixture.putPage(prefix+"-2.jpg",2);
+    window.scanFixture.putText(prefix+".json",JSON.stringify({v:2,count:2}));
+  },prefix);
+  await page.getByAltText("Scanned page 2").waitFor();
+  await cleaned();
+  assert.ok(await page.locator("#edge-scan-save").isDisabled());
+  await page.locator("#edge-scan-confirm").check();
+  await page.locator("#edge-scan-save").click();
+  await page.getByText("Final file to save").waitFor();
+  assert.ok(await page.locator("#edge-scan-save").isDisabled());
+  await page.locator("#edge-scan-confirm").check();
+  await page.locator("#edge-scan-save").click();
+  await page.getByText(/Identification scan/).waitFor();
+  const docs=async()=> (await (await fetch(base+"/api/scans/list?"+new URLSearchParams({clinic,patient:"scan-patient"}),{headers:auth})).json()).docs;
+  const saved=(await docs()).find(d=>d.category==="Identification");
+  assert.ok(saved);assert.equal(saved.type,"application/pdf");assert.equal(saved.source,"Workstation scanner");assert.equal(saved.data,undefined);
+  const downloaded=await (await fetch(base+"/api/scans/file?"+new URLSearchParams({clinic,patient:"scan-patient",id:saved.id}),{headers:auth})).json();
+  assert.match(Buffer.from(downloaded.data,"base64").toString("latin1"),/\/Count 2\b/);
+  // A canceled or incomplete batch never saves to a chart and cleans only job files.
   await page.getByRole("button",{name:"Scan insurance card",exact:true}).click();
   assert.equal(await page.locator("#edge-scan-category").inputValue(),"Insurance Card");
   assert.ok(await page.locator("#edge-scan-category").isDisabled());
-  console.log("PASS: document menu, label gating, preview, final confirmation, server save, ID and insurance presets.");
+  await page.waitForFunction(()=>!document.getElementById("edge-scan-start").disabled);
+  prefix=await request();
+  await page.evaluate(prefix=>window.scanFixture.putText(prefix+".cancel","Canceled"),prefix);
+  await page.getByText(/Scanner canceled or unavailable/).waitFor();await cleaned();
+  assert.ok(await page.locator("#edge-scan-save").isDisabled());
+  prefix=await request();
+  await page.evaluate(async(prefix)=>{
+    await window.scanFixture.putPage(prefix+"-1.jpg",1);
+    window.scanFixture.putText(prefix+".json",JSON.stringify({v:2,count:2}));
+  },prefix);
+  await page.getByText(/A scanner page is missing/).waitFor();await cleaned();
+  assert.equal(await page.getByAltText("Scanned page 1").count(),0);
+  assert.ok(await page.locator("#edge-scan-save").isDisabled());
+  assert.equal((await docs()).length,2);
+  console.log("PASS: labels, file upload, v2 request-bound two-page capture, final PDF confirmation, chart save, cancellation, incomplete-batch rollback and local cleanup. Hardware was simulated.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

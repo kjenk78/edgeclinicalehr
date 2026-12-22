@@ -1,0 +1,72 @@
+name: Windows Scan Manager build and smoke test
+on:
+  pull_request:
+    paths:
+      - 'connector/native/**'
+      - 'dist/edge-scan.js'
+      - 'tests/scan-browser.cjs'
+      - 'lib/scan.mjs'
+      - 'lib/scan-installer.mjs'
+      - '.github/workflows/windows-scan-manager.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-installer:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Inno Setup tool
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) { throw 'Inno Setup is not installed on this runner.' }
+      - name: Build and run protocol self-test
+        shell: pwsh
+        run: ./connector/native/build-windows.ps1
+      - name: Reject unsigned setup at release verification
+        shell: pwsh
+        run: |
+          $rejected = $false
+          try {
+            & ./connector/native/verify-release.ps1 -Path connector/native/artifacts/EdgeClinical_Scan_Manager_Setup.exe -ExpectedPublisherSubject 'CN=Fictional Test Publisher'
+          } catch {
+            if ($_.Exception.Message -notmatch 'Signature is not valid') { throw }
+            $rejected = $true
+          }
+          if (!$rejected) { throw 'Unsigned artifact was not rejected.' }
+      - name: Test per-user installation and uninstall
+        shell: pwsh
+        run: ./connector/native/test-install.ps1
+      - name: Upload unsigned fictional-data test installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: EdgeClinical-Scan-Manager-unsigned-test
+          path: connector/native/artifacts/EdgeClinical_Scan_Manager_Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  scan-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise scanner handoff and review with fictional records
+        shell: bash
+        run: |
+          set -euo pipefail
+          EDGE_STORE=memory EDGE_AUTH=mock OWNER_EMAIL=scan-test@example.invalid EDGE_SCAN_PILOT=1 PORT=18888 node server.mjs > /tmp/scan-ci-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat /tmp/scan-ci-server.log' EXIT
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:18888/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18888/health >/dev/null
+          node tests/scan-browser.cjs
