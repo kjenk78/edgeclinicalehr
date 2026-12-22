@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
@@ -132,6 +132,7 @@ async function handleApi(req, path) {
   if (path === "/api/public-sign/followup" && req.method === "POST") return followupViaLink(await readBody(req, 16384), clientIp);
   if (path === "/api/public-login/info" && req.method === "POST") return publicLoginInfo(await readBody(req, 2048), clientIp);
   if (path === "/api/public-book/info" && req.method === "POST") return publicBookInfo(await readBody(req, 4096), clientIp);
+  if (path === "/api/public-book/register" && req.method === "POST") return publicRegister(await readBody(req, 8192), clientIp);
   if (path === "/api/public-book/book" && req.method === "POST") return publicBook(await readBody(req, 8192), clientIp);
   if (path === "/api/public-sign/photo-id" && req.method === "POST") return photoIdViaLink(await readBody(req, 700000), clientIp);
   if (path === "/api/public-sign/intake" && req.method === "POST") return intakeViaLink(await readBody(req, 60000), clientIp);
@@ -216,7 +217,7 @@ const server = http.createServer(async (request, response) => {
     return send(405, Buffer.from("Method not allowed\n"), undefined, { "Allow": "GET, HEAD" });
   }
   // Serve only the explicitly-listed files. No arbitrary filesystem access.
-  const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : path.startsWith("/book/") && path.length < 120 ? assets.get("/book") : assets.get(path);
+  const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : (path.startsWith("/book/") || path.startsWith("/register/")) && path.length < 120 ? assets.get("/book") : assets.get(path);
   if (!entry) return send(404, Buffer.from("Not found\n"));
   send(200, entry.body, entry.contentType, { ...(entry.private ? { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy":"no-referrer" } : {}), ...(entry.cache ? { "Cache-Control": "public, max-age=2592000, immutable" } : {}) });
 });

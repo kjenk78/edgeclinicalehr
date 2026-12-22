@@ -40,3 +40,4 @@ jobs:
       - run: node tests/inventory-pricing-cost-browser.cjs
       - run: node tests/vial-preparation-browser.cjs
       - run: node tests/appointment-registration-browser.cjs
+      - run: node tests/self-registration-browser.cjs
