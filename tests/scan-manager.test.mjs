@@ -31,3 +31,16 @@ test('source package and chart use version 2 bridge without execution policy byp
   assert.doesNotMatch([install,native,manager,setup,common].join('\n'),/-ExecutionPolicy\s+Bypass/i);
   assert.doesNotMatch(manager,/HttpListener|Start-BitsTransfer|Invoke-WebRequest/i);
 });
+
+test("folder cancellation is explained without exposing browser errors; manual scanning remains available",()=>{
+ const scan=window.EdgeScan;
+ assert.match(scan.folderProblem({name:"AbortError",message:"raw error"}),/selection canceled/);
+ assert.doesNotMatch(scan.folderProblem({name:"AbortError",message:"raw error"}),/raw error/);
+ assert.match(scan.folderProblem({name:"NotFoundError"}),/missing the Scan Manager marker/);
+ assert.match(scan.folderProblem({name:"NotAllowedError"}),/did not grant folder access/);
+ window.EDGE_SCAN_INSTALLER_STATUS="approval-required";assert.match(scan.installerMessage(),/signed release/);
+ window.EDGE_SCAN_INSTALLER_STATUS="package-missing";assert.match(scan.installerMessage(),/missing/);
+ window.EDGE_SCAN_INSTALLER_STATUS="verification-failed";assert.match(scan.installerMessage(),/blocked/);
+ const html=read("dist/workspace.html"),js=read("dist/edge-scan.js");
+ assert.match(html,/scanfile:"\+p.id/);assert.match(js,/Scan without an installer/);assert.match(js,/No Scan Manager installation is needed/);
+});

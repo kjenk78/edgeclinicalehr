@@ -9,7 +9,7 @@ const {loadDb,saveRecords}=await import("../lib/api.mjs");
 const clinic={id:"test-clinic",name:"Fictional Clinic",scheduling:{timezone:"America/Chicago"}};
 const staff={id:"s1",clinic:clinic.id,role:"Clinician",name:"Fictional Clinician"};
 const pat={id:"p1",clinic:clinic.id,name:"Fictional Patient",portalAccess:{status:"Enabled"}};
-const appt={id:"a1",clinic:clinic.id,patient:pat.id,provider:staff.name,date:"2026-12-20",time:"10:00",duration:30,mode:"Telehealth",status:"Scheduled"};
+const appt={id:"fictional-primary-video-appointment",clinic:clinic.id,patient:pat.id,provider:staff.name,date:"2026-12-20",time:"10:00",duration:30,mode:"Telehealth",status:"Scheduled"};
 const now=Date.parse("2026-12-20T16:00:00Z");
 const provider={uid:"test-provider",kind:"staff",role:"Clinician",recordId:staff.id,clinic:clinic.id};
 const patient={uid:"test-patient",kind:"patient",role:"Patient",recordId:pat.id,clinic:clinic.id};
@@ -33,7 +33,7 @@ const fetch=async (url,req)=>{
   return {ok:true,json:async()=>({name:b.name||b.room})};
 };
 const opts={env,now,sdkAvailable:true,fetch};
-const api=(me,action,body={appointment:"a1",confirm:true},overrides={})=>telehealthApi(me,"POST",action,body,{...opts,...overrides});
+const api=(me,action,body={appointment:"fictional-primary-video-appointment",confirm:true},overrides={})=>telehealthApi(me,"POST",action,body,{...opts,...overrides});
 
 test("pilot disabled without explicit flag, SDK, allowlists, wss and adequately long secret",async()=>{
   for(const [e,sdk] of [[{},true],[env,false],[{...env,EDGE_LIVEKIT_URL:"http://example.invalid"},true],[{...env,EDGE_TELEHEALTH_TEST_PATIENTS:""},true],[{...env,EDGE_LIVEKIT_SECRET:"short"},true],[{...env,EDGE_LIVEKIT_URL:"wss://video.example.invalid/other"},true]])assert.equal(pilotConfig(e,sdk),null);
@@ -45,8 +45,8 @@ test("access is appointment, clinic, provider, test patient, date, role and stat
   for(const me of [admin,{...provider,recordId:"s9"},{...provider,role:"Nurse"},{...provider,clinic:"other-clinic"},{...patient,recordId:"p2"}])
     await assert.rejects(api(me,"start"),e=>[403,404].includes(e.status));
   for(const id of ["in-person","cancelled","future","other-patient","nonexistent"])await assert.rejects(api(provider,"start",{appointment:id,confirm:true}),e=>[403,404].includes(e.status));
-  await assert.rejects(api(provider,"start",{appointment:"a1",confirm:true,room:"attacker"}),{status:400});
-  await assert.rejects(api(provider,"start",{appointment:"a1",confirm:false}),{status:400});
+  await assert.rejects(api(provider,"start",{appointment:"fictional-primary-video-appointment",confirm:true,room:"attacker"}),{status:400});
+  await assert.rejects(api(provider,"start",{appointment:"fictional-primary-video-appointment",confirm:false}),{status:400});
   await assert.rejects(api(patient,"start"),{status:403});
   await assert.rejects(api(patient,"join"),{status:409});
   await assert.rejects(api(provider,"start",undefined,{now:Date.parse("2026-12-20T14:00:00Z")}),{status:403});

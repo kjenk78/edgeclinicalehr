@@ -9,7 +9,7 @@ import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaul
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
-import { approvedScanInstaller } from "./lib/scan-installer.mjs";
+import { approvedScanInstaller, scanInstallerReadiness } from "./lib/scan-installer.mjs";
 import { migrationSourceApi } from "./lib/migration-source.mjs";
 import { csmdApi } from "./lib/csmd.mjs";
 import { csmdQueryApi } from "./lib/csmd-query.mjs";
@@ -18,7 +18,7 @@ import { clinicIdentifiersApi } from "./lib/clinic-identifiers.mjs";
 import { bulkApi } from "./lib/bulk-inventory.mjs";
 import { inventoryCostApi } from "./lib/inventory-acquisition-cost.mjs";
 import { inventoryApi } from "./lib/inventory-audit.mjs";
-import { telehealthApi, pilotConfig, patientAllowed } from "./lib/telehealth.mjs";
+import { telehealthApi, pilotConfig, clinicVideoAvailability, adminVideoClinics, telehealthSettingsApi } from "./lib/telehealth.mjs";
 import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
@@ -31,8 +31,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 const file = name => readFileSync(new URL("./dist/" + name, import.meta.url));
 const asset = (name, contentType) => ({ body: file(name), contentType });
 const HTML = "text/html; charset=utf-8", JS = "text/javascript; charset=utf-8";
-const approvedInstaller = approvedScanInstaller(new URL("./dist/downloads/EdgeClinical_Scan_Manager_Setup.exe",import.meta.url),process.env.EDGE_SCAN_INSTALLER_SHA256);
-const scanScript = Buffer.concat([Buffer.from("window.EDGE_SCAN_INSTALLER_READY="+Boolean(approvedInstaller)+";\n"),file("edge-scan.js")]);
+const installerPath = new URL("./dist/downloads/EdgeClinical_Scan_Manager_Setup.exe",import.meta.url);
+const approvedInstaller = approvedScanInstaller(installerPath,process.env.EDGE_SCAN_INSTALLER_SHA256);
+const scanScript = Buffer.concat([Buffer.from("window.EDGE_SCAN_INSTALLER_READY="+Boolean(approvedInstaller)+";\nwindow.EDGE_SCAN_INSTALLER_STATUS="+JSON.stringify(scanInstallerReadiness(installerPath,process.env.EDGE_SCAN_INSTALLER_SHA256,approvedInstaller))+";\n"),file("edge-scan.js")]);
 
 // The real workspace is the same app as the demo, but its main script only runs
 // after edge-app.js has loaded the signed-in person's records from the server.
@@ -146,8 +147,8 @@ async function handleApi(req, path) {
   if (path.startsWith("/api/public-visit/") && req.method === "POST") {
     const action = path.slice("/api/public-visit/".length), body = await readBody(req, 2048);
     if (!["open", "status", "join", "check"].includes(action)) throw new HttpError(404, "Not found.");
-    const v = await checkVisitLink(body, clientIp);
-    if (action === "open") { const vc = pilotConfig(process.env, videoSdkAvailable && !isMock); return { ...v.info, video: Boolean(vc && vc.clinics.has(v.me.clinic) && patientAllowed(vc, v.me.recordId)) }; }
+    const v = await checkVisitLink(body, clientIp, action);
+    if (action === "open") { const vc = pilotConfig(process.env, videoSdkAvailable && !isMock); return { ...v.info, video: await clinicVideoAvailability(vc, v.me.clinic, v.me.recordId) }; }
     return telehealthApi(v.me, "POST", action, { appointment: v.appointment, ...(action === "join" ? { confirm: body?.confirm === true } : {}) }, { sdkAvailable: videoSdkAvailable && !isMock });
   }
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
@@ -156,6 +157,7 @@ async function handleApi(req, path) {
   if (path === "/api/admin/delete-patient" && req.method === "POST") return deletePatient(me, await readBody(req, 4096));
   if (path === "/api/default-clinic" && req.method === "POST") return setDefaultClinic(me, await readBody(req, 1024));
   if (path === "/api/clinic-access" && ["GET","POST"].includes(req.method)) { try { return await clinicAccessApi(me, req.method, req.method === "POST" ? await readBody(req, 4096) : null, (ups, who) => saveRecords(who, { upserts: ups })); } catch (e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); } }
+  if (path === "/api/telehealth-settings") return telehealthSettingsApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/telehealth/")) return telehealthApi(me,req.method,path.slice("/api/telehealth/".length),req.method==="POST"?await readBody(req,2048):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/csmd-site/")) { const action=path.slice("/api/csmd-site/".length); return csmdSiteApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="certificate"?5600000:8192):null); }
   if (path === "/api/insurance-billing/eligibility") return eligibilityApi(me,req.method,req.method==="POST"?await readBody(req,1024):null);
@@ -172,10 +174,11 @@ async function handleApi(req, path) {
     if (me.kind !== "patient") runPacketReminders(false).catch(e => console.error("packet sweep", e.message));
     if (me.kind !== "patient") runSmsReminders(false).catch(e => console.error("sms sweep", e.message));
     const vc=pilotConfig(process.env,videoSdkAvailable && !isMock);
-    const telehealthPilot=Boolean(vc && vc.clinics.has(me.clinic) && (me.kind==="staff"||me.kind==="patient"&&patientAllowed(vc,me.recordId)));
+    const telehealthPilot=(me.kind==="staff"||me.kind==="patient")&&await clinicVideoAvailability(vc,me.clinic,me.kind==="patient"?me.recordId:null);
+    const telehealthClinics=await adminVideoClinics(me,vc);
     const clinics = await clinicChoices(me);
     const defaultClinic = me.kind === "staff" && !clinics.some(c => c.id === me.defaultClinic) ? clinics[0]?.id || "" : me.defaultClinic;
-    return { me: { ...me, clinics, defaultClinic }, db: await loadDb(me), telehealthPilot };
+    return { me: { ...me, clinics, defaultClinic }, db: await loadDb(me), telehealthPilot, telehealthClinics };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));

@@ -42,13 +42,20 @@ window.EdgeScan = (() => {
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)||!Number.isInteger(remaining)||remaining<1||remaining>6||!manifest||manifest.v!==2||!Number.isInteger(manifest.count)||manifest.count<1||manifest.count>remaining)throw new Error("Invalid scanner result.");
     return Array.from({length:manifest.count},(_,i)=>"scan-"+id+"-"+(i+1)+".jpg");
   }
+  const folderProblem=e=>{
+    if(e?.name==="AbortError")return "Folder selection canceled. Nothing changed. Use Connect ScanInbox folder again, or add a scanned file instead.";
+    if(e?.name==="NotAllowedError"||e?.name==="SecurityError")return "The browser did not grant folder access. Open the dedicated local ScanInbox in Chrome or Edge, or add a scanned file instead.";
+    if(e?.name==="NotFoundError")return "The selected folder is missing the Scan Manager marker. Open the installed Scan Manager once, then select its ScanInbox. You can add scanned files without it.";
+    return e?.message||"Folder not connected. Use Add scanned file if necessary.";
+  };
+  const installerMessage=()=>({ready:"Approved Windows installer available.", "approval-required":"Windows installer is awaiting a signed release and approval.", "package-missing":"The approved installer package is missing from this deployed revision.", "verification-failed":"The deployed installer did not match its approved verification. Download blocked."}[window.EDGE_SCAN_INSTALLER_STATUS]||"Signed Windows installer pending release approval.");
   const connectionText=ctx=>readyFolder(ctx)?("Inbox connected · "+(folderVersion===2?"Scan Manager (protocol v2)":"legacy connector")):"No inbox connected in this tab.";
-  function managerLink(){return '<a class="btn" href="edgeclinical-scan:settings" id="edge-scan-manager-open">Open Windows Scan Manager</a>'}
+  function managerLink(){return '<a class="btn" href="edgeclinical-scan:settings" id="edge-scan-manager-open">Open installed Windows Scan Manager</a>'}
 
   async function settings(ctx) {
     if(!ctx.valid())return;
-    ctx.modal("Devices & scanners",'<div id="edge-scan-settings"><p>Install EdgeClinical Scan Manager on each Windows workstation with the manufacturer’s WIA driver. Choose a default scanner, test the connection, set a capture mode, and optionally start at Windows sign-in.</p><p class="muted">Native Scan Manager 2.0 · Windows 10/11 · WIA driver and .NET Framework 4.8+</p><div class="heading-actions">'+(window.EDGE_SCAN_INSTALLER_READY?'<a class="btn primary" href="/downloads/EdgeClinical_Scan_Manager_Setup.exe" download>Download Windows installer</a>':'<span class="muted">Signed Windows installer pending release approval.</span>')+managerLink()+'<button class="btn" type="button" id="edge-scan-folder-select">Connect ScanInbox folder</button></div><p class="muted" id="edge-scan-settings-status" role="status">'+connectionText(ctx)+'</p><ol><li>Download the approved signed Windows installer when available, verify the publisher, and double-click it. No PowerShell changes are needed. Test with fictional documents until clinical use is approved.</li><li>Open Windows Scan Manager to select the scanner and preferred mode.</li><li>Connect the dedicated <strong>%LOCALAPPDATA%\\EdgeClinical\\ScanInbox</strong> folder. Reconnect after reloading this browser tab.</li></ol><p>Automatic duplex and multipage capture depends on the WIA driver and must be verified. Use manual batch (including front/back) or a PDF from the manufacturer’s scan utility when needed. The manager never monitors arbitrary folders or scans without an active chart request.</p></div>');
-    $("edge-scan-folder-select").onclick=async()=>{try{await chooseFolder(ctx);msg("edge-scan-settings-status",connectionText(ctx))}catch(e){msg("edge-scan-settings-status",e.message||"Folder not connected.")}};
+    ctx.modal("Devices & scanners",'<div id="edge-scan-settings"><div class="settings-card" style="margin-bottom:14px"><h3>Scan without an installer</h3><p>Use your existing Brother or other manufacturer’s scanning app (or Windows Scan), save a PDF, JPEG or PNG to a private folder, then open the patient’s Documents and choose <strong>Add scanned file</strong>. Select the document type and verify the preview before saving. No ScanInbox connection is required.</p><button class="btn primary" type="button" data-action="nav:patients">Open patient directory</button></div><h3>Optional direct scanner connection</h3><p>Native Scan Manager 2.0 · Windows 10/11 · WIA driver and .NET Framework 4.8+</p><p role="status" class="muted">'+h(installerMessage())+'</p><div class="heading-actions">'+(window.EDGE_SCAN_INSTALLER_READY?'<a class="btn" href="/downloads/EdgeClinical_Scan_Manager_Setup.exe" download>Download Windows installer</a>':'')+managerLink()+'<button class="btn" type="button" id="edge-scan-folder-select">Connect ScanInbox folder</button></div><p class="muted" id="edge-scan-settings-status" role="status">'+connectionText(ctx)+'</p><ol><li>Install the approved signed manager when available, or use the no-install workflow above.</li><li>Open the installed manager, choose your scanner, test the connection and save.</li><li>In the folder chooser, paste <code>%LOCALAPPDATA%\\EdgeClinical\\ScanInbox</code> into the address bar, press Enter, then select the folder. Only the local dedicated ScanInbox is supported.</li></ol><p>Reconnect after refreshing the browser. Verify automatic duplex and multipage support with fictional documents first. Do not use a shared or synced folder.</p></div>');
+    $("edge-scan-folder-select").onclick=async()=>{const b=$("edge-scan-folder-select");b.disabled=true;try{await chooseFolder(ctx);msg("edge-scan-settings-status",connectionText(ctx))}catch(e){msg("edge-scan-settings-status",folderProblem(e))}finally{b.disabled=false}};
     try{const info=await status();if(!info.enabled)msg("edge-scan-settings-status","Scanning is turned off on the server. Documents can\u2019t be saved yet.")}catch(e){msg("edge-scan-settings-status",e.message)}
   }
   function list(ctx,filter) {
@@ -73,21 +80,21 @@ window.EdgeScan = (() => {
     });
     return '<div id="'+containerId+'" data-patient="'+h(ctx.patient)+'" data-clinic="'+h(ctx.clinic)+'" aria-live="polite"><small class="muted">Loading scanned documents…</small></div>';
   }
-  function open(ctx,preset="") {
+  function open(ctx,preset="",mode="scanner") {
     if(!ctx.valid())return;
     if(active)cleanup(active);
-    const s={id:crypto.randomUUID(),saveId:crypto.randomUUID(),ctx,category:preset,fixedCategory:preset,files:[],urls:[],source:"File capture",busy:false,enabled:false};
+    const s={id:crypto.randomUUID(),saveId:crypto.randomUUID(),ctx,category:preset,fixedCategory:preset,files:[],urls:[],source:"File capture",busy:false,enabled:false,manual:mode==="file"};
     active=s;
-    ctx.modal(preset?"Scan "+preset:"Scan document",
+    ctx.modal(s.manual?"Add scanned file":preset?"Scan "+preset:"Scan document",
       '<div id="edge-scan-modal" data-session="'+s.id+'"><div class="settings-card" style="margin-bottom:12px"><strong>'+h(ctx.name)+'</strong><div class="muted">'+(ctx.inventory?h(ctx.clinicName)+' · clinic inventory file, not a patient chart':'DOB '+h(ctx.dob||"Not recorded")+' · Patient ID '+h(ctx.patient)+' · '+h(ctx.clinicName))+'</div></div>'+
       '<label class="field"><span>Document type</span><select id="edge-scan-category" '+(preset?'disabled':'required')+'><option value="">Select document type</option>'+ctx.labels.map(v=>'<option '+(v===preset?"selected":"")+'>'+h(v)+'</option>').join("")+'</select></label>'+(ctx.inventory?'<label class="field" style="margin-top:10px"><span>Reference (PO, invoice, order form or tracking number)</span><input id="edge-scan-ref" maxlength="80" placeholder="e.g. PO 10482 or invoice INV-5531"></label>':'')+
-      '<div class="heading-actions" style="margin:12px 0"><button type="button" class="btn" id="edge-scan-connect">Connect scanner folder</button>'+managerLink()+'<button type="button" class="btn primary" id="edge-scan-start" disabled>Scan page</button><button type="button" class="btn" id="edge-scan-pick" disabled>Add scanned file</button></div>'+
+      '<div class="heading-actions" style="margin:12px 0"><button type="button" class="btn '+(s.manual?'primary':'')+'" id="edge-scan-pick" disabled>Add scanned file</button><span class="heading-actions" '+(s.manual?'style="display:none"':'')+'><button type="button" class="btn" id="edge-scan-connect">Connect scanner folder</button>'+managerLink()+'<button type="button" class="btn primary" id="edge-scan-start" disabled>Scan page</button></span></div>'+(s.manual?'<p class="muted">Use a PDF or image from your existing scanner app. Select the document type, then add the file. No Scan Manager installation is needed.</p>':"")+
       '<input type="file" id="edge-scan-input" accept=".pdf,.jpg,.jpeg,.png" hidden multiple><p class="muted" id="edge-scan-message" role="status">Checking availability…</p><div id="edge-scan-preview" style="display:grid;gap:8px"></div>'+
       '<label class="check" style="margin:12px 0"><input type="checkbox" id="edge-scan-confirm"> '+(ctx.inventory?'I verified the document type, reference and all pages.':'I verified the correct patient, document type and all pages.')+'</label><button type="button" id="edge-scan-save" class="btn primary" disabled>'+(ctx.inventory?'Save to inventory documents':'Save to patient documents')+'</button></div>',"","Close",true);
     const category=$("edge-scan-category");
     category.onchange=()=>{s.category=category.value;s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;refresh(s)};
     $("edge-scan-confirm").onchange=()=>refresh(s);
-    $("edge-scan-connect").onclick=async()=>{try{await chooseFolder(ctx);if(usable(s))msg("edge-scan-message","Inbox connected. Place the document on the scanner and select Scan.")}catch(e){if(usable(s))msg("edge-scan-message",e.message)}finally{refresh(s)}};
+    $("edge-scan-connect").onclick=async()=>{try{await chooseFolder(ctx);if(usable(s))msg("edge-scan-message","Inbox connected. Place the document on the scanner and select Scan.")}catch(e){if(usable(s))msg("edge-scan-message",folderProblem(e))}finally{refresh(s)}};
     $("edge-scan-pick").onclick=()=>$("edge-scan-input").click();
     $("edge-scan-input").onchange=async e=>{try{if(!usable(s)||!s.category||!s.enabled)return;const files=[...e.currentTarget.files];if(s.files.length+files.length>6)throw new Error("Select at most six pages per scan.");for(const f of files)await addFile(s,f,"Scan to folder");}catch(e){if(usable(s))msg("edge-scan-message",e.message)}finally{if(usable(s))$("edge-scan-input").value="";refresh(s)}};
     $("edge-scan-start").onclick=()=>capture(s);
@@ -236,5 +243,5 @@ window.EdgeScan = (() => {
     }catch(e){if(usable(s))msg("edge-scan-message",e.message||"Scan was not saved.")}
     finally{s.busy=false;refresh(s)}
   }
-  return {open:(ctx,preset)=>open({...ctx,preset},preset),settings,list,closeScan,batchPages};
+  return {open:(ctx,preset,mode)=>open({...ctx,preset},preset,mode),settings,list,closeScan,batchPages,installerMessage,folderProblem};
 })();

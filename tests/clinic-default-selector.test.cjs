@@ -39,7 +39,7 @@ test('default endpoint checks staff memberships and rejects suspended assignment
 function client(){
  const db={clinics:[clinic('c1','Suspended'),clinic('c2'),clinic('c3')],staff:[],audit:[]},storage=new Map(),calls=[],me={kind:'admin',defaultClinic:'c3'};
  const ctx=vm.createContext({db,clinicId:'c2',page:'settings',role:'Administrator',assignedLogin:null,staffPreviewId:'',external:false,sessionBlocked:()=>db.clinics.find(c=>c.id===ctx.clinicId)?.access.status==='Suspended',orgAdmin:()=>ctx.role==='Administrator'&&!ctx.assignedLogin,window:{EDGE_REAL:{me,clinics:[]}},sessionStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},esc:s=>String(s),select:(label,n,options,val)=>JSON.stringify({options,val}),modal:(...a)=>calls.push(a),close:()=>{},render:()=>{},toast:x=>calls.push(x),EdgeAuth:{api:async(url,opts)=>{let d=JSON.parse(opts.body);calls.push({url,d});return {defaultClinic:d.clinic}}},zoneLabels:{'America/Chicago':'Central'},badge:s=>'<span>'+s+'</span>',btn:(l,a)=>'<button data-action="'+a+'">'+l+'</button>',clinicIdentifiersButton:c=>'<button>NPI</button>',csmdSiteButton:c=>'<button>CSMD</button>',topName:()=> 'Demo Admin',panel:(t,s,a,b)=>b,empty:s=>s});
- vm.runInContext(segment(workspace,'function activeClinics()','// Organization administrator: link')+'\n'+segment(workspace,'function clinicCard(','function settings()'),ctx);
+ vm.runInContext(segment(workspace,'function activeClinics()','// Organization administrator: link')+'\n'+segment(workspace,'function clinicCard(','function settings()')+'\n'+segment(workspace,'function telehealthSettingsButton(','async function openTelehealthSettings'),ctx);
  return {ctx,db,storage,calls,me};
 }
 test('administrator selector hides suspended site, includes default action and preserves current selection independent of default',async()=>{
@@ -61,7 +61,7 @@ test('suspended saved preference falls back to active site; all suspended expose
 test('compact table is admin-only, active sites retain actions; subadministrator card is scoped and read-only',()=>{
  const {ctx,db}=client(),html=ctx.compactClinicSettings();
  assert.match(html,/clinic-compact-table/);assert.doesNotMatch(html,/clinic c1/);assert.match(html,/clinic c2/);assert.match(html,/clinic c3/);
- assert.match(html,/editclinic:c2/);assert.match(html,/NPI/);assert.match(html,/CSMD/);assert.match(html,/providerrole:me/);
+ assert.match(html,/editclinic:c2/);assert.match(html,/NPI/);assert.match(html,/CSMD/);assert.match(html,/telehealthsettings:c2/);assert.match(html,/providerrole:me/);
  ctx.role='Subadministrator';ctx.assignedLogin={clinic:'c2'};ctx.window.EDGE_REAL={me:{kind:'staff',defaultClinic:'c2'},clinics:[{id:'c2',name:'Fictional clinic c2'}]};
  const card=ctx.clinicCard(db.clinics[1]);assert.match(card,/settings-card/);assert.match(card,/clinic c2/);assert.doesNotMatch(card,/clinic c3|editclinic|CSMD|NPI/);
  assert.doesNotMatch(ctx.clinicSwitcherMarkup(),/clinic c1|clinic c3|Set default clinic/);
