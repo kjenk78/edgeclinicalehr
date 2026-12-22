@@ -11,7 +11,7 @@ function func(name){
 }
 const escapeHtml=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function runtime(){
-  const h={PN,window:{PN},rmObjectivePsy:(n,pt)=>pt,rmText:()=>"",esc:escapeHtml,icon:()=>"",fmtDate:x=>x??"",printBody:f=>f.body,
+  const h={PN,window:{PN},C:()=>({name:"Test clinic"}),rmObjectivePsy:(n,pt)=>pt,rmText:()=>"",esc:escapeHtml,icon:()=>"",fmtDate:x=>x??"",printBody:f=>f.body,
     printMedSection:()=>'<section class="doc-section">Medication snapshot</section>',printVaccineSection:()=>"",printRxSection:()=>"",printDispenseSection:()=>"",printOrderSection:()=>"",
     signatureCard:s=>'<div class="signature-card">'+escapeHtml(s.name)+'</div>',pendingSupervision:()=>false,needsReviewRouting:()=>false,canSeeSupervision:()=>false,noteStatus:()=>"Locked · completed",
     freezeBody:()=>{throw Error("A frozen note must not be rebuilt")},psyFam:n=>PN.TEMPLATES[n.psy.tpl].family,
@@ -19,7 +19,7 @@ function runtime(){
     noteVitalsText:()=>"",historicalVitalsText:()=>"",physicalText:()=>"",mseText:()=>"",screeningText:()=>"",dataReviewedText:()=>"",wlText:()=>"",problemPlanText:()=>"",noteTpl:()=>null,notePlanOrdersText:()=>"",followUpText:()=>""};
   vm.createContext(h);
   const a=src.indexOf("const NOTE_SUBHEADS="),b=src.indexOf("\nfunction noteDocument",a);
-  vm.runInContext(src.slice(a,b)+"\n"+func("noteDocument")+"\n"+src.slice(src.indexOf("function buildText("),src.indexOf("\n// ---- Guided documentation",src.indexOf("function buildText("))),h);
+  vm.runInContext(src.slice(a,b)+"\n"+func("docLogo")+"\n"+func("noteDocument")+"\n"+src.slice(src.indexOf("function buildText("),src.indexOf("\n// ---- Guided documentation",src.indexOf("function buildText("))),h);
   return h;
 }
 const visit=t=>PN.TEMPLATES[t].sections.find(s=>s.id==="enc").items.find(i=>i[1]==="visit")[3];
