@@ -42,7 +42,7 @@ window.EdgeScan = (() => {
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)||!Number.isInteger(remaining)||remaining<1||remaining>6||!manifest||manifest.v!==2||!Number.isInteger(manifest.count)||manifest.count<1||manifest.count>remaining)throw new Error("Invalid scanner result.");
     return Array.from({length:manifest.count},(_,i)=>"scan-"+id+"-"+(i+1)+".jpg");
   }
-  const connectionText=ctx=>readyFolder(ctx)?("Inbox connected · "+(folderVersion===2?"Scan Manager 1.1":"legacy connector")):"No inbox connected in this tab.";
+  const connectionText=ctx=>readyFolder(ctx)?("Inbox connected · "+(folderVersion===2?"Scan Manager (protocol v2)":"legacy connector")):"No inbox connected in this tab.";
   function managerLink(){return '<a class="btn" href="edgeclinical-scan:settings" id="edge-scan-manager-open">Open Windows Scan Manager</a>'}
 
   async function settings(ctx) {
