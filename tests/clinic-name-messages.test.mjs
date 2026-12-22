@@ -38,3 +38,11 @@ test("texts start with the clinic name",async()=>{
  assert.ok(smsOutbox.length);await runSmsReminders(true);
  for(const t of smsOutbox)assert.ok(t.body.startsWith(site+": "),t.body);
 });
+test("a short message name replaces the full clinic name for patients",async()=>{
+ const full="Riverside Test Prescription Weight Loss",short="Riverside Test Nashville";
+ await store.commit([rec("clinics",{id:"c1",name:full,messageName:short,phone:"6155550199",sms:{reminders:true,hoursBefore:48}}),rec("appointments",{id:"a2",clinic:"c1",patient:"p1",date:soon,time:"13:00",status:"Scheduled",type:"Follow-up",mode:"In person"}),rec("signRequests",{id:"sr2",clinic:"c1",patient:"p1",formId:"f2",title:"Test form",status:"Pending"})]);
+ smsOutbox.length=0;await createSignLink(me,{patient:"p1",sms:true,email:true});await runSmsReminders(true);
+ assert.ok(smsOutbox.length);for(const t of smsOutbox){assert.ok(t.body.startsWith(short+": "),t.body);assert.ok(!t.body.includes(full))}
+ await invite(me,{kind:"patient",email:"pt@example.invalid",recordId:"p1"});
+ const m=last("pt@example.invalid");assert.equal(m.fromName,short);assert.ok(!(m.subject+m.text+m.html).includes(full));
+});

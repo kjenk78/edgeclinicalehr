@@ -24,6 +24,12 @@ const base="http://localhost:18891";
     const errors=[];page.on("response",async r=>{if(r.status()>=400&&r.url().includes("/api/"))errors.push(r.status()+" "+(await r.text()).slice(0,200))});page.on("pageerror",e=>errors.push(e.message));
     await page.addInitScript(()=>sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:admin@example.invalid",refreshToken:"",exp:Date.now()+3600000})));
     await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
+    // Name on patient messages: preview, save, and full name when cleared.
+    await page.evaluate(cid=>{clinicId=cid;nav("settings")},id);
+    await page.getByRole("button",{name:"Change name"}).click();await page.locator("#msgName").fill("Test Site Nashville");
+    assert.match(await page.locator("#msgNamePreview").innerText(),/^Test Site Nashville: reminder/);if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,"msgname.png")});
+    await page.locator("#modal-root button[type=submit]").click();await page.evaluate(()=>EdgeSync.flush());assert.equal((await read("clinics",id)).messageName,"Test Site Nashville");
+    await page.evaluate(()=>msgNameForm());await page.locator("#msgName").fill("");await page.locator("#modal-root button[type=submit]").click();await page.evaluate(()=>EdgeSync.flush());assert.equal((await read("clinics",id)).messageName,undefined);
     // Work inbox: every kind of work belongs to one tab, and all tabs are visible at any width.
     await page.evaluate(cid=>{clinicId=cid;inboxTab="all";nav("inbox")},id);
     const kinds=await page.evaluate(()=>[inboxTabs.flatMap(t=>t[2]).sort(),inboxSections.map(x=>x[0]).filter(k=>k!=="all").sort()]);
