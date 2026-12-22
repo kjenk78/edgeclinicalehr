@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   billing-unit-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,7 @@ jobs:
           node-version: '22'
       - run: node --test tests/claim-formats.test.mjs tests/clearinghouse-preflight.test.mjs tests/billing-automation-policy.test.mjs
   billing-browser-regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       EDGE_STORE: memory
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: node --test tests/*.test.mjs tests/*.test.cjs
       - run: npm install --no-save --ignore-scripts playwright@1.51.1
       - run: npx playwright install --with-deps chromium
-      - run: node --test tests/*.test.mjs tests/*.test.cjs
       - run: node tests/billing-browser.cjs
