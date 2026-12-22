@@ -74,7 +74,7 @@ function showHistory() {
   const M = data.historyForm === "psych" && window.PI ? PI : data.historyForm === "pc" && window.PCI ? PCI : HH;
   M.injectCss();
   const app = $("app");
-  app.innerHTML = '<section class="card"><p class="muted">' + esc(data.clinic.name) + (data.forms.length ? ' · Last step' : '') + '</p><h1>' + esc(M.title) + '</h1><p>' + (data.forms.length ? 'Thank you for signing. ' : '') + 'Please answer these questions before your visit. Your care team will review them with you.</p></section>' +
+  app.innerHTML = '<section class="card">' + (M === HH && HH.brand ? HH.brand(data.clinic.name) : '') + '<p class="muted">' + esc(data.clinic.name) + (data.forms.length ? ' · Last step' : '') + '</p><h1>' + esc(M.title) + '</h1><p>' + (data.forms.length ? 'Thank you for signing. ' : '') + 'Please answer these questions before your visit. Your care team will review them with you.</p></section>' +
     '<form id="hhForm" novalidate>' + M.render(null) + '<section class="card"><label class="check"><input type="checkbox" name="int_attest"> <span>The information above is correct to the best of my knowledge.</span></label><div class="row"><button type="submit" id="hhBtn">Submit answers</button></div><p class="err" id="hhErr" role="alert" hidden></p></section></form>';
   window.scrollTo(0, 0);
   $("hhForm").addEventListener("submit", async e => {
