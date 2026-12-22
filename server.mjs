@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { telehealthLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
@@ -174,6 +174,7 @@ async function handleApi(req, path) {
   if (path === "/api/sms/status" && req.method === "GET") return smsStatus(me);
   if (path === "/api/sms/test" && req.method === "POST") return smsTest(me, await readBody(req, 4096));
   if (path === "/api/sms/followup-link" && req.method === "POST") return smsFollowupLink(me, await readBody(req, 4096));
+  if (path === "/api/telehealth-link" && req.method === "POST") return telehealthLink(me, await readBody(req, 2048));
   if (path === "/api/migration/source" && ["GET","POST"].includes(req.method)) return migrationSourceApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,6*1024*1024):null);
   if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));
   if (path === "/api/invite" && req.method === "POST") return invite(me, await readBody(req));
