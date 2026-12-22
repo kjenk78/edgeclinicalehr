@@ -22,7 +22,7 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 20px;border:
 button.secondary{background:#fff;color:var(--teal)}button:disabled{opacity:.6;cursor:wait}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .doc{border:1px solid var(--line);border-radius:10px;padding:16px;max-height:46vh;overflow:auto;white-space:pre-wrap;font-size:14px;line-height:1.65;background:#fcfdfe}
-.doc-head{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--teal);padding-bottom:8px;margin-bottom:12px;white-space:normal}
+.ff-check{display:flex;gap:8px;align-items:flex-start;white-space:normal;margin:6px 0;font-weight:600}.ff-check input{margin-top:4px;width:auto;min-height:0}.ff-input{display:inline-block;width:min(300px,100%);border:1px solid #b9c7cf;border-radius:6px;padding:5px 8px;font:inherit;font-size:14px;min-height:0}.doc-head{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--teal);padding-bottom:8px;margin-bottom:12px;white-space:normal}
 canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;background:#fff;touch-action:none;display:block}
 .err{color:#a33b2a;font-weight:600;margin-top:10px}.ok{color:#10537a;font-weight:700}
 .list div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -67,6 +67,25 @@ $("dobForm").addEventListener("submit", async e => {
   catch (x) { err.textContent = x.message; err.hidden = false; }
   finally { const b = $("dobBtn"); if (b) b.disabled = false; }
 });
+const FILL_RE = /\[\[(check|text|tel)(\*?):([a-z0-9_]{1,40})\|([^\]\n]{1,600})\]\]/g;
+function fillFields(t) { return [...String(t || "").matchAll(FILL_RE)].map(m => ({ type: m[1], required: m[2] === "*", key: m[3], label: m[4] })); }
+function fillRender(t) {
+  let out = "", last = 0; const src = String(t || "");
+  for (const m of src.matchAll(FILL_RE)) {
+    out += esc(src.slice(last, m.index)); last = m.index + m[0].length;
+    const [, type, req, key, label] = m;
+    out += type === "check" ? '<label class="ff-check"><input type="checkbox" data-ff="' + key + '"' + (req ? " required" : "") + '> <span>' + esc(label) + '</span></label>'
+      : '<input class="ff-input" data-ff="' + key + '" type="' + (type === "tel" ? "tel" : "text") + '" maxlength="200" placeholder="' + esc(label) + '" aria-label="' + esc(label) + '">';
+  }
+  return out + esc(src.slice(last));
+}
+function fillCollect(f) {
+  const fs = f.kind === "text" ? fillFields(f.body) : []; if (!fs.length) return {};
+  const out = {};
+  for (const x of fs) { const el = document.querySelector('[data-ff="' + x.key + '"]'); out[x.key] = x.type === "check" ? !!(el && el.checked) : String(el && el.value || "").trim().slice(0, 200); if (x.required && !out[x.key]) return { error: "Complete: " + x.label.slice(0, 80) }; }
+  if (out.sms_opt_in === true && "sms_mobile" in out && String(out.sms_mobile).replace(/\D/g, "").length < 10) return { error: "Enter your mobile number to receive text messages, or uncheck the text-message box." };
+  return { responses: out };
+}
 function summary() {
   return '<div class="list">' + data.forms.map((f, i) => '<div><span>' + esc(f.title) + '</span><span class="pill ' + (done.includes(f.id) ? "done" : "") + '">' + (done.includes(f.id) ? "Signed" : i === idx ? "Now" : "Waiting") + '</span></div>').join("") + '</div>';
 }
@@ -123,7 +142,7 @@ function show() {
   const f = data.forms[idx];
   app.innerHTML = '<section class="card"><p class="muted">' + esc(data.clinic.name) + ' · Form ' + (idx + 1) + ' of ' + data.forms.length + '</p><h1>' + esc(f.title) + '</h1>' + summary() + '</section>' +
     '<section class="card"><div class="doc"><div class="doc-head"><strong>' + esc(data.clinic.name) + '</strong><span class="muted">' + esc(f.category || "Form") + (f.version ? " · v" + esc(f.version) : "") + '</span></div>' +
-    (f.kind === "text" ? esc(f.body) : 'This form is the document <strong>' + esc(f.file?.name || f.title) + '</strong>. Open it and read it before signing.') + '</div>' +
+    (f.kind === "text" ? fillRender(f.body) : 'This form is the document <strong>' + esc(f.file?.name || f.title) + '</strong>. Open it and read it before signing.') + '</div>' +
     (f.kind === "file" ? '<div class="row"><button type="button" class="secondary" id="openDoc">Open document</button></div>' : "") + '</section>' +
     '<section class="card"><h2>Sign</h2><form id="signForm" novalidate>' +
     '<label for="who">Who is signing?</label><select id="who"><option>Patient</option><option>Parent or legal guardian</option><option>Legal representative</option></select>' +
@@ -150,9 +169,10 @@ function show() {
     if (name.length < 2) return fail("Type your full legal name.");
     if (!drawn) return fail("Draw your signature in the box.");
     if (!$("agree").checked) return fail("Check the box to agree to sign electronically.");
+    const fr = fillCollect(f); if (fr.error) return fail(fr.error);
     $("signBtn").disabled = true; $("signBtn").textContent = "Signing…";
     try {
-      await post("/api/public-sign/submit", { token, dob, requestId: f.id, signerName: name, signerType: who, relationship: rel, agree: true, signature: c.toDataURL("image/png") });
+      await post("/api/public-sign/submit", { token, dob, requestId: f.id, signerName: name, signerType: who, relationship: rel, agree: true, signature: c.toDataURL("image/png"), responses: fr.responses });
       done.push(f.id); idx++; show(); window.scrollTo(0, 0);
     } catch (x) { fail(x.message); $("signBtn").disabled = false; $("signBtn").textContent = "Sign"; }
   });
