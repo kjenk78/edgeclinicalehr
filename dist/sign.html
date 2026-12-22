@@ -22,7 +22,7 @@ button{font:inherit;font-weight:700;border-radius:10px;padding:13px 20px;border:
 button.secondary{background:#fff;color:var(--teal)}button:disabled{opacity:.6;cursor:wait}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .doc{border:1px solid var(--line);border-radius:10px;padding:16px;max-height:46vh;overflow:auto;white-space:pre-wrap;font-size:14px;line-height:1.65;background:#fcfdfe}
-.ff-check{display:flex;gap:8px;align-items:flex-start;white-space:normal;margin:6px 0;font-weight:600}.ff-check input{margin-top:4px;width:auto;min-height:0}.ff-input{display:inline-block;width:min(300px,100%);border:1px solid #b9c7cf;border-radius:6px;padding:5px 8px;font:inherit;font-size:14px;min-height:0}.doc-head{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--teal);padding-bottom:8px;margin-bottom:12px;white-space:normal}
+.ff-h{display:inline;font-size:15px;color:#12284A}.ff-check{display:flex;gap:8px;align-items:flex-start;white-space:normal;margin:6px 0;font-weight:600}.ff-check input{margin-top:4px;width:auto;min-height:0}.ff-input{display:inline-block;width:min(300px,100%);border:1px solid #b9c7cf;border-radius:6px;padding:5px 8px;font:inherit;font-size:14px;min-height:0}.doc-head{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--teal);padding-bottom:8px;margin-bottom:12px;white-space:normal}
 canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;background:#fff;touch-action:none;display:block}
 .err{color:#a33b2a;font-weight:600;margin-top:10px}.ok{color:#10537a;font-weight:700}
 .list div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -69,8 +69,8 @@ $("dobForm").addEventListener("submit", async e => {
 });
 const FILL_RE = /\[\[(check|text|tel)(\*?):([a-z0-9_]{1,40})\|([^\]\n]{1,600})\]\]/g;
 function fillFields(t) { return [...String(t || "").matchAll(FILL_RE)].map(m => ({ type: m[1], required: m[2] === "*", key: m[3], label: m[4] })); }
-function fillRender(t) {
-  let out = "", last = 0; const src = String(t || "");
+function fillLine(src) {
+  let out = "", last = 0;
   for (const m of src.matchAll(FILL_RE)) {
     out += esc(src.slice(last, m.index)); last = m.index + m[0].length;
     const [, type, req, key, label] = m;
@@ -78,6 +78,14 @@ function fillRender(t) {
       : '<input class="ff-input" data-ff="' + key + '" type="' + (type === "tel" ? "tel" : "text") + '" maxlength="200" placeholder="' + esc(label) + '" aria-label="' + esc(label) + '">';
   }
   return out + esc(src.slice(last));
+}
+function fillRender(t) {
+  return String(t || "").split("\n").map(line => {
+    if (/^(\d{1,2}\.\s.{3,90}|[A-Z][A-Z0-9 &,/'()-]{6,90})$/.test(line.trim()) && !line.includes("[[")) return '<strong class="ff-h">' + esc(line) + '</strong>';
+    const m = /^([A-Z][A-Za-z0-9 ,'()\/-]{2,45}):(\s)/.exec(line);
+    if (m && !line.startsWith("[[")) return '<b>' + esc(m[1]) + ':</b>' + fillLine(line.slice(m[1].length + 1));
+    return fillLine(line);
+  }).join("\n");
 }
 function fillCollect(f) {
   const fs = f.kind === "text" ? fillFields(f.body) : []; if (!fs.length) return {};
@@ -141,7 +149,7 @@ function show() {
   }
   const f = data.forms[idx];
   app.innerHTML = '<section class="card"><p class="muted">' + esc(data.clinic.name) + ' · Form ' + (idx + 1) + ' of ' + data.forms.length + '</p><h1>' + esc(f.title) + '</h1>' + summary() + '</section>' +
-    '<section class="card"><div class="doc"><div class="doc-head"><strong>' + esc(data.clinic.name) + '</strong><span class="muted">' + esc(f.category || "Form") + (f.version ? " · v" + esc(f.version) : "") + '</span></div>' +
+    '<section class="card">' + (window.HH && HH.brand ? HH.brand(data.clinic.name) : '') + '<div class="doc"><div class="doc-head"><strong>' + esc(data.clinic.name) + '</strong><span class="muted">' + esc(f.category || "Form") + (f.version ? " · v" + esc(f.version) : "") + '</span></div>' +
     (f.kind === "text" ? fillRender(f.body) : 'This form is the document <strong>' + esc(f.file?.name || f.title) + '</strong>. Open it and read it before signing.') + '</div>' +
     (f.kind === "file" ? '<div class="row"><button type="button" class="secondary" id="openDoc">Open document</button></div>' : "") + '</section>' +
     '<section class="card"><h2>Sign</h2><form id="signForm" novalidate>' +
