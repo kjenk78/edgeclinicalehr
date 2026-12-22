@@ -1,0 +1,74 @@
+// Stock add/remove, medication prices, unmatched charge notice and receipt costs (fictional data only) against the real server.
+// Run: node tests/inventory-pricing-cost-browser.cjs (requires Playwright and Chromium).
+const {chromium}=require("playwright");
+const assert=require("node:assert/strict"),path=require("node:path");
+process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";process.env.PORT="18891";process.env.OWNER_EMAIL="admin@example.invalid";
+const base="http://localhost:18891";
+(async()=>{
+  const {store}=await import("../lib/store.mjs"),{loadDb}=await import("../lib/api.mjs");
+  await import("../server.mjs");
+  const me={kind:"admin",role:"Administrator",uid:"owner",email:"admin@example.invalid",clinic:"",recordId:""};
+  const c=(await loadDb(me)).clinics[0],id=c.id,at=new Date().toISOString();
+  const rec=(coll,item)=>({coll:"records",id:coll+"__"+item.id,fields:{coll,rid:item.id,clinic:coll==="clinics"?item.id:item.clinic,patient:coll==="patients"?item.id:item.patient||"",data:JSON.stringify(item)}});
+  await store.commit([
+    rec("clinics",{...c,name:"MedWoRx Test Clinic"}),
+    rec("patients",{id:"fp1",clinic:id,name:"Test Patient",dob:"1980-01-01",ins:"Self pay",dx:[],meds:[],medications:[],vaccines:[]}),
+    rec("stockItems",{id:"fsem",clinic:id,name:"Semaglutide injection",strength:"Test",unit:"Packet",reorder:0}),
+    rec("stockLots",{id:"flot",clinic:id,item:"fsem",number:"TEST-S",expiry:"2099-01-31"}),
+    rec("stockMoves",{id:"frec",clinic:id,lot:"flot",kind:"Received",delta:40,reason:"Test invoice",at})
+  ]);
+  const read=async(coll,rid)=>JSON.parse((await store.get("records",coll+"__"+rid)).data);
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:["--no-sandbox"]});
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:1000}});
+    const errors=[];page.on("response",async r=>{if(r.status()>=400&&r.url().includes("/api/"))errors.push(r.status()+" "+(await r.text()).slice(0,200))});page.on("pageerror",e=>errors.push(e.message));
+    await page.addInitScript(()=>sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:admin@example.invalid",refreshToken:"",exp:Date.now()+3600000})));
+    await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
+    await page.evaluate(cid=>{if(clinicId!==cid){clinicId=cid}nav("inventory")},id);
+    const shot=async n=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,n+".png")})};
+    await shot("inventory");
+    // Add and remove start empty; a correction keeps the prefilled count.
+    const adjust=async(mode,qty)=>{
+      await page.evaluate(()=>{close();stockAdjustForm("flot")});
+      const box=page.locator("#modal-root [name=quantity]");const bal=await page.evaluate(()=>lotBalance(stockLot("flot")));
+      assert.equal(await box.inputValue(),String(bal));
+      await page.locator("#modal-root [name=adjustMode]").selectOption(mode);
+      assert.equal(await box.inputValue(),mode==="Correct physical count"?String(bal):"");
+      if(qty)await box.fill(qty);
+      await page.locator("#modal-root [name=reason]").fill("Test reason");await page.locator("#modal-root [name=confirmed]").check();
+      await shot("adjust-"+mode.split(" ")[0]);
+      await page.locator("#modal-root button[type=submit]").click();
+      return page.evaluate(async()=>{await EdgeSync.flush();return lotBalance(stockLot("flot"))});
+    };
+    assert.equal(await adjust("Add stock",""),40,"empty quantity is not saved");
+    assert.equal(await adjust("Add stock","5"),45);
+    assert.equal(await adjust("Remove stock","10"),35);
+    assert.equal(await adjust("Correct physical count","34"),34);
+    await page.evaluate(async()=>{close();await EdgeSync.flush()});
+    const total=async()=>(await store.query("records",[["clinic",id],["coll","stockMoves"]])).map(r=>JSON.parse(r.data)).filter(m=>m.lot==="flot").reduce((a,m)=>a+m.delta,0);
+    assert.equal(await total(),34,"server balance matches");
+    // Save prices unchanged, then bill a name variation and an unmatched dose.
+    await page.evaluate(()=>editMedicationRates());await shot("prices");
+    await page.locator("dialog [data-save]").click();await page.evaluate(()=>EdgeSync.flush());
+    assert.ok((await read("clinics",id)).medicationRates.length>10,"prices saved on server");
+    const bill=(rid,dose)=>page.evaluate(([rid,dose,cid])=>{postMedworxDispenseCharge({id:rid,clinic:cid,patient:"fp1",name:"Semaglutide injection",dose,unit:"Packet",quantity:1,date:today()});return db.patientCharges.find(c=>c.dispenseId===rid)?.amount},[rid,dose,id]);
+    assert.equal(await bill("t1","0.25 mg"),9900);
+    assert.equal(await page.locator("#no-charge-notice").count(),0);
+    assert.equal(await bill("t2","9 mg"),undefined);
+    assert.ok((await page.locator("#no-charge-notice").innerText()).includes("No charge was added for Semaglutide injection"));
+    await shot("notice");await page.locator("#no-charge-notice button").click();assert.equal(await page.locator("#no-charge-notice").count(),0);
+    // Receive stock with an optional cost.
+    await page.evaluate(()=>stockReceiveForm("fsem"));
+    for(const [k,v] of Object.entries({number:"TEST-N",expiry:"2099-02-28",quantity:"10",reference:"Test PO",purchaseCost:"125.50",shippingCost:"10",costInvoice:"INV-1"}))await page.locator("#modal-root [name="+k+"]").fill(v);
+    await page.locator("#modal-root [name=confirmed]").check();await shot("receive");
+    await page.locator("#modal-root button[type=submit]").click();
+    await page.getByText("Inventory cost saved.").waitFor();
+    await page.evaluate(()=>{close();openInventoryCosts()});
+    await page.getByText("Recorded purchases: $135.50 · Uncosted receipts: 1").waitFor();await shot("expenses");
+    const dump=JSON.stringify((await store.query("records",[["clinic",id]])).map(r=>r.data));
+    assert.ok(!/purchaseCents|INV-1/.test(dump),"costs stay out of ordinary stock records");
+    assert.deepEqual(errors,[]);
+    console.log("Inventory adjustment, pricing and cost browser test passed");
+  }finally{await browser.close()}
+  process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});
