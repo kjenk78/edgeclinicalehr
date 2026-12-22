@@ -19,7 +19,13 @@ const base="http://localhost:18892";
     rec("notes",{id:"fn1",clinic:id,patient:"fp1",date:today,provider:"Dr Test Clinician",type:"Follow-up",status:"Draft",dx:[],addenda:[],supervisorSignatures:[],reviewRequests:[]}),
     rec("stockItems",{id:"fph",clinic:id,name:"Phentermine hydrochloride",strength:"37.5 mg",unit:"Tablet",reorder:200}),
     rec("stockLots",{id:"fbot",clinic:id,item:"fph",number:"TEST-BULK",expiry:"2099-01-31",quarantine:false}),
-    rec("stockMoves",{id:"frec",clinic:id,lot:"fbot",kind:"Received",delta:3000,reason:"Test invoice",at})
+    rec("stockMoves",{id:"frec",clinic:id,lot:"fbot",kind:"Received",delta:3000,reason:"Test invoice",at}),
+    rec("stockItems",{id:"fgone",clinic:id,name:"Empty test item",strength:"Test",unit:"Tablet",reorder:0}),
+    rec("stockLots",{id:"fgl",clinic:id,item:"fgone",number:"TEST-EMPTY",expiry:"2099-01-31",quarantine:false}),
+    rec("stockMoves",{id:"fgr",clinic:id,lot:"fgl",kind:"Received",delta:5,reason:"Test invoice",at}),
+    rec("stockMoves",{id:"fgo",clinic:id,lot:"fgl",kind:"Count adjustment",delta:-5,reason:"Test",at}),
+    rec("stockItems",{id:"fsem",clinic:id,name:"Semaglutide",strength:"2.4mg prefilled syringes x 4 (5mg/ml)",unit:"Syringe",compounded:true,reorder:0}),
+    ...["TEST-265216565","TEST-3266561"].flatMap((number,k)=>[rec("stockLots",{id:"fsl"+k,clinic:id,item:"fsem",number,expiry:new Date(Date.now()+20*864e5).toISOString().slice(0,10),quarantine:false}),rec("stockMoves",{id:"fsr"+k,clinic:id,lot:"fsl"+k,kind:"Received",delta:1,reason:"Test invoice",at})])
   ]);
   const balance=async lot=>(await store.query("records",[["clinic",id],["coll","stockMoves"]])).map(r=>JSON.parse(r.data)).filter(m=>m.lot===lot).reduce((a,m)=>a+m.delta,0);
   const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:["--no-sandbox"]});
@@ -37,6 +43,16 @@ const base="http://localhost:18892";
     let page=await open("admin@example.invalid");
     const flush=()=>page.evaluate(()=>EdgeSync.flush()),submit=()=>page.locator("#modal-root button[type=submit]").click();
     await page.evaluate(()=>nav("inventory"));
+    // Items with nothing on hand are hidden, but can be shown, searched and filtered. Every action button fits.
+    const cat=page.locator("table").first(),fits=()=>cat.evaluate(t=>t.parentElement.scrollWidth<=t.parentElement.clientWidth+1);
+    assert.ok(!(await cat.innerText()).includes("Empty test item"));assert.ok(await fits(),"stock table fits without scrolling");await shot(page,"catalog");
+    await page.getByText("1 item with no stock hidden.").getByRole("button",{name:"Show"}).click();
+    assert.ok((await cat.innerText()).includes("Empty test item"));
+    await page.getByText("1 item with no stock shown.").getByRole("button",{name:"Hide"}).click();
+    await page.locator("#stockFilter").selectOption("Low stock");assert.ok((await cat.innerText()).includes("Empty test item"));
+    await page.locator("#stockFilter").selectOption("All");
+    await page.evaluate(()=>{stockSearch="empty test";render()});assert.ok((await cat.innerText()).includes("Empty test item"));
+    await page.evaluate(()=>{stockSearch="";render()});
     await page.getByRole("button",{name:"Move to bulk"}).click();await submit();
     assert.equal(await page.evaluate(()=>stockLot("fbot")&&stockAvailable(stockLot("fbot"))),false,"bulk bottle is not dispensable");
     await flush();
@@ -71,7 +87,7 @@ const base="http://localhost:18892";
     page=await open("clinician@example.invalid");
     await page.evaluate(()=>openClinicalEncounter(scoped("notes").find(n=>n.id==="fn1")));
     await page.evaluate(()=>dispenseSelect());
-    const opts=await page.locator("#modal-root [name=lot] option").allInnerTexts();
+    const opts=(await page.locator("#modal-root [name=lot] option").allInnerTexts()).filter(o=>/Phentermine/.test(o));
     assert.equal(opts.length,1);assert.match(opts[0],/TEST-BULK · 45-count vials/);
     await page.evaluate(()=>{close();stockDispenseItem("fph")});
     const qty=page.locator("#modal-root [name=quantity]");await page.waitForFunction(()=>document.querySelector("#modal-root [name=quantity]")?.value==="45");
