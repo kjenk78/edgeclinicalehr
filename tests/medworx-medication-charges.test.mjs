@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import {medworxMedicationPrices} from "../lib/medworx-medication-prices.mjs";
 const html=readFileSync(new URL("../dist/workspace.html",import.meta.url),"utf8");
-const start=html.indexOf("function postMedworxDispenseCharge(record){");
+const start=html.indexOf("function configuredMedicationRate(");
 const end=html.indexOf("function saveDispense(d){",start);
 assert.ok(start>=0&&end>start);
 function setup(){const db={clinics:[{id:"m",name:"MedWoRx Weight Loss"},{id:"o",name:"Other clinic"}],patientCharges:[]};const ctx=vm.createContext({db});vm.runInContext(html.slice(start,end),ctx);const a=html.indexOf("function postMedworxAdministrationCharge("),b=html.indexOf("function saveVaccine(d){",a);ctx.clinicId="m";vm.runInContext(html.slice(a,b),ctx);return {db,post:r=>ctx.postMedworxDispenseCharge(r),admin:(p,v,n)=>ctx.postMedworxAdministrationCharge(p,v,n)}}
@@ -16,3 +16,5 @@ test("all three dispensing paths call posting",()=>{assert.equal((html.match(/db
 
 for(const name of ["cyanocobalamin","lipotropic"])test(name+" dispensing never bills",()=>{const {db,post}=setup();post({...base,name,unit:"Syringe"});assert.equal(db.patientCharges.length,0)});
 test("administration only, clinic isolation and duplicate protection",()=>{const {db,admin}=setup();const p={id:"p",clinic:"m"},v={id:"v",name:"Lipotropic Injection",status:"Administered onsite",date:base.date,encounter:"e"};admin(p,{...v,status:"Historical / outside record"});admin({...p,clinic:"o"},v);assert.equal(db.patientCharges.length,0);admin(p,v);admin(p,v);assert.equal(db.patientCharges.length,1);assert.equal(db.patientCharges[0].amount,1800)});
+
+test("clinic-specific rates preserve historical charge and prevent replay",()=>{const {db,post}=setup();const c=db.clinics[0];c.medicationRates=[{medication:"tirzepatide",unit:"weekly-dose-mg-monthly-supply",value:7.5,amountCents:21900}];post(base);c.medicationRates[0].amountCents=24900;post(base);post({...base,id:"d2"});assert.equal(db.patientCharges.length,2);assert.equal(db.patientCharges[0].amount,21900);assert.equal(db.patientCharges[0].pricingSnapshot.amountCents,21900);assert.equal(db.patientCharges[1].amount,24900);post({...base,id:"d3",clinic:"o"});assert.equal(db.patientCharges.length,2)});
