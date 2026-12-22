@@ -34,10 +34,12 @@ const HTML = "text/html; charset=utf-8", JS = "text/javascript; charset=utf-8";
 const workspaceSource = file("workspace.html").toString("utf8");
 const mainStart = workspaceSource.lastIndexOf("<script>");
 if (mainStart < 0) throw new Error("workspace.html has no inline script");
+// Extend the existing billing page without changing its ledger or claim worksheet handlers.
+const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart) +
   '<script src="/edge-auth.js"></script><script src="/edge-scan.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
-  workspaceSource.slice(mainStart + "<script>".length)
+  claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
 
 const home = asset("index.html", HTML);
