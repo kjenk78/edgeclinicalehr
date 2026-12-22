@@ -1,0 +1,9 @@
+EdgeClinical Scan Manager 2.0.0 - Windows 10/11
+This build is for IT approval and fictional-document testing only.
+Do not use with actual patient records before security, Windows hardware,
+driver, browser integration, cleanup and clinical release gates are approved.
+The app uses the Windows WIA scanner driver and .NET Framework 4.8 or newer,
+included in supported Windows 11 installations. It does not run PowerShell,
+alter execution policy, need administrator elevation, or install a driver.
+An unsigned test build must not be distributed as a production installer.
+Only install a build signed by your approved publisher under clinic policy.
