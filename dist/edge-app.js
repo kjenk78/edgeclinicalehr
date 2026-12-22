@@ -147,17 +147,10 @@ window.EdgeSync = (() => {
     return fail(e.message || "Unable to open your workspace.");
   }
   const main = document.getElementById("edge-main");
-  const s = document.createElement("script");
-  s.textContent = main.textContent + "\nwindow.db_ref=()=>db;EdgeSync.schedule();";
-  document.body.append(s);
-
   // Dormant insurance setup: organization administrator only, no claim or ledger writes.
+  // Opened from Settings › Integrations and the Billing page's Clearinghouse setup button.
   if (window.EDGE_REAL.me.kind === "admin" && window.EDGE_REAL.me.role === "Administrator") {
-    const button=document.createElement("button");
-    button.type="button";button.textContent="Insurance setup";
-    button.style.cssText="position:fixed;bottom:48px;right:14px;z-index:9998;padding:9px 14px;border:1px solid #c9d6dd;border-radius:8px;background:white;color:#193241;cursor:pointer";
-    document.body.append(button);
-    button.addEventListener("click",()=>{
+    window.EdgeInsuranceSetup = { open: () => {
       const dialog=document.createElement("dialog");
       dialog.style.cssText="max-width:480px;width:90%;border:1px solid #c9d6dd;border-radius:12px;padding:24px;color:#193241";
       dialog.innerHTML='<h2>Insurance billing setup</h2><p>Insurance billing is disabled. Configure a preferred clearinghouse for future activation.</p><label>Clinic <select id="ins-clinic"></select></label><p><label>Clearinghouse <select id="ins-vendor"><option value="">None</option><option value="availity">Availity</option><option value="inovalon">Inovalon</option></select></label></p><p role="status" id="ins-status"></p><button type="button" id="ins-save" disabled>Save preference</button> <button type="button" id="ins-close">Close</button>';
@@ -171,8 +164,13 @@ window.EdgeSync = (() => {
       dialog.querySelector("#ins-close").onclick=()=>dialog.close();
       dialog.addEventListener("close",()=>dialog.remove(),{once:true});
       dialog.showModal();if(clinic.value)load();else status.textContent="No clinics available.";
-    });
+    } };
   }
+
+  const s = document.createElement("script");
+  s.textContent = main.textContent + "\nwindow.db_ref=()=>db;EdgeSync.schedule();";
+  document.body.append(s);
+
 
   // Sign out (button rendered in the workspace top bar).
   document.addEventListener("click", async ev => {
