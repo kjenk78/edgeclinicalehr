@@ -25,6 +25,17 @@ jobs:
       - name: Build and run protocol self-test
         shell: pwsh
         run: ./connector/native/build-windows.ps1
+      - name: Reject unsigned setup at release verification
+        shell: pwsh
+        run: |
+          $rejected = $false
+          try {
+            & ./connector/native/verify-release.ps1 -Path connector/native/artifacts/EdgeClinical_Scan_Manager_Setup.exe -ExpectedPublisherSubject 'CN=Fictional Test Publisher'
+          } catch {
+            if ($_.Exception.Message -notmatch 'Signature is not valid') { throw }
+            $rejected = $true
+          }
+          if (!$rejected) { throw 'Unsigned artifact was not rejected.' }
       - name: Test per-user installation and uninstall
         shell: pwsh
         run: ./connector/native/test-install.ps1
