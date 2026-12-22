@@ -1460,6 +1460,7 @@ function postMedworxDispenseCharge(record){
   let amount=0, description="";
   if(Object.hasOwn(glp,name)&&unit==="package"&&qty===1&&dose){amount=glp[name][Number(dose[1])]||0;description=record.name+" "+dose[1]+" mg — monthly packet";}
   else if(name==="phentermine"&&unit==="tablet"&&[30,45].includes(qty)){amount=qty===30?4900:6500;description=record.name+" — "+qty+" tablets";}
+  else if(["cyanocobalamin","cyanocobalamin injection","lipotropic","lipotropic injection"].includes(name)&&["syringe","unit"].includes(unit)&&qty===1){amount=name.startsWith("cyanocobalamin")?1000:1800;description=(name.startsWith("cyanocobalamin")?"Cyanocobalamin":"Lipotropic")+" injection — single dose";}
   if(!amount)return;
   db.patientCharges??=[];
   const id="meddisp-"+record.id;
