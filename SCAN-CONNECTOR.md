@@ -1,4 +1,4 @@
-# EdgeClinical Scan Manager — update 2026.12.20.2 (1.1.0)
+# EdgeClinical Scan Manager — native Windows packaging (2.0.0)
 
 This cumulative staged update includes the earlier Scan Connector pilot
 (update 2026.12.20.1 / PR #25), reconciled with the current main-branch
@@ -10,8 +10,7 @@ changes. Use this update rather than deploying PR #25 separately. It is
 - Open a patient's Documents section. Scan ID and Scan Insurance Card
   select Identification and Insurance Card. Scan Document requires one of
   the existing chart document labels.
-- Settings > Devices & scanners supplies the Scan Manager ZIP, a native
-  settings launcher and the folder connection.
+- Settings > Devices & scanners supplies the approved signed Windows setup (when release-gated), a native settings launcher and the folder connection.
 - The workstation manager lists installed WIA scanners, saves a default
   device and preferred capture mode per Windows user, tests connectivity,
   and optionally starts in the Windows notification area. No background
@@ -34,15 +33,9 @@ changes. Use this update rather than deploying PR #25 separately. It is
 
 ## Installation
 
-Extract the ZIP on a managed encrypted Windows workstation. After IT review,
-approval and signing, run Setup.cmd. It executes the user-scoped PowerShell
-installer without bypassing security policy, creates a Start menu shortcut,
-and opens settings. No admin elevation, MSI/EXE, code-signing certificate,
-network service or background scan is supplied. See the package README.
+Use the signed native Windows setup after release approval. It installs per user, with a Windows Installed apps uninstaller and no PowerShell execution policy changes. See `connector/native/RELEASE.md` for the Windows build, signature, hardware and Cloud Run release gates. If a verified installer is unavailable, the EHR displays a pending-release message. The old ZIP download is retired.
 
-Windows PowerShell 5.1, Windows Forms, WIA driver, Chrome/Edge directory picker
-and secure browser context are required. Any actual Brother MFC model or
-other scanner must be tested with its installed driver.
+Windows 10/11, .NET Framework 4.8+, manufacturer WIA driver, Chrome/Edge directory picker and secure browser context are required. Test each actual device with fictional records.
 
 ## Verification and production release gates
 
