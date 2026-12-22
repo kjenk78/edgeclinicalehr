@@ -232,6 +232,8 @@
     "noteArchive",
     "templates",
     "smsLog",
-    "stockCounts"
+    "stockCounts",
+    "payers",
+    "billingProfiles"
   ]
 }
