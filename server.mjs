@@ -9,6 +9,7 @@ import { session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, delete
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
+import { approvedScanInstaller } from "./lib/scan-installer.mjs";
 import { migrationSourceApi } from "./lib/migration-source.mjs";
 import { csmdApi } from "./lib/csmd.mjs";
 import { csmdQueryApi } from "./lib/csmd-query.mjs";
@@ -30,6 +31,8 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 const file = name => readFileSync(new URL("./dist/" + name, import.meta.url));
 const asset = (name, contentType) => ({ body: file(name), contentType });
 const HTML = "text/html; charset=utf-8", JS = "text/javascript; charset=utf-8";
+const approvedInstaller = approvedScanInstaller(new URL("./dist/downloads/EdgeClinical_Scan_Manager_Setup.exe",import.meta.url),process.env.EDGE_SCAN_INSTALLER_SHA256);
+const scanScript = Buffer.concat([Buffer.from("window.EDGE_SCAN_INSTALLER_READY="+Boolean(approvedInstaller)+";\n"),file("edge-scan.js")]);
 
 // The real workspace is the same app as the demo, but its main script only runs
 // after edge-app.js has loaded the signed-in person's records from the server.
@@ -57,12 +60,11 @@ const assets = new Map([
   ["/app.js", asset("app.js", JS)],
   ["/edge-auth.js", asset("edge-auth.js", JS)],
   ["/edge-app.js", asset("edge-app.js", JS)],
-  ["/edge-scan.js", asset("edge-scan.js", JS)],
+  ["/edge-scan.js", {body:scanScript,contentType:JS,private:true}],
   ["/edge-csmd.js", asset("edge-csmd.js", JS)],
   ["/edge-bulk.js", asset("edge-bulk.js", JS)],
   ["/edge-inventory-audit.js", asset("edge-inventory-audit.js", JS)],
   ["/edge-telehealth.js", asset("edge-telehealth.js", JS)],
-  ["/downloads/EdgeClinical_Scan_Connector.zip", { ...asset("downloads/EdgeClinical_Scan_Connector.zip", "application/zip"), private:true }],
   ["/health-history.js", asset("health-history.js", JS)],
   ["/psych-intake.js", asset("psych-intake.js", JS)],
   ["/psych-note.js", asset("psych-note.js", JS)],
@@ -82,6 +84,9 @@ const assets = new Map([
   ["/health", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
   ["/healthz", { body: Buffer.from("ok\n"), contentType: "text/plain; charset=utf-8" }],
 ]);
+
+// Release only the explicitly approved setup bytes, never the legacy PowerShell ZIP.
+if(approvedInstaller) assets.set("/downloads/EdgeClinical_Scan_Manager_Setup.exe",{body:approvedInstaller,contentType:"application/octet-stream",private:true});
 
 // The optional vendor SDK is built into the pilot image, never pulled from a CDN by browsers.
 const videoSdkPath="vendor/livekit-client.umd.js";
