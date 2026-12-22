@@ -151,6 +151,29 @@ window.EdgeSync = (() => {
   s.textContent = main.textContent + "\nwindow.db_ref=()=>db;EdgeSync.schedule();";
   document.body.append(s);
 
+  // Dormant insurance setup: organization administrator only, no claim or ledger writes.
+  if (window.EDGE_REAL.me.kind === "admin" && window.EDGE_REAL.me.role === "Administrator") {
+    const button=document.createElement("button");
+    button.type="button";button.textContent="Insurance setup";
+    button.style.cssText="position:fixed;bottom:48px;right:14px;z-index:9998;padding:9px 14px;border:1px solid #c9d6dd;border-radius:8px;background:white;color:#193241;cursor:pointer";
+    document.body.append(button);
+    button.addEventListener("click",()=>{
+      const dialog=document.createElement("dialog");
+      dialog.style.cssText="max-width:480px;width:90%;border:1px solid #c9d6dd;border-radius:12px;padding:24px;color:#193241";
+      dialog.innerHTML='<h2>Insurance billing setup</h2><p>Insurance billing is disabled. Configure a preferred clearinghouse for future activation.</p><label>Clinic <select id="ins-clinic"></select></label><p><label>Clearinghouse <select id="ins-vendor"><option value="">None</option><option value="availity">Availity</option><option value="inovalon">Inovalon</option></select></label></p><p role="status" id="ins-status"></p><button type="button" id="ins-save" disabled>Save preference</button> <button type="button" id="ins-close">Close</button>';
+      document.body.append(dialog);
+      const clinic=dialog.querySelector("#ins-clinic"),vendor=dialog.querySelector("#ins-vendor"),status=dialog.querySelector("#ins-status"),save=dialog.querySelector("#ins-save");
+      for(const c of window.EDGE_REAL.clinics){const o=document.createElement("option");o.value=c.id;o.textContent=c.name||c.id;clinic.append(o);}
+      let generation=0;
+      async function load(){const g=++generation;save.disabled=true;vendor.disabled=true;status.textContent="Loading…";try{const r=await EdgeAuth.api("/api/insurance-billing/settings?clinic="+encodeURIComponent(clinic.value));if(g!==generation)return;vendor.value=r.vendor||"";status.textContent="Live activation unavailable.";save.disabled=false;vendor.disabled=false;}catch(e){if(g===generation)status.textContent=e.message;}}
+      clinic.addEventListener("change",load);
+      save.addEventListener("click",async()=>{save.disabled=true;clinic.disabled=true;vendor.disabled=true;try{await EdgeAuth.api("/api/insurance-billing/settings",{method:"POST",body:JSON.stringify({clinic:clinic.value,vendor:vendor.value||null})});status.textContent="Preference saved. Insurance billing remains disabled.";}catch(e){status.textContent=e.message;}finally{save.disabled=false;clinic.disabled=false;vendor.disabled=false;}});
+      dialog.querySelector("#ins-close").onclick=()=>dialog.close();
+      dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+      dialog.showModal();if(clinic.value)load();else status.textContent="No clinics available.";
+    });
+  }
+
   // Sign out (button rendered in the workspace top bar).
   document.addEventListener("click", async ev => {
     if (!ev.target.closest("#edgeSignOut")) return;
