@@ -18,6 +18,7 @@ import { bulkApi } from "./lib/bulk-inventory.mjs";
 import { inventoryApi } from "./lib/inventory-audit.mjs";
 import { telehealthApi, pilotConfig } from "./lib/telehealth.mjs";
 import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
+import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
 
 const port = Number(process.env.PORT || "8080");
@@ -142,6 +143,7 @@ async function handleApi(req, path) {
   if (path === "/api/clinic-access" && ["GET","POST"].includes(req.method)) { try { return await clinicAccessApi(me, req.method, req.method === "POST" ? await readBody(req, 4096) : null, (ups, who) => saveRecords(who, { upserts: ups })); } catch (e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); } }
   if (path.startsWith("/api/telehealth/")) return telehealthApi(me,req.method,path.slice("/api/telehealth/".length),req.method==="POST"?await readBody(req,2048):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/csmd-site/")) { const action=path.slice("/api/csmd-site/".length); return csmdSiteApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="certificate"?5600000:8192):null); }
+  if (path === "/api/insurance-billing/eligibility") return eligibilityApi(me,req.method,req.method==="POST"?await readBody(req,1024):null);
   if (path === "/api/insurance-billing/settings") return insuranceSettingsApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
   if (path === "/api/clinic-identifiers") return clinicIdentifiersApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
   if (path.startsWith("/api/inventory-audit/") && ["GET","POST"].includes(req.method)) return inventoryApi(me,req.method,path.slice("/api/inventory-audit/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,8192):null);
