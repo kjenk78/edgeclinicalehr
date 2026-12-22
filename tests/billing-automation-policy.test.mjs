@@ -1,0 +1,12 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {billingDefaults,transmissionPlan,remittancePlan} from "../lib/billing-automation-policy.mjs";
+const settings={...billingDefaults,clinicId:"synthetic",insuranceEnabled:true,autoTransmit:true,autoPost:true,vendor:"availity"};
+const claim={id:"c1",clinicId:"synthetic",payerId:"p1",status:"Approved",validationPassed:true,coverageType:"insurance",revision:1,lines:[{id:"l1",chargeCents:20000}]};
+const era={clinicId:"synthetic",claimId:"c1",payerId:"p1",traceId:"t1",transactionId:"e1",reversal:false,corrected:false,paidCents:17000,lines:[{lineId:"l1",paidCents:17000,adjustmentCents:0,patientCents:3000}]};
+test("cash-only defaults never allow candidates",()=>{assert.equal(transmissionPlan(billingDefaults,claim).candidate,false);assert.equal(remittancePlan(billingDefaults,claim,era).candidate,false)});
+test("approved claim is only a candidate, never transmitted",()=>{assert.equal(transmissionPlan(settings,claim).candidate,true);assert.equal(transmissionPlan(settings,claim).transmittable,false)});
+test("cash, cross-clinic and unsigned claims rejected",()=>{for(const c of [{coverageType:"cash"},{clinicId:"other"},{status:"Draft"},{validationPassed:false}])assert.equal(transmissionPlan(settings,{...claim,...c}).candidate,false)});
+test("balanced ERA is only a candidate, never posted",()=>{assert.equal(remittancePlan(settings,claim,era).candidate,true);assert.equal(remittancePlan(settings,claim,era).postable,false)});
+test("unmatched, reversed, corrected and unbalanced ERA rejected",()=>{for(const e of [{clinicId:"other"},{claimId:"other"},{payerId:"other"},{reversal:true},{corrected:true},{paidCents:1},{traceId:""},{lines:[]}])assert.equal(remittancePlan(settings,claim,{...era,...e}).candidate,false)});
+test("adjustments require review",()=>{assert.equal(remittancePlan(settings,claim,{...era,lines:[{...era.lines[0],adjustmentCents:1000,patientCents:2000}]}).candidate,false)});
