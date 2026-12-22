@@ -27,6 +27,10 @@ const base="http://localhost:18891";
     await page.evaluate(cid=>{if(clinicId!==cid){clinicId=cid}nav("inventory")},id);
     const shot=async n=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,n+".png")})};
     await shot("inventory");
+    // Pricing and expenses sit in the header actions right after the reports button, with nothing above the page title.
+    const actions=await page.locator(".heading-actions").first().locator("button").allInnerTexts();
+    assert.deepEqual(actions.slice(-3).map(t=>t.trim()),["Inventory & dispensing reports","Manage medication prices","Inventory expenses"]);
+    assert.equal(await page.getByText("Clinic-specific self-pay rates").count(),0);
     // Add and remove start empty; a correction keeps the prefilled count.
     const adjust=async(mode,qty)=>{
       await page.evaluate(()=>{close();stockAdjustForm("flot")});
@@ -48,7 +52,7 @@ const base="http://localhost:18891";
     const total=async()=>(await store.query("records",[["clinic",id],["coll","stockMoves"]])).map(r=>JSON.parse(r.data)).filter(m=>m.lot==="flot").reduce((a,m)=>a+m.delta,0);
     assert.equal(await total(),34,"server balance matches");
     // Save prices unchanged, then bill a name variation and an unmatched dose.
-    await page.evaluate(()=>editMedicationRates());await shot("prices");
+    await page.getByRole("button",{name:"Manage medication prices"}).click();await shot("prices");
     await page.locator("dialog [data-save]").click();await page.evaluate(()=>EdgeSync.flush());
     assert.ok((await read("clinics",id)).medicationRates.length>10,"prices saved on server");
     const bill=(rid,dose)=>page.evaluate(([rid,dose,cid])=>{postMedworxDispenseCharge({id:rid,clinic:cid,patient:"fp1",name:"Semaglutide injection",dose,unit:"Packet",quantity:1,date:today()});return db.patientCharges.find(c=>c.dispenseId===rid)?.amount},[rid,dose,id]);
@@ -63,7 +67,7 @@ const base="http://localhost:18891";
     await page.locator("#modal-root [name=confirmed]").check();await shot("receive");
     await page.locator("#modal-root button[type=submit]").click();
     await page.getByText("Inventory cost saved.").waitFor();
-    await page.evaluate(()=>{close();openInventoryCosts()});
+    await page.evaluate(()=>close());await page.getByRole("button",{name:"Inventory expenses"}).click();
     await page.getByText("Recorded purchases: $135.50 · Uncosted receipts: 1").waitFor();await shot("expenses");
     const dump=JSON.stringify((await store.query("records",[["clinic",id]])).map(r=>r.data));
     assert.ok(!/purchaseCents|INV-1/.test(dump),"costs stay out of ordinary stock records");
