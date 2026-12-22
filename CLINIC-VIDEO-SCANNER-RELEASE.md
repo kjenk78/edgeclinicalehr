@@ -40,6 +40,10 @@ It prints configuration presence, not secret values. A deployed `dist/vendor/liv
 3. For ID front/back select both image pages (up to six images), or a single multipage PDF. The scanner's existing saved-file size limit is unchanged. Keep temporary local files controlled according to clinic IT/records policy.
 4. If an approved direct manager is already installed, choose **Settings > Devices & scanners > Scanner settings > Open installed Windows Scan Manager**. Select the scanner and test. Select **Connect ScanInbox folder**, paste `%LOCALAPPDATA%\EdgeClinical\ScanInbox` into its Windows address bar and select the folder. Reconnect after browser refresh. Canceling does not alter the previous connection.
 
+## Private self-signed scanner pilot (optional)
+
+For an IT-approved, fictional-document Windows test without Azure, follow [connector/native/PRIVATE-PILOT.md](connector/native/PRIVATE-PILOT.md). The local builder creates a 30-day non-exportable private signing key under the current user, pauses for separately approved trust, and signs the app, setup and uninstaller. The private pilot is never a public download or clinical release and does not change the server installer gate.
+
 ## Native installer release
 
 The download is intentionally unavailable until a verified signed setup and approved SHA-256 exist. A canceled folder picker is not an installation failure. **Do not publish the unsigned CI artifact**, bypass PowerShell/Windows protections, or set the digest for an unsigned EXE.
