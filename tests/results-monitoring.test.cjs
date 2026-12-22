@@ -450,7 +450,7 @@ function deliveryFixture(){
   page:'schedule',db:{appointments:appts,patients:[patient],audit:[]},clinicId:'c1',screeningAppointment:id=>appts.find(a=>a.id===id),sc:()=>({types:[type]}),
   canAssignScreeners:()=>true,canAssignCheckinScreeners:()=>true,portalAllowed:p=>p?.portalAccess?.status==='Enabled',
   effectivePages:()=>['schedule'],activeTypes:()=>[type],activeProviders:()=>[{name:'Clinician'}],staffDefaultMode:()=> 'In person',staffModeOpts:()=>[['In person','In person']],typeById:()=>type,
-  scoped:k=>k==='appointments'?appts:k==='patients'?[patient]:[],clinicNow:()=>({date:'2026-12-21'}),scheduleDate:'2026-12-21',staffPatientPicker:()=>'<input name="patient">',
+  scoped:k=>k==='appointments'?appts:k==='patients'?[patient]:[],clinicNow:()=>({date:'2026-12-21'}),scheduleDate:'2026-12-21',canRegisterPatient:()=>true,staffPatientPicker:()=>'<input name="patient">',
   modal:(title,html,form,button)=>{ctx.modalResult={title,html,form,button}},callout:s=>s,updateStaffSlots:()=>{},staffOverrideToggle:()=>{},syncScheduleFromStorage:()=>{},
   uid:()=> 'appt-new',isTime:v=>/^\d\d:\d\d$/.test(v),providerFits:()=>true,a0mode:()=>'',audit:()=>events.push('schedule persisted'),close:()=>{},render:()=>{},
   clinicalSessionKey:()=> 'staff-c1',sessionBlocked:()=>false,confirm:()=>true,toast:m=>events.push(m),window:{EDGE_REAL:{},EdgeSync:{flush:async()=>events.push('flush')},EdgeAuth:{api:async(path,r)=>{const d=JSON.parse(r.body);events.push(d);return {sent:true,status:'queued'}}}},
