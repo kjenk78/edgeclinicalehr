@@ -5,9 +5,9 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
-import { signalwireInbound } from "./lib/sms.mjs";
+import { signalwireInbound, signalwireDelivery } from "./lib/sms.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
 import { approvedScanInstaller, scanInstallerReadiness } from "./lib/scan-installer.mjs";
@@ -184,6 +184,9 @@ async function handleApi(req, path) {
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));
   if (path === "/api/sms/status" && req.method === "GET") return smsStatus(me,new URL(req.url,"http://x").searchParams.get("clinic"));
+  if (path === "/api/sms/inbox" && req.method === "GET") return smsInbox(me,new URL(req.url,"http://x").searchParams.get("clinic"));
+  if (path === "/api/sms/review" && req.method === "POST") return smsReview(me, await readBody(req,4096));
+  if (path === "/api/sms/send" && req.method === "POST") return smsAdministrativeText(me, await readBody(req,4096));
   if (path === "/api/sms/test" && req.method === "POST") return smsTest(me, await readBody(req, 4096));
   if (path === "/api/sms/followup-link" && req.method === "POST") return smsFollowupLink(me, await readBody(req, 4096));
   if (path === "/api/telehealth-link" && req.method === "POST") return telehealthLink(me, await readBody(req, 2048));
@@ -221,7 +224,7 @@ const server = http.createServer(async (request, response) => {
   if (screen) return send(302, Buffer.from("Opening sign in\n"), undefined, { "Location": "/#" + screen + "-login" });
 
   // No EHR sign-in for provider callbacks: authenticate the exact signed form instead.
-  if (path === "/api/sms/signalwire/inbound") {
+  if (["/api/sms/signalwire/inbound","/api/sms/signalwire/delivery"].includes(path)) {
     if (request.method !== "POST") return send(405,Buffer.from("Method not allowed"));
     if (request.url !== path || !/^application\/x-www-form-urlencoded(?:;|$)/i.test(String(request.headers["content-type"]||""))) return send(400,Buffer.from("Invalid callback"));
     try {
@@ -231,7 +234,8 @@ const server = http.createServer(async (request, response) => {
         if(size>32768) return send(413,Buffer.from("Request too large"));
         chunks.push(chunk);
       }
-      const xml=await signalwireInbound(request.headers["x-signalwire-signature"],Buffer.concat(chunks).toString("utf8"));
+      const callback=path.endsWith("/delivery")?signalwireDelivery:signalwireInbound;
+      const xml=await callback(request.headers["x-signalwire-signature"],Buffer.concat(chunks).toString("utf8"));
       return send(200,Buffer.from(xml),"application/xml; charset=utf-8");
     } catch(e) {
       return send(e.status===403?403:500,Buffer.from(e.status===403?"Invalid callback":"Callback unavailable"));

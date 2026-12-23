@@ -1,0 +1,29 @@
+name: SignalWire SMS regression
+on:
+  pull_request:
+    paths:
+      - 'lib/sms.mjs'
+      - 'lib/api.mjs'
+      - 'server.mjs'
+      - 'dist/workspace.html'
+      - 'tests/signalwire*'
+      - 'scripts/setup-signalwire.sh'
+      - '.github/workflows/signalwire-sms.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.mjs tests/*.test.cjs
+      - run: bash -n scripts/setup-signalwire.sh
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Fictional-data browser smoke test
+        run: node tests/signalwire-browser.cjs
