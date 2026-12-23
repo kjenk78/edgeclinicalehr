@@ -16,8 +16,13 @@ UPD=()
 read -rp "Replace the API token? (y/n): " A
 if [[ "$A" =~ ^[Yy] ]]; then
   read -rsp "Paste the NEW SignalWire API token (hidden), then press Enter: " TOK; echo
+  # Drop terminal paste markers, spaces and other invisible characters a paste can add.
+  TOK=$(printf %s "$TOK" | LC_ALL=C tr -cd 'A-Za-z0-9_-')
+  echo "Received ${#TOK} characters, starting with ${TOK:0:6}."
   # Messaging scope is what the EHR needs; listing messages checks exactly that.
-  CODE=$(curl -s -o /dev/null -w "%{http_code}" -u "$PROJ:$TOK" "https://$SPACE/api/laml/2010-04-01/Accounts/$PROJ/Messages.json?PageSize=1" || true)
+  CODE=$(curl -s -o /tmp/swr.txt -w "%{http_code}" -u "$PROJ:$TOK" "https://$SPACE/api/laml/2010-04-01/Accounts/$PROJ/Messages.json?PageSize=1" || true)
+  [ "$CODE" = "200" ] || { echo "SignalWire said: $(head -c 300 /tmp/swr.txt)"; }
+  rm -f /tmp/swr.txt
   if [ "$CODE" != "200" ]; then
     unset TOK
     echo "SignalWire refused this token for Project $PROJ on $SPACE (HTTP $CODE). Nothing changed."
