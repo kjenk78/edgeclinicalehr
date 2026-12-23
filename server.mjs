@@ -52,6 +52,7 @@ const home = asset("index.html", HTML);
 const assets = new Map([
   ["/", home],
   ["/index.html", home],
+  ["/privacy", asset("privacy.html", HTML)], ["/privacy/", asset("privacy.html", HTML)],
   ["/app", { body: realWorkspace, contentType: HTML, private: true }],
   ["/activate", { ...asset("activate.html", HTML), private: true }],
   ["/questionnaires", { ...asset("questionnaires.html", HTML), private:true }],
