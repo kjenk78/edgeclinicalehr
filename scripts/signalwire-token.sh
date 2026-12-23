@@ -16,15 +16,15 @@ UPD=()
 read -rp "Replace the API token? (y/n): " A
 if [[ "$A" =~ ^[Yy] ]]; then
   read -rsp "Paste the NEW SignalWire API token (hidden), then press Enter: " TOK; echo
-  CODE=$(curl -s -o /tmp/swn.json -w "%{http_code}" -u "$PROJ:$TOK" "https://$SPACE/api/laml/2010-04-01/Accounts/$PROJ/IncomingPhoneNumbers.json?PageSize=50" || true)
+  # Messaging scope is what the EHR needs; listing messages checks exactly that.
+  CODE=$(curl -s -o /dev/null -w "%{http_code}" -u "$PROJ:$TOK" "https://$SPACE/api/laml/2010-04-01/Accounts/$PROJ/Messages.json?PageSize=1" || true)
   if [ "$CODE" != "200" ]; then
-    rm -f /tmp/swn.json; unset TOK
+    unset TOK
     echo "SignalWire refused this token for Project $PROJ on $SPACE (HTTP $CODE). Nothing changed."
-    echo "Check the token was created in this project and has Messaging (and Numbers) access."
+    echo "Check the whole token was pasted (it starts with swapi_ or PT), it was created in this project, and Messaging is ticked."
     exit 1
   fi
-  HAS=$(python3 -c 'import json,sys;d=json.load(open("/tmp/swn.json"));print("yes" if any(n.get("phone_number")==sys.argv[1] for n in d.get("incoming_phone_numbers",[])) else "no")' "$FROM"); rm -f /tmp/swn.json
-  echo "SignalWire accepted the token. Sending number found in this project: $HAS"
+  echo "SignalWire accepted the token for messaging."
   V=$(printf %s "$TOK" | gcloud secrets versions add EdgeSignalWireApiToken --project "$P" --data-file=- --format='value(name)'); unset TOK
   UPD+=("SIGNALWIRE_API_TOKEN=EdgeSignalWireApiToken:${V##*/}")
 fi
