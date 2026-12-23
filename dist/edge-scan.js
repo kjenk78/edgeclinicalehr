@@ -69,7 +69,14 @@ window.EdgeScan = (() => {
         const r=await EdgeAuth.api(origin+"list?"+q(ctx));
         if($(containerId)!==box||!ctx.valid())return;
         const docs=r.docs.filter(d=>filter==="All documents"||d.category===filter);
-        box.innerHTML=docs.map(d=>'<div class="file-row"><span aria-hidden="true">▤</span><div style="flex:1"><strong>'+h(d.name)+'</strong><div class="muted">'+h(d.category)+(d.ref?" · Ref "+h(d.ref):"")+" · "+h(d.date)+" · "+Math.ceil(d.size/1024)+' KB · '+h(d.source)+(ctx.inventory?" · "+h(d.by||""):"")+'</div></div><button type="button" class="subtle-link" data-scan-download="'+h(d.id)+'">Download scan</button></div>').join("");
+        box.innerHTML=docs.map(d=>'<div class="file-row"><span aria-hidden="true">▤</span><div style="flex:1"><strong>'+h(d.name)+'</strong><div class="muted">'+h(d.category)+(d.ref?" · Ref "+h(d.ref):"")+" · "+h(d.date)+" · "+Math.ceil(d.size/1024)+' KB · '+h(d.source)+(ctx.inventory?" · "+h(d.by||""):"")+'</div>'+(ctx.rowExtra?ctx.rowExtra(d):"")+'</div><button type="button" class="btn small" data-scan-view="'+h(d.id)+'">View</button><button type="button" class="subtle-link" data-scan-download="'+h(d.id)+'">Download</button></div>').join("");
+        box.querySelectorAll("[data-scan-view]").forEach(b=>b.onclick=async()=>{
+          if(!ctx.valid())return;
+          b.disabled=true;
+          try{const r=await EdgeAuth.api(origin+"file?"+q(ctx)+"&id="+encodeURIComponent(b.dataset.scanView));if(!ctx.valid())return;view(ctx,r)}
+          catch(e){ctx.toast(e.message||"Unable to open scan.")}
+          finally{b.disabled=false}
+        });
         box.querySelectorAll("[data-scan-download]").forEach(b=>b.onclick=async()=>{
           if(!ctx.valid())return;
           b.disabled=true;
@@ -81,6 +88,12 @@ window.EdgeScan = (() => {
     });
     return '<div id="'+containerId+'" data-patient="'+h(ctx.patient)+'" data-clinic="'+h(ctx.clinic)+'" aria-live="polite"><small class="muted">Loading scanned documents…</small></div>';
   }
+  // View a saved scan inside the EHR (no download). The object URL is released when the viewer closes.
+  function view(ctx,r){
+    const u=URL.createObjectURL(from64(r.data,r.doc.type)),pdf=r.doc.type==="application/pdf";
+    ctx.modal(r.doc.name,'<div id="edge-scan-viewer"><p class="muted" style="margin:0 0 10px">'+h(r.doc.category)+' · '+h(r.doc.date)+' · '+h(r.doc.source||"")+(ctx.rowExtra?' · '+ctx.rowExtra(r.doc,true):"")+'</p>'+(pdf?'<iframe title="'+h(r.doc.name)+'" src="'+u+'" style="width:100%;height:70vh;border:1px solid #d9e3e8;border-radius:8px"></iframe>':'<img src="'+u+'" alt="'+h(r.doc.name)+'" style="display:block;max-width:100%;max-height:70vh;margin:auto;border-radius:8px">')+'<p style="margin:10px 0 0"><a href="'+u+'" download="'+h(r.doc.name)+'" class="subtle-link">Download a copy</a></p></div>',"","Close",true);
+    const obs=new MutationObserver(()=>{if(!document.getElementById("edge-scan-viewer")){obs.disconnect();URL.revokeObjectURL(u)}});obs.observe(document.getElementById("modal-root"),{childList:true,subtree:true});
+  }
   function open(ctx,preset="",mode="scanner") {
     if(!ctx.valid())return;
     if(active)cleanup(active);
@@ -90,10 +103,10 @@ window.EdgeScan = (() => {
       '<div id="edge-scan-modal" data-session="'+s.id+'"><div class="settings-card" style="margin-bottom:12px"><strong>'+h(ctx.name)+'</strong><div class="muted">'+(ctx.inventory?h(ctx.clinicName)+' · clinic inventory file, not a patient chart':'DOB '+h(ctx.dob||"Not recorded")+' · Patient ID '+h(ctx.patient)+' · '+h(ctx.clinicName))+'</div></div>'+
       '<label class="field"><span>Document type</span><select id="edge-scan-category" '+(preset?'disabled':'required')+'><option value="">Select document type</option>'+ctx.labels.map(v=>'<option '+(v===preset?"selected":"")+'>'+h(v)+'</option>').join("")+'</select></label>'+(ctx.inventory?'<label class="field" style="margin-top:10px"><span>Reference (PO, invoice, order form or tracking number)</span><input id="edge-scan-ref" maxlength="80" placeholder="e.g. PO 10482 or invoice INV-5531"></label>':'')+
       '<div class="heading-actions" style="margin:12px 0"><button type="button" class="btn '+(s.manual?'primary':'')+'" id="edge-scan-pick" disabled>Add scanned file</button><button type="button" class="btn" id="edge-scan-camera" disabled>Use camera</button><span class="heading-actions" '+(s.manual?'style="display:none"':'')+'><button type="button" class="btn" id="edge-scan-connect">Connect scanner folder</button>'+managerLink()+'<button type="button" class="btn primary" id="edge-scan-start" disabled>Scan page</button></span></div>'+(s.manual?'<p class="muted">Use a PDF or image from your existing scanner app. Select the document type, then add the file. No Scan Manager installation is needed.</p>':"")+
-      '<input type="file" id="edge-scan-input" accept=".pdf,.jpg,.jpeg,.png" hidden multiple><input type="file" id="edge-scan-photo" accept="image/jpeg,image/png" capture="environment" hidden><div id="edge-scan-cam" hidden style="margin:0 0 12px"><video id="edge-scan-video" playsinline muted autoplay style="width:100%;max-height:52vh;background:#0b1f26;border-radius:10px;object-fit:contain"></video><div class="heading-actions" style="margin-top:8px"><button type="button" class="btn primary" id="edge-scan-snap">Capture</button><button type="button" class="btn" id="edge-scan-camstop">Cancel camera</button><span class="muted">Fill the frame with the card on a dark, flat surface; avoid glare.</span></div></div><p class="muted" id="edge-scan-message" role="status">Checking availability…</p><div id="edge-scan-preview" style="display:grid;gap:8px"></div>'+
+      '<label class="field" id="edge-scan-exp-wrap" style="margin:0 0 12px;'+(preset==="Identification"?"":"display:none")+'"><span>ID expiration date (optional)</span><input type="date" id="edge-scan-expires"></label><input type="file" id="edge-scan-input" accept=".pdf,.jpg,.jpeg,.png" hidden multiple><input type="file" id="edge-scan-photo" accept="image/jpeg,image/png" capture="environment" hidden><div id="edge-scan-cam" hidden style="margin:0 0 12px"><video id="edge-scan-video" playsinline muted autoplay style="width:100%;max-height:52vh;background:#0b1f26;border-radius:10px;object-fit:contain"></video><div class="heading-actions" style="margin-top:8px"><button type="button" class="btn primary" id="edge-scan-snap">Capture</button><button type="button" class="btn" id="edge-scan-camstop">Cancel camera</button><span class="muted">Fill the frame with the card on a dark, flat surface; avoid glare.</span></div></div><p class="muted" id="edge-scan-message" role="status">Checking availability…</p><div id="edge-scan-preview" style="display:grid;gap:8px"></div>'+
       '<label class="check" style="margin:12px 0"><input type="checkbox" id="edge-scan-confirm"> '+(ctx.inventory?'I verified the document type, reference and all pages.':'I verified the correct patient, document type and all pages.')+'</label><button type="button" id="edge-scan-save" class="btn primary" disabled>'+(ctx.inventory?'Save to inventory documents':'Save to patient documents')+'</button></div>',"","Close",true);
     const category=$("edge-scan-category");
-    category.onchange=()=>{s.category=category.value;s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;refresh(s)};
+    category.onchange=()=>{s.category=category.value;$("edge-scan-exp-wrap").style.display=s.category==="Identification"?"":"none";s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;refresh(s)};
     $("edge-scan-confirm").onchange=()=>refresh(s);
     $("edge-scan-connect").onclick=async()=>{try{await chooseFolder(ctx);if(usable(s))msg("edge-scan-message","Inbox connected. Place the document on the scanner and select Scan.")}catch(e){if(usable(s))msg("edge-scan-message",folderProblem(e))}finally{refresh(s)}};
     $("edge-scan-pick").onclick=()=>$("edge-scan-input").click();
@@ -285,7 +298,8 @@ window.EdgeScan = (() => {
       }
       const r=await EdgeAuth.api(origin+"save",{method:"POST",body:JSON.stringify({id:s.saveId,clinic:s.ctx.clinic,patient:s.ctx.patient,category:s.category,source:s.source,type:s.prepared.type,data:s.prepared.data,confirmed:true,...(s.ctx.inventory?{ref:($("edge-scan-ref")?.value||"").trim()}:{})})});
       if(!usable(s))return;
-      const c=s.ctx;cleanup(s);c.saved(r.doc);c.toast(r.doc.category+(c.inventory?" saved to inventory documents.":" saved to patient documents."));
+      const exp=s.category==="Identification"?($("edge-scan-expires")?.value||""):"";
+      const c=s.ctx;cleanup(s);c.saved({...r.doc,expires:/^\d{4}-\d{2}-\d{2}$/.test(exp)?exp:""});c.toast(r.doc.category+(c.inventory?" saved to inventory documents.":" saved to patient documents."));
     }catch(e){if(usable(s))msg("edge-scan-message",e.message||"Scan was not saved.")}
     finally{s.busy=false;refresh(s)}
   }
