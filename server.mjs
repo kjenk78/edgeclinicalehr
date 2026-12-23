@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, runTelehealthReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
@@ -117,6 +117,10 @@ function readBody(req, limit = 25 * 1024 * 1024) {
   });
 }
 
+function automaticTelehealthOptions(){
+  const config=pilotConfig(process.env,videoSdkAvailable&&!isMock);
+  return {videoAvailable:(clinic,patient)=>clinicVideoAvailability(config,clinic,patient)};
+}
 async function handleApi(req, path) {
   if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
@@ -132,6 +136,11 @@ async function handleApi(req, path) {
     const packets = await runPacketReminders(true);
     return { ...packets, texts: await runSmsReminders(true).catch(e => ({ error: e.message })) };
   }
+  if (path === "/api/telehealth/reminders/run" && req.method === "POST") {
+    const key = process.env.PACKET_CRON_KEY || "";
+    if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
+    return runTelehealthReminders(automaticTelehealthOptions());
+  }
   if (path === "/api/sms/reminders/run" && req.method === "POST") {
     const key = process.env.PACKET_CRON_KEY || "";
     if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
@@ -141,7 +150,7 @@ async function handleApi(req, path) {
   if (path === "/api/public-login/info" && req.method === "POST") return publicLoginInfo(await readBody(req, 2048), clientIp);
   if (path === "/api/public-book/info" && req.method === "POST") return publicBookInfo(await readBody(req, 4096), clientIp);
   if (path === "/api/public-book/register" && req.method === "POST") return publicRegister(await readBody(req, 8192), clientIp);
-  if (path === "/api/public-book/book" && req.method === "POST") return publicBook(await readBody(req, 8192), clientIp);
+  if (path === "/api/public-book/book" && req.method === "POST") return publicBook(await readBody(req, 8192), clientIp, automaticTelehealthOptions());
   if (path === "/api/public-sign/photo-id" && req.method === "POST") return photoIdViaLink(await readBody(req, 700000), clientIp);
   if (path === "/api/public-sign/intake" && req.method === "POST") return intakeViaLink(await readBody(req, 60000), clientIp);
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
@@ -188,7 +197,7 @@ async function handleApi(req, path) {
   if (path === "/api/sms/followup-link" && req.method === "POST") return smsFollowupLink(me, await readBody(req, 4096));
   if (path === "/api/telehealth-link" && req.method === "POST") return telehealthLink(me, await readBody(req, 2048));
   if (path === "/api/migration/source" && ["GET","POST"].includes(req.method)) return migrationSourceApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,6*1024*1024):null);
-  if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req));
+  if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req), automaticTelehealthOptions());
   if (path === "/api/invite" && req.method === "POST") return invite(me, await readBody(req));
   if (path === "/api/sign" && req.method === "POST") return signForm(me, await readBody(req, 600000), { ip: String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/sign-links" && req.method === "POST") return createSignLink(me, await readBody(req, 4096));
