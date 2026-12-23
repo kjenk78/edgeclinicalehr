@@ -234,6 +234,7 @@
     "smsLog",
     "stockCounts",
     "payers",
-    "billingProfiles"
+    "billingProfiles",
+    "nurseNotes"
   ]
 }
