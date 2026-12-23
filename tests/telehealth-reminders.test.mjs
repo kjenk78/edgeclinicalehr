@@ -1,0 +1,61 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+process.env.EDGE_STORE="memory";
+process.env.EDGE_AUTH="mock";
+process.env.EDGE_SMS="mock";
+const {store}=await import("../lib/store.mjs");
+const {reminderStage,smsQuiet,dispatchVisitReminders}=await import("../lib/telehealth-reminders.mjs");
+const {runTelehealthReminders,checkVisitLink}=await import("../lib/api.mjs");
+const {smsOutbox}=await import("../lib/sms.mjs");
+const time=s=>Date.parse(s);
+const a={id:"a",clinic:"c",patient:"p",mode:"Telehealth",status:"Scheduled",date:"2026-12-24",time:"14:00"};
+const tz="America/Chicago";
+test("24 hours prior and morning local time; no after start, cancelled, in-person or invented dates",()=>{
+ assert.equal(reminderStage(a,time("2026-12-23T19:59:00Z"),tz),null);
+ assert.equal(reminderStage(a,time("2026-12-23T20:00:00Z"),tz),"day-before");
+ assert.equal(reminderStage(a,time("2026-12-24T13:59:00Z"),tz),null);
+ assert.equal(reminderStage(a,time("2026-12-24T14:00:00Z"),tz),"morning");
+ assert.equal(reminderStage(a,time("2026-12-24T20:00:00Z"),tz),null);
+ for(const x of [{status:"Cancelled"},{status:"Completed"},{mode:"In person"},{date:"2026-02-30"}])assert.equal(reminderStage({...a,...x},time("2026-12-23T20:00Z"),tz),null);
+ assert.equal(reminderStage({...a,date:"2027-03-14",time:"14:00"},time("2027-03-13T19:00Z"),tz),"day-before");
+ assert.equal(reminderStage({...a,time:"08:30"},time("2026-12-24T13:00Z"),tz),"morning");
+ assert.equal(smsQuiet(time("2026-12-24T13:00Z"),tz),true);
+});
+test("two independent channels and stages, cross-worker dedup, reschedule, opt-out and failure isolation",async()=>{
+ let current={...a,id:"two"},consent=true,posted=[];
+ const lookup=async()=>({a:current,clinicZone:tz,patientZone:tz});
+ const run=now=>dispatchVisitReminders({store,appointments:[current],lookup,allowed:async(ctx,via)=>via==="email"||consent,
+ deliver:async(ctx,via,stage)=>{posted.push([ctx.a.time,via,stage]);if(via==="email"&&ctx.a.time==="15:00")throw Error("uncertain delivery");},now});
+ await Promise.all([run(time("2026-12-23T20:00Z")),run(time("2026-12-23T20:00Z"))]);
+ assert.equal(posted.length,2);
+ await run(time("2026-12-24T14:00Z"));
+ await run(time("2026-12-24T14:15Z"));
+ assert.equal(posted.length,4);
+ current={...current,time:"15:00"};consent=false;
+ await run(time("2026-12-24T14:30Z"));await run(time("2026-12-24T14:45Z"));
+ assert.equal(posted.length,5);assert.deepEqual(posted.at(-1),["15:00","email","morning"]);
+ current={...current,status:"Cancelled"};consent=true;await run(time("2026-12-24T15:00Z"));assert.equal(posted.length,5);
+});
+const row=(coll,item)=>({coll:"records",id:coll+"__"+item.id,fields:{coll,clinic:coll==="clinics"?item.id:item.clinic,data:JSON.stringify(item)}});
+test("actual scheduled SMS includes a secure appointment-bound join link, opt-out and video gate",async()=>{
+ // Use a future appointment relative to current time so generated link remains valid.
+ const clinic={id:"test-c",name:"Fictional Clinic",scheduling:{timezone:tz}};
+ const p={id:"test-p",clinic:clinic.id,phone:"6155550100",email:"fictional@example.invalid",smsConsent:"Yes",dob:"1980-01-01",timeZone:"America/New_York"};
+ const appt={...a,id:"test-a",clinic:clinic.id,patient:p.id};
+ await store.commit([row("clinics",clinic),row("patients",p),row("appointments",appt)]);
+ const mail=[];
+ const opts={mailAvailable:true,emailSender:async m=>mail.push(m),env:{EDGE_TELEHEALTH_REMINDER_CLINICS:clinic.id,EDGE_TELEHEALTH_REMINDER_CHANNELS:"email,text"},now:time("2026-12-23T20:00Z"),videoAvailable:async()=>false};
+ await runTelehealthReminders(opts);assert.equal(smsOutbox.length,0);assert.equal(mail.length,0);
+ opts.videoAvailable=async()=>true;
+ await runTelehealthReminders(opts);await runTelehealthReminders(opts);
+ assert.equal(smsOutbox.length,1);assert.equal(mail.length,1);
+ assert.equal(mail[0].to,p.email);assert.match(mail[0].text,/Thu, Dec 24, 3:00 PM EST/);
+ const emailToken=mail[0].text.match(/\/visit#([\w-]+)/)[1];
+ assert.equal((await checkVisitLink({link:emailToken,dob:p.dob},"test-email-ip")).appointment,appt.id);
+ assert.match(smsOutbox[0].body,/Thu, Dec 24, 3:00 PM EST/);
+ const token=smsOutbox[0].body.match(/\/visit#([\w-]+)/)[1];
+ assert.equal((await checkVisitLink({link:token,dob:p.dob},"test-ip")).appointment,appt.id);
+ await store.commit([row("patients",{...p,smsOptOut:true})]);
+ await runTelehealthReminders({...opts,now:time("2026-12-24T14:00Z")});
+ assert.equal(smsOutbox.length,1);assert.equal(mail.length,2);
+});

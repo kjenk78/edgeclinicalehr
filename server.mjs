@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
+import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsFollowupLink, runSmsReminders, runTelehealthReminders, followupViaLink, publicRegister, publicBookInfo, publicBook } from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
@@ -131,6 +131,12 @@ async function handleApi(req, path) {
     if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
     const packets = await runPacketReminders(true);
     return { ...packets, texts: await runSmsReminders(true).catch(e => ({ error: e.message })) };
+  }
+  if (path === "/api/telehealth/reminders/run" && req.method === "POST") {
+    const key = process.env.PACKET_CRON_KEY || "";
+    if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
+    const config = pilotConfig(process.env, videoSdkAvailable && !isMock);
+    return runTelehealthReminders({videoAvailable:(clinic,patient)=>clinicVideoAvailability(config,clinic,patient)});
   }
   if (path === "/api/sms/reminders/run" && req.method === "POST") {
     const key = process.env.PACKET_CRON_KEY || "";
