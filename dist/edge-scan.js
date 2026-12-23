@@ -17,6 +17,7 @@ window.EdgeScan = (() => {
   function usable(s) {return active===s && s.ctx.valid() && $("edge-scan-modal")?.dataset.session===s.id}
   function cleanup(s) {
     if(!s)return;
+    stopCamera(s);
     for(const u of s.urls||[])URL.revokeObjectURL(u);
     s.urls=[];s.files=[];s.prepared=null;
     if(active===s)active=null;
@@ -88,20 +89,63 @@ window.EdgeScan = (() => {
     ctx.modal(s.manual?"Add scanned file":preset?"Scan "+preset:"Scan document",
       '<div id="edge-scan-modal" data-session="'+s.id+'"><div class="settings-card" style="margin-bottom:12px"><strong>'+h(ctx.name)+'</strong><div class="muted">'+(ctx.inventory?h(ctx.clinicName)+' · clinic inventory file, not a patient chart':'DOB '+h(ctx.dob||"Not recorded")+' · Patient ID '+h(ctx.patient)+' · '+h(ctx.clinicName))+'</div></div>'+
       '<label class="field"><span>Document type</span><select id="edge-scan-category" '+(preset?'disabled':'required')+'><option value="">Select document type</option>'+ctx.labels.map(v=>'<option '+(v===preset?"selected":"")+'>'+h(v)+'</option>').join("")+'</select></label>'+(ctx.inventory?'<label class="field" style="margin-top:10px"><span>Reference (PO, invoice, order form or tracking number)</span><input id="edge-scan-ref" maxlength="80" placeholder="e.g. PO 10482 or invoice INV-5531"></label>':'')+
-      '<div class="heading-actions" style="margin:12px 0"><button type="button" class="btn '+(s.manual?'primary':'')+'" id="edge-scan-pick" disabled>Add scanned file</button><span class="heading-actions" '+(s.manual?'style="display:none"':'')+'><button type="button" class="btn" id="edge-scan-connect">Connect scanner folder</button>'+managerLink()+'<button type="button" class="btn primary" id="edge-scan-start" disabled>Scan page</button></span></div>'+(s.manual?'<p class="muted">Use a PDF or image from your existing scanner app. Select the document type, then add the file. No Scan Manager installation is needed.</p>':"")+
-      '<input type="file" id="edge-scan-input" accept=".pdf,.jpg,.jpeg,.png" hidden multiple><p class="muted" id="edge-scan-message" role="status">Checking availability…</p><div id="edge-scan-preview" style="display:grid;gap:8px"></div>'+
+      '<div class="heading-actions" style="margin:12px 0"><button type="button" class="btn '+(s.manual?'primary':'')+'" id="edge-scan-pick" disabled>Add scanned file</button><button type="button" class="btn" id="edge-scan-camera" disabled>Use camera</button><span class="heading-actions" '+(s.manual?'style="display:none"':'')+'><button type="button" class="btn" id="edge-scan-connect">Connect scanner folder</button>'+managerLink()+'<button type="button" class="btn primary" id="edge-scan-start" disabled>Scan page</button></span></div>'+(s.manual?'<p class="muted">Use a PDF or image from your existing scanner app. Select the document type, then add the file. No Scan Manager installation is needed.</p>':"")+
+      '<input type="file" id="edge-scan-input" accept=".pdf,.jpg,.jpeg,.png" hidden multiple><input type="file" id="edge-scan-photo" accept="image/jpeg,image/png" capture="environment" hidden><div id="edge-scan-cam" hidden style="margin:0 0 12px"><video id="edge-scan-video" playsinline muted autoplay style="width:100%;max-height:52vh;background:#0b1f26;border-radius:10px;object-fit:contain"></video><div class="heading-actions" style="margin-top:8px"><button type="button" class="btn primary" id="edge-scan-snap">Capture</button><button type="button" class="btn" id="edge-scan-camstop">Cancel camera</button><span class="muted">Fill the frame with the card on a dark, flat surface; avoid glare.</span></div></div><p class="muted" id="edge-scan-message" role="status">Checking availability…</p><div id="edge-scan-preview" style="display:grid;gap:8px"></div>'+
       '<label class="check" style="margin:12px 0"><input type="checkbox" id="edge-scan-confirm"> '+(ctx.inventory?'I verified the document type, reference and all pages.':'I verified the correct patient, document type and all pages.')+'</label><button type="button" id="edge-scan-save" class="btn primary" disabled>'+(ctx.inventory?'Save to inventory documents':'Save to patient documents')+'</button></div>',"","Close",true);
     const category=$("edge-scan-category");
     category.onchange=()=>{s.category=category.value;s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;refresh(s)};
     $("edge-scan-confirm").onchange=()=>refresh(s);
     $("edge-scan-connect").onclick=async()=>{try{await chooseFolder(ctx);if(usable(s))msg("edge-scan-message","Inbox connected. Place the document on the scanner and select Scan.")}catch(e){if(usable(s))msg("edge-scan-message",folderProblem(e))}finally{refresh(s)}};
     $("edge-scan-pick").onclick=()=>$("edge-scan-input").click();
+    // Camera capture: webcam, tablet or phone camera. Frames stay in memory only.
+    $("edge-scan-camera").onclick=()=>startCamera(s);
+    $("edge-scan-camstop").onclick=()=>{stopCamera(s);refresh(s)};
+    $("edge-scan-snap").onclick=()=>snapCamera(s);
+    $("edge-scan-photo").onchange=async e=>{try{const f=e.currentTarget.files[0];if(f&&usable(s)&&s.category&&s.enabled)await addFile(s,await shrinkImage(f),"Camera capture")}catch(err){if(usable(s))msg("edge-scan-message",err.message)}finally{if(usable(s)){$("edge-scan-photo").value="";refresh(s)}}};
     $("edge-scan-input").onchange=async e=>{try{if(!usable(s)||!s.category||!s.enabled)return;const files=[...e.currentTarget.files];if(s.files.length+files.length>6)throw new Error("Select at most six pages per scan.");for(const f of files)await addFile(s,f,"Scan to folder");}catch(e){if(usable(s))msg("edge-scan-message",e.message)}finally{if(usable(s))$("edge-scan-input").value="";refresh(s)}};
     $("edge-scan-start").onclick=()=>capture(s);
     $("edge-scan-save").onclick=()=>save(s);
     status().then(info=>{if(!usable(s))return;s.enabled=info.enabled;msg("edge-scan-message",info.enabled?(preset?"Scan a page or add a scanned PDF/image.":"Choose the document type before scanning."):"Scanning is turned off on the server. Documents can\u2019t be saved yet.");refresh(s)}).catch(e=>{if(usable(s))msg("edge-scan-message",e.message)});
     // Cancel local capture if the dialog or chart is closed by other workspace actions.
     const obs=new MutationObserver(()=>{if(!usable(s)){obs.disconnect();cleanup(s)}});obs.observe(document.getElementById("modal-root"),{childList:true,subtree:true});
+  }
+  // Resize a photo so the saved page stays under the size limit (longest side 1600 px, JPEG).
+  async function shrinkImage(f){
+    const img=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(img.width,img.height));
+    const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);img.close&&img.close();
+    return canvasFile(c);
+  }
+  async function canvasFile(c){
+    for(const q of [0.85,0.72,0.6,0.5]){const b=await new Promise(r=>c.toBlob(r,"image/jpeg",q));if(b&&b.size<=MAX*0.9)return new File([b],"camera-capture.jpg",{type:"image/jpeg"});}
+    throw new Error("The photo is too large to save. Move closer to the card and try again.");
+  }
+  async function startCamera(s){
+    if(!usable(s)||!s.category||!s.enabled)return;
+    if(!navigator.mediaDevices?.getUserMedia){$("edge-scan-photo").click();return}
+    try{
+      s.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+      if(!usable(s)){stopCamera(s);return}
+      $("edge-scan-video").srcObject=s.stream;$("edge-scan-cam").hidden=false;
+      msg("edge-scan-message","Hold the ID steady in the frame, then select Capture. Capture the back as a second page if needed.");
+    }catch(e){
+      stopCamera(s);
+      if(usable(s))msg("edge-scan-message",e&&e.name==="NotAllowedError"?"Camera access was blocked. Allow the camera for this site in the browser's address bar, or use Add scanned file.":"No camera was found. Connect a webcam, or use Add scanned file.");
+    }finally{refresh(s)}
+  }
+  async function snapCamera(s){
+    const v=$("edge-scan-video");if(!usable(s)||!s.stream||!v||!v.videoWidth)return;
+    try{
+      const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");
+      c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+      await addFile(s,await canvasFile(c),"Camera capture");
+      if(usable(s))msg("edge-scan-message","Page captured. Capture another page, or review and save.");
+    }catch(e){if(usable(s))msg("edge-scan-message",e.message)}finally{refresh(s)}
+  }
+  function stopCamera(s){
+    if(s?.stream){for(const t of s.stream.getTracks())t.stop();s.stream=null}
+    const v=document.getElementById("edge-scan-video");if(v)v.srcObject=null;
+    const box=document.getElementById("edge-scan-cam");if(box)box.hidden=true;
   }
   function refresh(s) {
     if(!usable(s))return;
@@ -116,6 +160,8 @@ window.EdgeScan = (() => {
     const nativeLink=$("edge-scan-manager-open");if(nativeLink){nativeLink.style.display=s.busy?"none":"";}
 
     $("edge-scan-pick").disabled=s.busy||!s.enabled||!type||hasPDF||s.files.length>=6;
+    $("edge-scan-camera").disabled=s.busy||!s.enabled||!type||hasPDF||s.files.length>=6||!!s.stream;
+    const snap=$("edge-scan-snap");if(snap)snap.disabled=s.busy||hasPDF||s.files.length>=6;
     $("edge-scan-save").disabled=s.busy||!s.enabled||!type||!s.files.length||!$("edge-scan-confirm").checked;
     $("edge-scan-confirm").disabled=s.busy||!s.files.length;
     $("edge-scan-preview").querySelectorAll("button").forEach(b=>b.disabled=s.busy);
