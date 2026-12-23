@@ -59,3 +59,52 @@ test("actual scheduled SMS includes a secure appointment-bound join link, opt-ou
  await runTelehealthReminders({...opts,now:time("2026-12-24T14:00Z")});
  assert.equal(smsOutbox.length,1);assert.equal(mail.length,2);
 });
+
+test("same-day booking bypasses the morning wait, not clinic date or visit eligibility",()=>{
+ const now=time("2026-12-24T12:00Z");
+ assert.equal(reminderStage(a,now,tz,true),"morning");
+ assert.equal(reminderStage(a,now,tz),null);
+ assert.equal(reminderStage(a,time("2026-12-23T20:00Z"),tz,true),null);
+ assert.equal(reminderStage(a,time("2026-12-24T20:00Z"),tz,true),null);
+ assert.equal(reminderStage({...a,status:"Cancelled"},now,tz,true),null);
+});
+
+test("staff and portal booking saves send both channels immediately once, reschedule sends current links",async()=>{
+ const {saveRecords}=await import("../lib/api.mjs");
+ const clinic={id:"same-c",name:"Fictional Same Day Clinic",scheduling:{timezone:tz}};
+ const p={id:"same-p",clinic:clinic.id,phone:"6155550101",email:"same@example.invalid",smsConsent:"Yes",dob:"1980-01-01",timeZone:"America/New_York"};
+ const appt={...a,id:"same-a",clinic:clinic.id,patient:p.id};
+ await store.commit([row("clinics",clinic),row("patients",p)]);
+ const mail=[],initial=smsOutbox.length;
+ const opts={mailAvailable:true,emailSender:async m=>mail.push(m),env:{EDGE_TELEHEALTH_REMINDER_CLINICS:clinic.id,EDGE_TELEHEALTH_REMINDER_CHANNELS:"email,text"},now:time("2026-12-24T13:00Z"),videoAvailable:async()=>true};
+ const staff={kind:"staff",clinic:clinic.id,uid:"s",role:"Front desk"};
+ const save=(item,me=staff)=>saveRecords(me,{upserts:[{coll:"appointments",item}]},opts);
+ await save(appt);assert.equal(mail.length,1);assert.equal(smsOutbox.length,initial+1);
+ assert.equal((await checkVisitLink({link:mail[0].text.match(/\/visit#([\w-]+)/)[1],dob:p.dob},"same-day-mail-ip")).appointment,appt.id);
+ await save({...appt,reason:"updated note"});assert.equal(mail.length,1);
+ await runTelehealthReminders({...opts,now:time("2026-12-24T14:00Z")});assert.equal(mail.length,1);assert.equal(smsOutbox.length,initial+1);
+ await save({...appt,time:"15:00"});assert.equal(mail.length,2);
+ await save({...appt,id:"future",date:"2026-12-25"});assert.equal(mail.length,2);
+ await save({...appt,id:"in-person",mode:"In person"});assert.equal(mail.length,2);
+ await save({...appt,id:"past",time:"06:00"});assert.equal(mail.length,2);
+ await save({...appt,id:"portal",time:"16:00"},{kind:"patient",clinic:clinic.id,recordId:p.id,uid:"patient"});
+ assert.equal(mail.length,3);assert.equal(smsOutbox.length,initial+3);
+ const attempts=(await store.query("telehealthReminderAttempts",[["clinic",clinic.id]])).filter(x=>x.trigger==="same-day-booking");
+ assert.equal(attempts.length,6);assert.ok(attempts.every(x=>x.status==="sent"));
+});
+
+test("public booking commits first and immediately sends secure email and text; transport error never fails booking",async(t)=>{
+ t.mock.timers.enable({apis:["Date"],now:time("2026-12-24T16:00Z")});
+ try{
+ const {publicBook}=await import("../lib/api.mjs");
+ const days=[0,1,2,3,4,5,6],hours=days.map(day=>({day,open:true,periods:[{start:"08:00",end:"17:00"}]}));
+ const clinic={id:"pub-c",name:"Fictional Book Clinic",booking:{slug:"same-day-book-test",enabled:true},scheduling:{online:true,timezone:tz,horizon:30,lead:0,step:30,hours,telehealth:{enabled:true,hours},providers:[{name:"Test Clinician",active:true,days}],types:[{id:"type",name:"Follow-up",duration:30,active:true,online:true,modes:["Telehealth"]}]}};
+ await store.commit([row("clinics",clinic)]);
+ const mail=[],initial=smsOutbox.length,opts={mailAvailable:true,emailSender:async m=>{mail.push(m);const token=m.text.match(/\/visit#([\w-]+)/)[1];const link=await checkVisitLink({link:token,dob:"1980-01-01"},"pub-mail");assert.ok(link.appointment);throw Error("simulate uncertain SMTP outcome")},env:{EDGE_TELEHEALTH_REMINDER_CLINICS:clinic.id,EDGE_TELEHEALTH_REMINDER_CHANNELS:"email,text"},videoAvailable:async()=>true};
+ const result=await publicBook({slug:clinic.booking.slug,name:"Test Newperson",dob:"1980-01-01",phone:"6155550102",email:"public@example.invalid",smsConsent:true,typeId:"type",mode:"Telehealth",date:"2026-12-24",time:"14:00"},"public-book-test",opts);
+ assert.equal(result.booked,true);assert.equal(mail.length,1);
+ const texts=smsOutbox.slice(initial).filter(m=>m.body.includes("/visit#"));assert.equal(texts.length,1);
+ const attempts=await store.query("telehealthReminderAttempts",[["clinic",clinic.id]]);
+ assert.equal(attempts.length,2);assert.equal(attempts.find(x=>x.via==="email").status,"failed");assert.equal(attempts.find(x=>x.via==="text").status,"sent");
+ }finally{t.mock.timers.reset()}
+});
