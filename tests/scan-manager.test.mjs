@@ -44,3 +44,24 @@ test("folder cancellation is explained without exposing browser errors; manual s
  const html=read("dist/workspace.html"),js=read("dist/edge-scan.js");
  assert.match(html,/scanfile:"\+p.id/);assert.match(js,/Scan without an installer/);assert.match(js,/No Scan Manager installation is needed/);
 });
+
+test("Store integration never shows an unapproved or arbitrary download link",()=>{
+  const scan=window.EdgeScan;
+  for(const url of [undefined,null,"https://example.invalid/","https://apps.microsoft.com.example.invalid/detail/9ABCDE123456","https://apps.microsoft.com/detail/9ABCDE123456?bad=1"]){
+    window.EDGE_SCAN_STORE_URL=url;assert.equal(scan.storeLink(),"");
+  }
+  window.EDGE_SCAN_STORE_URL="https://apps.microsoft.com/detail/9ABCDE123456";
+  assert.match(scan.storeLink(),/Get Scan Manager from Microsoft Store/);
+  assert.match(scan.storeLink(),/rel="noopener noreferrer"/);
+  const native=read("connector/native/ScanManager.cs"), manifest=read("connector/native/store/AppxManifest.template.xml"), build=read("connector/native/store/build-msix.ps1"), ui=read("dist/edge-scan.js");
+  assert.match(native,/#if STORE_PACKAGE/);
+  assert.match(native,/SpecialFolder.UserProfile/);
+  assert.match(native,/if\(StoreEdition\)p.startAtLogon=false; else SetStartup/);
+  assert.match(native,/Copy path/);assert.match(ui,/%USERPROFILE%/);
+  assert.match(manifest,/ProcessorArchitecture="x86"/);assert.match(manifest,/EntryPoint="Windows.FullTrustApplication"/);
+  assert.match(manifest,/<uap3:Protocol Name="edgeclinical-scan" Parameters="&quot;%1&quot;"/);
+  assert.match(manifest,/Capability Name="runFullTrust"/);
+  assert.doesNotMatch(manifest,/unvirtualizedResources|broadFileSystemAccess|windows.startupTask/);
+  assert.match(build,/\/define:STORE_PACKAGE/);assert.match(build,/MakeAppxPath pack/);
+  assert.doesNotMatch(build,/New-SelfSignedCertificate|Import-Certificate|Add-AppxPackage|ExecutionPolicy\s+Bypass/i);
+});

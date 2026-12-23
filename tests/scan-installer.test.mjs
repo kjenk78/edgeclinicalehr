@@ -31,3 +31,11 @@ test("native installer download is gated on pinned approved bytes", () => {
     assert.equal(approvedScanInstaller(link,digest(b)),null);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test("Microsoft Store link requires explicit release approval and a valid fixed-origin product ID",async()=>{
+  const {approvedScanStoreUrl}=await import("../lib/scan-installer.mjs");
+  const id="9ABCDE123456";
+  assert.equal(approvedScanStoreUrl(id,"true"),"https://apps.microsoft.com/detail/"+id);
+  for(const bad of [undefined,null,true,"false","TRUE","1",""]) assert.equal(approvedScanStoreUrl(id,bad),null);
+  for(const invalid of [null,"https://example.com/test","9ABCDE12345/","9ABCDE123456?url=evil","9abcdef12345"," 9ABCDE123456", "8ABCDE123456"]) assert.equal(approvedScanStoreUrl(invalid,"true"),null);
+});

@@ -21,8 +21,18 @@ using System.Reflection;
 internal static class Program
 {
     const string Jpeg="{B96B3CAE-0728-11D3-9D7B-0000F81EF32E}", Tiff="{B96B3CB1-0728-11D3-9D7B-0000F81EF32E}";
+#if STORE_PACKAGE
+    // MSIX virtualizes new AppData files. Use a dedicated current-user profile
+    // folder outside AppData so the separately running browser sees identical bytes.
+    // No shared/synced folder, extra filesystem capability, or virtualization opt-out.
+    static readonly bool StoreEdition=true;
+    static readonly string Local=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    static readonly string Root=Path.Combine(Local,"EdgeClinicalScanManager");
+#else
+    static readonly bool StoreEdition=false;
     static readonly string Local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     static readonly string Root=Path.Combine(Local,"EdgeClinical");
+#endif
     static readonly string Inbox=Path.Combine(Root,"ScanInbox");
     static readonly string Prefs=Path.Combine(Root,"ScanConnector","preferences.json");
     static readonly string Startup=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"EdgeClinical Scan Manager.lnk");
@@ -39,7 +49,7 @@ internal static class Program
         if(string.IsNullOrEmpty(Local))throw new IOException("No local profile.");
         SafeDirectory(Local);SafeDirectory(Root);SafeDirectory(Inbox);SafeDirectory(Path.GetDirectoryName(Prefs));
         string marker=Path.Combine(Inbox,"edgeclinical-connector.json");
-        AtomicText(marker,"{\"connector\":\"EdgeClinical Scan Connector\",\"version\":2,\"managerVersion\":\"2.0.0\"}");
+        AtomicText(marker,"{\"connector\":\"EdgeClinical Scan Connector\",\"version\":2,\"managerVersion\":\"2.0.0\",\"edition\":\""+(StoreEdition?"store":"desktop")+"\"}");
     }
     static void AtomicText(string path,string value) {
         string tmp=path+"."+Guid.NewGuid().ToString("N")+".part";
@@ -131,14 +141,17 @@ internal static class Program
     }
     static void SavePrefs(Preference p){
         if(p.deviceId==null||p.deviceId.Length>2048||!new[]{"single","manual","driver"}.Contains(p.mode))throw new IOException("Invalid preference.");
-        SetStartup(p.startAtLogon);AtomicText(Prefs,Json.Serialize(p));
+        // The Store recognizes the manifest protocol on demand; do not create
+        // a shortcut into a versioned WindowsApps path or modify legacy startup.
+        if(StoreEdition)p.startAtLogon=false; else SetStartup(p.startAtLogon);
+        AtomicText(Prefs,Json.Serialize(p));
     }
     static void Manager(bool trayOnly) {
         bool held=false;using(var mutex=new Mutex(false,@"Local\EdgeClinicalScanManager")){
             try{try{held=mutex.WaitOne(0);}catch(AbandonedMutexException){held=true;}
                 if(!held){if(!trayOnly)MessageBox.Show("Scan Manager is already running. Open it from the notification area.","EdgeClinical Scan Manager");return;}
                 var preference=LoadPrefs();
-                using(var form=new Form{Text="EdgeClinical Scan Manager",ClientSize=new Size(550,375),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,Font=new Font("Segoe UI",10),BackColor=Color.White})
+                using(var form=new Form{Text="EdgeClinical Scan Manager",ClientSize=new Size(580,442),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,Font=new Font("Segoe UI",10),BackColor=Color.White})
                 using(var tray=new NotifyIcon{Icon=SystemIcons.Information,Text="EdgeClinical Scan Manager",Visible=true})
                 using(var menu=new ContextMenuStrip()){
                     form.Controls.Add(new Label{Text="Scanner setup",Font=new Font("Segoe UI",19,FontStyle.Bold),ForeColor=Color.FromArgb(22,86,82),Bounds=new Rectangle(20,12,510,40)});
@@ -151,11 +164,15 @@ internal static class Program
                     var mode=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Bounds=new Rectangle(22,207,504,30)};
                     mode.Items.AddRange(new object[]{"Single page","Manual batch (up to six pages)","Driver multipage / duplex (experimental)"});
                     mode.SelectedIndex=Math.Max(0,Array.IndexOf(modes,preference.mode));
-                    var start=new CheckBox{Text="Start Scan Manager in the notification area at Windows sign-in",Bounds=new Rectangle(22,248,504,31),Checked=preference.startAtLogon&&StartupExists()};
-                    var note=new Label{Text="Start scans only from the EHR and review every page. Test with fictional documents until clinical use is approved.",Bounds=new Rectangle(22,282,504,50),ForeColor=Color.DimGray};
-                    var save=new Button{Text="Save preferences",Bounds=new Rectangle(22,336,165,31)};
-                    var close=new Button{Text="Hide",Bounds=new Rectangle(420,336,106,31)};
-                    form.Controls.AddRange(new Control[]{devices,refresh,test,status,new Label{Text="Preferred capture mode",Bounds=new Rectangle(22,183,504,23)},mode,start,note,save,close});
+                    var start=new CheckBox{Text=StoreEdition?"Store edition starts from the EHR when needed":"Start Scan Manager in the notification area at Windows sign-in",Bounds=new Rectangle(22,248,535,31),Enabled=!StoreEdition,Checked=!StoreEdition&&preference.startAtLogon&&StartupExists()};
+                    var folderLabel=new Label{Text="ScanInbox folder (select in EHR scanner settings)",Bounds=new Rectangle(22,283,535,22)};
+                    var folderPath=new TextBox{Text=Inbox,ReadOnly=true,Bounds=new Rectangle(22,307,402,29)};
+                    var copyPath=new Button{Text="Copy path",Bounds=new Rectangle(434,305,122,31)};
+                    copyPath.Click+=(s,e)=>{try{Clipboard.SetText(Inbox);status.Text="ScanInbox path copied. Paste it in the EHR folder chooser.";}catch{status.Text="Copy the displayed folder path manually."; }};
+                    var note=new Label{Text="Start scans only from the EHR and review every page. Test with fictional documents until clinical use is approved.",Bounds=new Rectangle(22,345,535,50),ForeColor=Color.DimGray};
+                    var save=new Button{Text="Save preferences",Bounds=new Rectangle(22,401,165,31)};
+                    var close=new Button{Text="Hide",Bounds=new Rectangle(450,401,106,31)};
+                    form.Controls.AddRange(new Control[]{devices,refresh,test,status,new Label{Text="Preferred capture mode",Bounds=new Rectangle(22,183,504,23)},mode,start,folderLabel,folderPath,copyPath,note,save,close});
                     Action reload=()=>{string selected=devices.SelectedItem is Scanner?((Scanner)devices.SelectedItem).Id:preference.deviceId;
                         devices.Items.Clear();devices.Items.Add("Ask which scanner each time");devices.SelectedIndex=0;
                         try{var list=Scanners();foreach(var row in list)devices.Items.Add(row);
@@ -267,6 +284,9 @@ internal static class Program
     static int SelfTest(){
         const string id="37b1a676-0542-4ca5-9ba4-956614efd390";
         Assert(JobId("edgeclinical-scan:"+id)==id);
+        Assert(JobId("edgeclinical-scan:"+id+"/")==id);
+        Assert(Path.GetFileName(Inbox)=="ScanInbox");
+        if(StoreEdition)Assert(Root==Path.Combine(Local,"EdgeClinicalScanManager"));
         foreach(string invalid in new[]{"edgeclinical-scan:../other","edgeclinical-scan:"+id+"?x=1","file:"+id,"edgeclinical-scan:settings","edgeclinical-scan:abc"})Assert(JobId(invalid)==null);
         Assert(ParseRequest("1760000000000").Version==1);
         var r=ParseRequest("{\"v\":2,\"remaining\":6}");Assert(r.Limit==6&&r.Seconds==300);
