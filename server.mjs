@@ -9,7 +9,7 @@ import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaul
 import { isMock } from "./lib/identity.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
-import { approvedScanInstaller, scanInstallerReadiness } from "./lib/scan-installer.mjs";
+import { approvedScanInstaller, scanInstallerReadiness, approvedScanStoreUrl } from "./lib/scan-installer.mjs";
 import { migrationSourceApi } from "./lib/migration-source.mjs";
 import { csmdApi } from "./lib/csmd.mjs";
 import { csmdQueryApi } from "./lib/csmd-query.mjs";
@@ -33,7 +33,8 @@ const asset = (name, contentType) => ({ body: file(name), contentType });
 const HTML = "text/html; charset=utf-8", JS = "text/javascript; charset=utf-8";
 const installerPath = new URL("./dist/downloads/EdgeClinical_Scan_Manager_Setup.exe",import.meta.url);
 const approvedInstaller = approvedScanInstaller(installerPath,process.env.EDGE_SCAN_INSTALLER_SHA256);
-const scanScript = Buffer.concat([Buffer.from("window.EDGE_SCAN_INSTALLER_READY="+Boolean(approvedInstaller)+";\nwindow.EDGE_SCAN_INSTALLER_STATUS="+JSON.stringify(scanInstallerReadiness(installerPath,process.env.EDGE_SCAN_INSTALLER_SHA256,approvedInstaller))+";\n"),file("edge-scan.js")]);
+const storeScanUrl = approvedScanStoreUrl(process.env.EDGE_SCAN_STORE_PRODUCT_ID,process.env.EDGE_SCAN_STORE_APPROVED);
+const scanScript = Buffer.concat([Buffer.from("window.EDGE_SCAN_STORE_URL="+JSON.stringify(storeScanUrl)+";\nwindow.EDGE_SCAN_INSTALLER_READY="+Boolean(approvedInstaller)+";\nwindow.EDGE_SCAN_INSTALLER_STATUS="+JSON.stringify(scanInstallerReadiness(installerPath,process.env.EDGE_SCAN_INSTALLER_SHA256,approvedInstaller))+";\n"),file("edge-scan.js")]);
 
 // The real workspace is the same app as the demo, but its main script only runs
 // after edge-app.js has loaded the signed-in person's records from the server.
@@ -52,6 +53,7 @@ const home = asset("index.html", HTML);
 const assets = new Map([
   ["/", home],
   ["/index.html", home],
+  ["/scanner-privacy", asset("scanner-privacy.html", HTML)],
   ["/app", { body: realWorkspace, contentType: HTML, private: true }],
   ["/activate", { ...asset("activate.html", HTML), private: true }],
   ["/questionnaires", { ...asset("questionnaires.html", HTML), private:true }],

@@ -1,0 +1,63 @@
+name: Windows Scan Manager Store MSIX
+on:
+  pull_request:
+    paths:
+      - 'connector/native/**'
+      - '.github/workflows/windows-scan-store.yml'
+  workflow_dispatch:
+    inputs:
+      package_name:
+        description: 'Exact Partner Center Package/Identity/Name'
+        required: true
+        type: string
+      publisher:
+        description: 'Exact Partner Center Package/Identity/Publisher (CN=...)'
+        required: true
+        type: string
+      publisher_display_name:
+        description: 'Exact Partner Center PublisherDisplayName'
+        required: true
+        type: string
+      version:
+        description: 'Four-part Store version, last component 0'
+        required: true
+        default: '2.0.0.0'
+        type: string
+permissions:
+  contents: read
+jobs:
+  build-test-identity:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify test-identity MSIX
+        shell: powershell
+        run: .\connector\native\store\build-msix.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-test-identity-NOT-FOR-INSTALLATION
+          path: connector/native/msix-artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+  build-partner-center-submission:
+    # Inputs contain public package identity only. Build from reviewed main, never a PR.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify unsigned Partner Center upload
+        shell: powershell
+        env:
+          PACKAGE_NAME: ${{ inputs.package_name }}
+          PACKAGE_PUBLISHER: ${{ inputs.publisher }}
+          PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
+          PACKAGE_VERSION: ${{ inputs.version }}
+        run: |
+          .\connector\native\store\build-msix.ps1 -StoreSubmission -PackageName $env:PACKAGE_NAME -Publisher $env:PACKAGE_PUBLISHER -PublisherDisplayName $env:PUBLISHER_DISPLAY_NAME -Version $env:PACKAGE_VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EdgeClinical-Scan-Manager-Partner-Center-UPLOAD-ONLY
+          path: connector/native/msix-artifacts/*
+          if-no-files-found: error
+          retention-days: 14

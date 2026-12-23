@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap3 rescap">
+  <Identity Name="EdgeClinical.ScanManager.Test" Publisher="CN=EdgeClinical Scanner CI Test"
+            Version="2.0.0.0" ProcessorArchitecture="x86" />
+  <Properties>
+    <DisplayName>EdgeClinical Scan Manager</DisplayName>
+    <PublisherDisplayName>EdgeClinical Test</PublisherDisplayName>
+    <Description>Document scanner companion for EdgeClinical EHR.</Description>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources><Resource Language="en-us" /></Resources>
+  <Applications>
+    <Application Id="ScanManager" Executable="EdgeClinicalScanManager.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="EdgeClinical Scan Manager"
+                          Description="Capture and review documents for the EdgeClinical EHR."
+                          BackgroundColor="#123C58"
+                          Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- Full-trust Win32 protocol argument is quoted, never a shell command. -->
+        <uap:Extension Category="windows.protocol">
+          <uap3:Protocol Name="edgeclinical-scan" Parameters="&quot;%1&quot;" />
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <!-- Medium-integrity classic desktop app needs WIA COM, file IO and WinForms. -->
+  <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
+</Package>
