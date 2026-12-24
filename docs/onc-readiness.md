@@ -110,3 +110,5 @@ Before deploying: complete implementation, independent security review,
 synthetic staging tests, full regression/browser tests, official conformance
 testing and required certification documentation. Do not send real PHI to
 public test tools.
+
+**Next phase:** See [phase 2 implementation and remaining requirements](onc-phase2.md).

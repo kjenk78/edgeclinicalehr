@@ -26,6 +26,7 @@ import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
 import { interoperabilityPreviewApi, interoperabilityPreviewEnabled } from "./lib/interoperability-preview.mjs";
+import { createPhase2Service, isPhase2Path } from "./lib/smart-local-preview.mjs";
 
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -233,6 +234,8 @@ async function handleApi(req, path) {
   throw new HttpError(404, "Not found.");
 }
 
+const phase2Service = createPhase2Service({session});
+
 const server = http.createServer(async (request, response) => {
   const send = (code, body, contentType = "text/plain; charset=utf-8", extra = {}) => {
     response.writeHead(code, { ...headers, ...extra, "Content-Type": contentType, "Content-Length": body.length });
@@ -244,6 +247,13 @@ const server = http.createServer(async (request, response) => {
     return send(301, Buffer.from("Moved to " + target + "\n"), undefined, { "Location": target });
   }
   const path = (request.url || "").split("?")[0];
+  // Dedicated loopback-only synthetic FHIR/authorization service. It never
+  // accepts production identity tokens or touches Firestore.
+  if (isPhase2Path(path)) {
+    const result = await phase2Service(request,path);
+    return send(result.status, Buffer.from(JSON.stringify(result.data)), result.contentType, result.headers);
+  }
+
   // The browser-only demo has been retired; old links open the real workspace.
   if (path === "/workspace.html") return send(302, Buffer.from("Moved to /app\n"), undefined, { "Location": "/app" });
   // Direct links that open a sign-in screen (share these with staff and patients).
