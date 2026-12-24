@@ -5,7 +5,7 @@
 // Google Cloud Run handles TLS.
 import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { telehealthLink, checkVisitLink, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
+import { telehealthLink, checkVisitLink, insuranceCardViaVisit, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { signalwireInbound, signalwireDelivery } from "./lib/sms.mjs";
 import { contact } from "./lib/contact.mjs";
@@ -166,10 +166,12 @@ async function handleApi(req, path) {
   if (path === "/api/public-sign/intake" && req.method === "POST") return intakeViaLink(await readBody(req, 60000), clientIp);
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
   if (path.startsWith("/api/public-visit/") && req.method === "POST") {
-    const action = path.slice("/api/public-visit/".length), body = await readBody(req, 2048);
-    if (!["open", "status", "join", "check"].includes(action)) throw new HttpError(404, "Not found.");
+    const action = path.slice("/api/public-visit/".length);
+    if (!["open", "status", "join", "check", "insurance-card"].includes(action)) throw new HttpError(404, "Not found.");
+    const body = await readBody(req, action === "insurance-card" ? 900000 : 2048);
     const v = await checkVisitLink(body, clientIp, action);
-    if (action === "open") { const vc = pilotConfig(process.env, videoSdkAvailable && !isMock); return { ...v.info, video: await clinicVideoAvailability(vc, v.me.clinic, v.me.recordId) }; }
+    if (action === "insurance-card") return insuranceCardViaVisit(v.link, body?.image);
+    if (action === "open") { const vc = pilotConfig(process.env, videoSdkAvailable && !isMock); return { ...v.info, insuranceCard: v.insuranceCard, video: await clinicVideoAvailability(vc, v.me.clinic, v.me.recordId) }; }
     return telehealthApi(v.me, "POST", action, { appointment: v.appointment, ...(action === "join" ? { confirm: body?.confirm === true } : {}) }, { sdkAvailable: videoSdkAvailable && !isMock });
   }
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());

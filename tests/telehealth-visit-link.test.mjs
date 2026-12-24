@@ -57,3 +57,24 @@ test("valid long-visit checks do not exhaust public form or DOB attempts; incorr
  for(let i=0;i<5;i++)await assert.rejects(checkVisitLink({link:bad,dob:"1900-01-01"},ip,"check"),{status:403});
  await assert.rejects(checkVisitLink({link:bad,dob:other.dob},ip,"status"),{status:423});
 });
+test("insured patients can send an insurance card photo from the visit link; self-pay patients are not asked",async()=>{
+ const {insuranceCardViaVisit,insuredPatient}=await import("../lib/api.mjs");
+ assert.equal(insuredPatient({ins:"Self pay"}),false);
+ assert.equal(insuredPatient({ins:"Not documented"}),false);
+ assert.equal(insuredPatient({ins:"Fictional Health Plan"}),true);
+ assert.equal(insuredPatient({ins:"Not documented",registration:{primary:{coverage:"Insurance",payer:"X"}}}),true);
+ let v=await checkVisitLink({link:await makeLink("va1"),dob:pat.dob},"20.0.0.1");
+ assert.equal(v.insuranceCard,null);
+ await assert.rejects(insuranceCardViaVisit(v.link,"data:image/jpeg;base64,/9j/AAAA"),{status:400});
+ await store.commit([row("patients",{...pat,ins:"Fictional Health Plan"})]);
+ v=await checkVisitLink({link:await makeLink("va1"),dob:pat.dob},"20.0.0.2");
+ assert.deepEqual(v.insuranceCard,{ask:true,onFile:false});
+ await assert.rejects(insuranceCardViaVisit(v.link,"data:image/png;base64,iVBORw0K"),{status:400});
+ assert.deepEqual(await insuranceCardViaVisit(v.link,"data:image/jpeg;base64,/9j/4AAQSkZJRg=="),{saved:true});
+ const saved=JSON.parse((await store.get("records","patients__"+pat.id)).data);
+ const d=saved.docs.find(x=>x.category==="Insurance Card");
+ assert.ok(d);assert.equal(d.uploadedVia,"Telehealth visit link");
+ await assert.rejects(insuranceCardViaVisit(v.link,"data:image/jpeg;base64,/9j/4AAQSkZJRg=="),{status:429});
+ v=await checkVisitLink({link:await makeLink("va1"),dob:pat.dob},"20.0.0.3");
+ assert.deepEqual(v.insuranceCard,{ask:true,onFile:true});
+});
