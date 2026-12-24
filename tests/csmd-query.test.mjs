@@ -55,3 +55,11 @@ test("never sends a query, never marks review complete, never honors spoofed con
     assert.equal(JSON.parse((await store.get("records","notes__enc1")).data).pdmp,undefined);
   }finally{globalThis.fetch=oldFetch}
 });
+test("organization administrator acts only as the clinician linked to their login",async()=>{
+  const admin={kind:"admin",uid:"owner",email:"Owner@Example.invalid",role:"Administrator",clinic:"",recordId:""};
+  await assert.rejects(prepare(admin),{status:403});
+  await store.commit([row("staff",{id:"linked",clinic:"c1",name:"Linked Clinician",role:"Clinician",adminLink:"owner@example.invalid"}),row("notes",{id:"encL",clinic:"c1",patient:"patient1",provider:"Linked Clinician"})]);
+  const r=await prepare(admin,{encounter:"encL"});assert.equal(r.status,"not-connected");assert.equal(r.sent,false);
+  await assert.rejects(prepare(admin,{encounter:"enc1"}),{status:403});
+  await assert.rejects(prepare({...admin,email:"someone@else.invalid"}),{status:403});
+});
