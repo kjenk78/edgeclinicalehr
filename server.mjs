@@ -25,6 +25,7 @@ import { telehealthApi, pilotConfig, clinicVideoAvailability, adminVideoClinics,
 import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
+import { interoperabilityPreviewApi, interoperabilityPreviewEnabled } from "./lib/interoperability-preview.mjs";
 
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -128,6 +129,8 @@ function automaticTelehealthOptions(){
   return {videoAvailable:(clinic,patient)=>clinicVideoAvailability(config,clinic,patient)};
 }
 async function handleApi(req, path) {
+  // This isolated engineering endpoint is deliberately unavailable to live Firestore.
+  if (path === "/api/interoperability/preview" && !interoperabilityPreviewEnabled()) throw new HttpError(404, "Not found.");
   if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
   if (path === "/api/password-reset" && req.method === "POST") return passwordReset(await readBody(req, 4096));
@@ -176,6 +179,10 @@ async function handleApi(req, path) {
   }
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
+  if (path === "/api/interoperability/preview" && req.method === "POST") {
+    try { return await interoperabilityPreviewApi(me, await readBody(req, 4096)); }
+    catch(e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); }
+  }
   if (path === "/api/admin/clinic-status" && req.method === "POST") return setClinicStatus(me, await readBody(req, 8192));
   if (path === "/api/admin/delete-patient" && req.method === "POST") return deletePatient(me, await readBody(req, 4096));
   if (path === "/api/default-clinic" && req.method === "POST") return setDefaultClinic(me, await readBody(req, 1024));
