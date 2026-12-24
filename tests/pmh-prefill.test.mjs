@@ -5,11 +5,11 @@ const require=createRequire(import.meta.url);
 const PN=require("../dist/psych-note.js");
 const HH=require("../dist/health-history.js");
 test("weight management health history fills past medical history",()=>{
-  const r=HH.collect({hh_reason:"Weight loss","hh_heart__high_blood_pressure":"on","hh_heart__blood_clots_dvt_or_pe":"on","hh_medical__sleep_apnea":"on","hh_medical__hiv":"on","hh_medical__diabetes_prediabetes":"on","hh_mental__depression":"on",hh_eatingDisorder:"No",hh_medStatus:"No current medications",hh_allergyStatus:"No known drug allergies"});
+  const r=HH.collect({hh_reason:"Weight loss","hh_heart__high_blood_pressure":"on","hh_heart__blood_clots_dvt_or_pe":"on","hh_medical__sleep_apnea":"on","hh_medical__hiv":"on","hh_medical__hepatitis":"on","hh_medical__diabetes_prediabetes":"on","hh_mental__depression":"on",hh_eatingDisorder:"No",hh_medStatus:"No current medications",hh_allergyStatus:"No known drug allergies"});
   const a=r.answers;assert.ok(a.heart.length>=1&&a.medical.length>=2,JSON.stringify([a.heart,a.medical]));
   const out=PN.prefill("wminit",HH.toIntake(a,{id:"i",at:"2026-12-01"}),{});
   assert.deepEqual(out.v.cv,["Hypertension","VTE"]);assert.deepEqual(out.v.resp,["OSA"]);
-  assert.ok(out.v.psyo.includes("HIV")&&out.v.psyo.includes("Depression"));
+  assert.ok(out.v.psyo.includes("HIV")&&out.v.psyo.includes("Hepatitis")&&out.v.psyo.includes("Depression"));
   assert.match(out.v.pmhD,/diabetes or prediabetes/);
 });
 test("None known marks None reported only where nothing else is selected",()=>{
