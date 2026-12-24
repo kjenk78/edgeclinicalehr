@@ -1,0 +1,44 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";
+const {store}=await import("../lib/store.mjs");
+const {signPinApi}=await import("../lib/sign-pin.mjs");
+const {saveRecords}=await import("../lib/api.mjs");
+const row=(coll,item)=>({coll:"records",id:coll+"__"+item.id,fields:{coll,clinic:item.clinic||item.id,patient:item.patient||"",data:JSON.stringify(item)}});
+await store.commit([row("clinics",{id:"k1",name:"Pin Clinic"}),row("staff",{id:"doc",clinic:"k1",name:"Pin Doctor",role:"Clinician",email:"doc@example.invalid"}),row("staff",{id:"fd",clinic:"k1",name:"Desk",role:"Front desk"}),row("staff",{id:"sa",clinic:"k1",name:"Sub",role:"Subadministrator"}),row("patients",{id:"pp",clinic:"k1",name:"PIN PATIENT"})]);
+const doc={kind:"staff",uid:"u-doc",clinic:"k1",recordId:"doc",role:"Clinician",email:"doc@example.invalid"};
+const desk={kind:"staff",uid:"u-fd",clinic:"k1",recordId:"fd",role:"Front desk"};
+const sub={kind:"staff",uid:"u-sa",clinic:"k1",recordId:"sa",role:"Subadministrator"};
+const q=c=>new URLSearchParams({clinic:c});
+const note=(extra={})=>({id:"n1",clinic:"k1",patient:"pp",provider:"Pin Doctor",status:"Signed",providerSignature:{name:"Pin Doctor",at:new Date().toISOString()},...extra});
+test("clinicians set, verify and must use a one-time grant to sign",async()=>{
+  assert.deepEqual(await signPinApi(desk,"GET","status",null,q("k1")),{signer:false});
+  await assert.rejects(signPinApi(desk,"POST","set",{clinic:"k1",pin:"4826"}),{status:403});
+  await assert.rejects(signPinApi(doc,"POST","set",{clinic:"k1",pin:"1234"}),{status:400});
+  await assert.rejects(signPinApi(doc,"POST","set",{clinic:"k1",pin:"48a6"}),{status:400});
+  await signPinApi(doc,"POST","set",{clinic:"k1",pin:"4826"});
+  assert.equal((await signPinApi(doc,"GET","status",null,q("k1"))).hasPin,true);
+  await assert.rejects(signPinApi(doc,"POST","set",{clinic:"k1",pin:"5937",current:"0000"}),{status:403});
+  await assert.rejects(saveRecords(doc,{upserts:[{coll:"notes",item:note()}]}),{status:403});
+  await assert.rejects(signPinApi(doc,"POST","verify",{clinic:"k1",note:"n1",pin:"1111"}),{status:403});
+  const {grant}=await signPinApi(doc,"POST","verify",{clinic:"k1",note:"n1",pin:"4826"});
+  await assert.rejects(saveRecords(doc,{upserts:[{coll:"notes",item:note({id:"n2",signPin:grant})}]}),{status:403});
+  const g2=(await signPinApi(doc,"POST","verify",{clinic:"k1",note:"n1",pin:"4826"})).grant;
+  await saveRecords(doc,{upserts:[{coll:"notes",item:note({signPin:g2})}]});
+  const saved=JSON.parse((await store.get("records","notes__n1")).data);assert.equal(saved.signPin,undefined);assert.equal(saved.status,"Signed");
+  // Drafts never need a PIN.
+  await saveRecords(doc,{upserts:[{coll:"notes",item:{id:"n3",clinic:"k1",patient:"pp",provider:"Pin Doctor",status:"Draft"}}]});
+});
+test("lockout, admin assign and reset",async()=>{
+  for(let i=0;i<4;i++)await assert.rejects(signPinApi(doc,"POST","verify",{clinic:"k1",note:"n9",pin:"0001"}),{status:403});
+  await assert.rejects(signPinApi(doc,"POST","verify",{clinic:"k1",note:"n9",pin:"0001"}),{status:403});
+  await assert.rejects(signPinApi(doc,"POST","verify",{clinic:"k1",note:"n9",pin:"4826"}),{status:429});
+  await assert.rejects(signPinApi(desk,"POST","assign",{staff:"doc",pin:"3958"}),{status:403});
+  await assert.rejects(signPinApi(sub,"POST","assign",{staff:"fd",pin:"3958"}),{status:404});
+  await signPinApi(sub,"POST","assign",{staff:"doc",pin:"3958"});
+  assert.ok(await signPinApi(doc,"POST","verify",{clinic:"k1",note:"n9",pin:"3958"}));
+  const r=await signPinApi({kind:"admin",uid:"own",email:"owner@example.invalid"},"POST","reset",{staff:"doc"});
+  assert.equal(r.emailed,true);
+  assert.equal((await signPinApi(doc,"GET","status",null,q("k1"))).hasPin,false);
+  const list=await signPinApi(sub,"GET","clinic",null,q("k1"));assert.deepEqual(list.pins,{});
+});

@@ -14,6 +14,7 @@ import { approvedScanInstaller, scanInstallerReadiness } from "./lib/scan-instal
 import { migrationSourceApi } from "./lib/migration-source.mjs";
 import { csmdApi } from "./lib/csmd.mjs";
 import { csmdQueryApi } from "./lib/csmd-query.mjs";
+import { signPinApi } from "./lib/sign-pin.mjs";
 import { csmdSiteApi } from "./lib/csmd-site.mjs";
 import { csmdReportApi, runCsmdDaily } from "./lib/csmd-report.mjs";
 import { clinicIdentifiersApi } from "./lib/clinic-identifiers.mjs";
@@ -184,6 +185,7 @@ async function handleApi(req, path) {
   if (path.startsWith("/api/inventory-audit/") && ["GET","POST"].includes(req.method)) return inventoryApi(me,req.method,path.slice("/api/inventory-audit/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,8192):null);
   if (path.startsWith("/api/bulk-inventory/") && ["GET","POST"].includes(req.method)) return bulkApi(me,req.method,path.slice("/api/bulk-inventory/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,32768):null);
   if (path.startsWith("/api/csmd-report/") && ["GET","POST"].includes(req.method)) return csmdReportApi(me,req.method,path.slice("/api/csmd-report/".length),req.method==="POST"?await readBody(req,4096):null,new URL(req.url,"http://x").searchParams);
+  if (path.startsWith("/api/sign-pin/") && ["GET","POST"].includes(req.method)) { try { return await signPinApi(me,req.method,path.slice("/api/sign-pin/".length),req.method==="POST"?await readBody(req,1024):null,new URL(req.url,"http://x").searchParams); } catch (e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); } }
   if (path.startsWith("/api/csmd-query/")) return csmdQueryApi(me,req.method,path.slice("/api/csmd-query/".length),req.method==="POST"?await readBody(req,2048):null);
   if (path.startsWith("/api/csmd/") && ["GET","POST"].includes(req.method)) return csmdApi(me,req.method,path.slice("/api/csmd/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
   if (path.startsWith("/api/scans/") && ["GET","POST"].includes(req.method)) return scanApi(me,req.method,path.slice("/api/scans/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,850000):null);
