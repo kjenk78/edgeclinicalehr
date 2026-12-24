@@ -47,7 +47,7 @@ test("collection preview is deterministic, non-mutating and explicitly incomplet
   assert.notEqual(buildClinicalPreview({ ...chart, clinic: "other" }).bundle.entry[0].fullUrl, patientEntry.fullUrl);
   assert.ok(a.warnings.includes("FREE_TEXT_ALLERGIES_NOT_CODED"));
   assert.ok(a.warnings.includes("MEDICATION_RXNORM_NOT_MAPPED"));
-  assert.ok(a.warnings.includes("PRESCRIPTION_ORDER_NOT_MAPPED"));
+  assert.ok(a.warnings.includes("MEDICATION_USE_NOT_CONFIRMED"));
   assert.ok(a.warnings.includes("IMMUNIZATIONS_NOT_EXPORTED"));
   assert.ok(a.warnings.includes("ATTACHMENTS_NOT_EXPORTED"));
   assert.doesNotMatch(JSON.stringify(a), /NOT_FOR_PREVIEW|DO_NOT_EXPORT/);
@@ -127,7 +127,7 @@ test("successful preview records a separate create-only audit without changing t
   assert.equal(result.preview, true);
   assert.deepEqual(await store.get("records", "patients__" + chart.id), before);
   assert.equal(Object.hasOwn(events.at(-1), "data"), false);
-  const storage = { get: (...a) => store.get(...a), commit: async writes => { assert.equal(writes[0].createOnly, true); throw Error("audit unavailable"); } };
+  const storage = { get: (...a) => store.get(...a), query: (...a) => store.query(...a), commit: async writes => { assert.equal(writes[0].createOnly, true); throw Error("audit unavailable"); } };
   await assert.rejects(interoperabilityPreviewApi(clinician, { patientId: chart.id }, { ...opts, storage }), /audit unavailable/);
 });
 
@@ -137,4 +137,64 @@ test("server routes preview only after existing session validation and checks fl
   const session = src.indexOf("const me = await session(req);");
   const handler = src.indexOf('path === "/api/interoperability/preview" && req.method === "POST"');
   assert.ok(guard >= 0 && session > guard && handler > session);
+});
+
+test("prescribed, external and dispensed-only records do not imply confirmed use", () => {
+  const p = { ...chart, medications: [
+    { id: "localrx", name: "Example A", status: "Active", source: "Prescribed (use not confirmed)" },
+    { id: "externalrx", name: "Example B", status: "Active", source: "Prescribed via eNavvi (use not confirmed)" },
+    { id: "stock", name: "Example C", status: "Active", source: "Onsite dispense" },
+    { id: "pharmacy", name: "Example D", status: "Active", source: "Pharmacy record" }
+  ] };
+  const r = buildClinicalPreview(p);
+  assert.equal(rows(r).filter(x => x.resourceType === "MedicationStatement").length, 0);
+  assert.ok(r.warnings.includes("MEDICATION_USE_NOT_CONFIRMED"));
+});
+
+test("actual prescriptions are distinct from medication-use statements; result links preserve entered text", () => {
+  const scope = { clinic: chart.clinic, patient: chart.id };
+  const rxOrders = [
+    { ...scope, id: "rx1", name: "Example A", status: "Signed • not sent", signedAt: "2026-12-01T15:30:00Z", date: "2026-12-01" },
+    { ...scope, id: "rx2", name: "Example B", status: "Sent via eNavvi", signedAt: "2026-12-01T15:30:00Z" },
+    { ...scope, id: "rx3", name: "Example C", status: "Draft" },
+    { ...scope, id: "rx4", name: "Example D", status: "Cancelled" },
+    { ...scope, id: "rx5", name: "Example E", status: "Signed • dispensed onsite", fulfillment: "stock" },
+    { ...scope, id: "other", clinic:"clinic-b", name: "NOT_THIS_CLINIC", status: "Draft" }
+  ];
+  const orders = [{ ...scope, id: "o1", test: "Fictional laboratory test", status: "Reviewed", results: [
+    { id: "r1", reported: "2026-12-02", report: "Source report", items: [{ test: "Example analyte", value: "<5", units: "source units", range: "source range", flag: "Low" }] }
+  ] }];
+  const r = buildClinicalPreview(chart, { orders, rxOrders });
+  const rx=rows(r).filter(x=>x.resourceType==="MedicationRequest");
+  assert.deepEqual(rx.map(x=>x.status), ["active","active","draft","cancelled","unknown"]);
+  assert.equal(rx[0].note[0].text, "Source order status: Signed • not sent");
+  assert.ok(r.warnings.includes("EXTERNAL_TRANSMISSION_NOT_VERIFIED"));
+  assert.ok(r.warnings.includes("SEPARATE_DISPENSE_NOT_MAPPED"));
+  const lab = rows(r).find(x => x.resourceType==="Observation" && x.code.text === "Example analyte");
+  const report = rows(r).find(x => x.resourceType==="DiagnosticReport");
+  const order = r.bundle.entry.find(x => x.resource.resourceType === "ServiceRequest");
+  assert.equal(lab.valueString, "<5 source units");
+  assert.equal(lab.valueQuantity, undefined);
+  assert.equal(lab.referenceRange[0].text, "source range");
+  assert.equal(lab.interpretation[0].text, "Low");
+  assert.equal(lab.status, "unknown");
+  assert.equal(report.issued, undefined);
+  assert.equal(report.result[0].reference, "urn:uuid:" + lab.id);
+  assert.equal(report.basedOn[0].reference, order.fullUrl);
+  assert.equal(lab.basedOn[0].reference, order.fullUrl);
+  assert.doesNotMatch(JSON.stringify(r), /NOT_THIS_CLINIC/);
+});
+
+test("associated order reads are clinic and patient scoped and don't include other records", async () => {
+  const make = (id, clinic, patient) => {
+    const item = { id, clinic, patient, name: id, status: "Draft" };
+    return { coll:"records", id:"rxOrders__"+id, fields:{coll:"rxOrders", clinic, patient, data:JSON.stringify(item)} };
+  };
+  await store.commit([make("my-rx",chart.clinic,chart.id), make("other-clinic-rx","clinic-b",chart.id), make("other-patient-rx",chart.clinic,"other-patient")]);
+  const r = await interoperabilityPreviewApi(clinician,{patientId:chart.id},opts);
+  assert.match(JSON.stringify(r), /my-rx/);
+  assert.doesNotMatch(JSON.stringify(r), /other-clinic-rx|other-patient-rx/);
+  const data = { id:"mismatched-rx", clinic:"clinic-b", patient:chart.id, name:"DENIED",status:"Draft" };
+  await store.commit([{coll:"records",id:"rxOrders__mismatched-rx",fields:{coll:"rxOrders",clinic:chart.clinic,patient:chart.id,data:JSON.stringify(data)}}]);
+  await assert.rejects(interoperabilityPreviewApi(clinician,{patientId:chart.id},opts), {status:422});
 });

@@ -30,9 +30,13 @@ Reviewed the main branch source at ab5139c1344e0da179e7f654f15524444834f43c:
 - `lib/interoperability-preview.mjs`: read-only FHIR R4 collection Bundle
   translation for a single synthetic chart. Deterministic scoped identifiers,
   resolvable references, coded vital signs (LOINC), explicit UCUM units,
-  ICD-10-CM source diagnosis codes, and text-only chart medication statements.
+  ICD-10-CM source diagnosis codes, text-only chart medication statements,
+  actual medication requests, diagnostic service requests and reported result
+  observations/reports.
   Includes recorded BP components; preserves local calendar date without
-  inventing a timezone, status, RxNorm identifier or allergy status.
+  inventing a timezone, status, RxNorm identifier or allergy status. Distinguishes
+  a local order or dispensing record from confirmed medication use. Diagnostic
+  result values/units and flags remain source text; no invented numeric codes.
 - Local engineering endpoint `POST /api/interoperability/preview`, body
   `{"patientId":"test-p1"}`; requires existing authenticated clinical staff
   session, matching clinic and patient storage metadata, and flags
@@ -43,7 +47,12 @@ Reviewed the main branch source at ab5139c1344e0da179e7f654f15524444834f43c:
 - Separate create-only server audit record on successful preview generation.
   Failure to write it suppresses the preview response. No audit completeness
   or tamper-resistance claim; no real PHI in tests.
-- `node --test tests/interoperability-preview.test.mjs`. Existing billing
+- EHI source inventory (`docs/ehi-source-inventory.json`) reviews each of the
+  36 workspace collections plus explicitly identified server stores and
+  linked files. A regression guard checks for new unreviewed collections.
+  This is not an export policy or a complete designated-record-set analysis.
+- Synthetic unit and HTTP test coverage: `tests/interoperability-preview.test.mjs`,
+  `tests/interoperability-http.test.mjs`, and `tests/ehi-source-inventory.test.mjs`. Existing billing
   CI workflow already runs all `*.test.mjs` and `*.test.cjs`.
 - All data gaps are explicit; response is marked `complete: false` and is
   not a conformant US Core API, clinical document, or complete EHI export.
@@ -53,15 +62,15 @@ Reviewed the main branch source at ab5139c1344e0da179e7f654f15524444834f43c:
 |---|---|---|
 | patients.name, dob, phone, email, addr | Patient | Basic mapping; structured legal name, suffix, demographic elements, authoritative administrative gender mapping, search and profile validation still required. Sex at birth and gender identity must not be conflated with administrative gender. |
 | patients.dx tuples | Condition, ICD-10-CM | Source code and label only; terminology validation, clinical and verification status, category, dates and problem/encounter distinction needed. |
-| patients.medications | MedicationStatement | Chart statement only; source status translation and text directions; RxNorm and actual signed orders need mapping. A prescription alone does not prove medication use. |
+| patients.medications | MedicationStatement | Chart statement only; source status translation and text directions; RxNorm and clinically validated statuses need mapping. A prescription, pharmacy record or dispense alone does not prove medication use. |
 | patients.vitalsLog date, values, source | Observation; LOINC/UCUM | Basic BP, pulse, respiratory rate, temperature, oxygen saturation, weight, height, BMI. Keep unknown statuses; measurement timezone, provenance, additional body measurements and US Core constraints need validation. |
 | patients.allergies | AllergyIntolerance | Not mapped: free-text field is insufficient to infer substance, reaction, severity, or absence of allergy. |
 | patients.vaccines | Immunization / MedicationAdministration | Not mapped: vaccine and non-vaccine injections share a workflow; add explicit product class, CVX/MVX where appropriate, and review status. Do not send an injection to a registry as a vaccine. |
 | appointments / notes | Encounter, DocumentReference, structured note elements | Not mapped: distinguish scheduled visits from actual encounters, signed from draft notes, preserve date and provenance. |
-| orders and results | ServiceRequest, DiagnosticReport, Observation | Not mapped: map LOINC, UCUM, result interpretation/status and report links after reviewing structured and legacy data. |
-| rxOrders, dispenses | MedicationRequest, MedicationDispense | Not mapped: verify lifecycle and source; never label locally signed order as transmitted. |
+| orders and results | ServiceRequest, DiagnosticReport, Observation | Text-only ServiceRequest, DiagnosticReport and linked Observations mapped; preserve recorded value/units/reference range/flag without assuming meaning. LOINC, UCUM, dates, provenance, result status and US Core validation remain. |
+| rxOrders, dispenses | MedicationRequest, MedicationDispense | MedicationRequest mapped with conservative source status and text directions; RxNorm, dispense links and independently verified transmission remain. Never label locally signed order as transmitted. |
 | screeningSubmissions, chart screenings | QuestionnaireResponse, Observation | Not mapped: verify instrument identity, scoring, provenance and review states. |
-| documents/scans, releases, signed forms, billing and notes | EHI export inventory | Not covered by Bundle. Include designated-record-set data and separate stores in full export analysis. Protect security secrets and unrelated clinic/patient records. |
+| documents/scans, releases, signed forms, billing and notes | EHI export inventory | Not covered by Bundle. Initial source inventory added; include designated-record-set data and separate stores in full export analysis. Protect security secrets and unrelated clinic/patient records. |
 
 ## Milestones and acceptance gates
 Scope and versions must be confirmed with an ONC-ACB/ATL before committing
