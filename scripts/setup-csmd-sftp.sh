@@ -43,9 +43,9 @@ URL=$(gcloud run services describe "$S" --region "$R" --project "$P" --format='v
 if [ -n "$CK" ]; then
   gcloud services enable cloudscheduler.googleapis.com --project="$P" --quiet
   if gcloud scheduler jobs describe "$JOB" --location="$R" --project="$P" >/dev/null 2>&1; then
-    gcloud scheduler jobs update http "$JOB" --location="$R" --project="$P" --schedule="13 6 * * *" --time-zone="America/Chicago" --uri="$URL/api/csmd-report/run" --http-method=POST --update-headers="X-Cron-Key=$CK" --attempt-deadline=300s --quiet
+    gcloud scheduler jobs update http "$JOB" --location="$R" --project="$P" --schedule="13 6 * * *" --time-zone="America/Chicago" --uri="$URL/api/csmd-report/run" --http-method=POST --update-headers="X-Cron-Key=$CK" --attempt-deadline=300s --quiet --format=none
   else
-    gcloud scheduler jobs create http "$JOB" --location="$R" --project="$P" --schedule="13 6 * * *" --time-zone="America/Chicago" --uri="$URL/api/csmd-report/run" --http-method=POST --headers="X-Cron-Key=$CK" --attempt-deadline=300s --quiet
+    gcloud scheduler jobs create http "$JOB" --location="$R" --project="$P" --schedule="13 6 * * *" --time-zone="America/Chicago" --uri="$URL/api/csmd-report/run" --http-method=POST --headers="X-Cron-Key=$CK" --attempt-deadline=300s --quiet --format=none
   fi
   echo "Daily CSMD submission scheduled for 6:13 AM Central (test mode until switched to live)."
 else
