@@ -18,3 +18,11 @@ for(const name of ["cyanocobalamin","lipotropic"])test(name+" dispensing never b
 test("administration only, clinic isolation and duplicate protection",()=>{const {db,admin}=setup();const p={id:"p",clinic:"m"},v={id:"v",name:"Lipotropic Injection",status:"Administered onsite",date:base.date,encounter:"e"};admin(p,{...v,status:"Historical / outside record"});admin({...p,clinic:"o"},v);assert.equal(db.patientCharges.length,0);admin(p,v);admin(p,v);assert.equal(db.patientCharges.length,1);assert.equal(db.patientCharges[0].amount,1800)});
 
 test("clinic-specific rates preserve historical charge and prevent replay",()=>{const {db,post}=setup();const c=db.clinics[0];c.medicationRates=[{medication:"tirzepatide",unit:"weekly-dose-mg-monthly-supply",value:7.5,amountCents:21900}];post(base);c.medicationRates[0].amountCents=24900;post(base);post({...base,id:"d2"});assert.equal(db.patientCharges.length,2);assert.equal(db.patientCharges[0].amount,21900);assert.equal(db.patientCharges[0].pricingSnapshot.amountCents,21900);assert.equal(db.patientCharges[1].amount,24900);post({...base,id:"d3",clinic:"o"});assert.equal(db.patientCharges.length,2)});
+test("B12 and lipotropic bill once per patient per day across the SOAP note and the nurse injection note",()=>{const {db,admin}=setup();const p={id:"p",clinic:"m"};
+  admin(p,{id:"vac1",name:"Vitamin B12 (cyanocobalamin) injection",status:"Administered onsite",date:base.date,encounter:"e"});
+  admin(p,{id:"nn-1",name:"B12",status:"Administered onsite",date:base.date,encounter:""});
+  assert.equal(db.patientCharges.length,1);assert.equal(db.patientCharges[0].amount,1000);
+  admin(p,{id:"nn-2",name:"Lipotropic",status:"Administered onsite",date:base.date,encounter:""});assert.equal(db.patientCharges.length,2);
+  db.patientCharges[0].void={reason:"error"};admin(p,{id:"nn-3",name:"cyanocobalamin",status:"Administered onsite",date:base.date});assert.equal(db.patientCharges.length,3);
+});
+test("nurse injection note posts the administration charge",()=>{const i=html.indexOf("function saveNurseNote(");assert.match(html.slice(i,i+3000),/postMedworxAdministrationCharge\(p,\{id:n\.id,name:n\.medication/)});
