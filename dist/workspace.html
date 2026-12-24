@@ -242,8 +242,8 @@ tr.row-inactive td{color:var(--muted)}
 .wm-out{margin-top:14px;padding-top:10px;border-top:1px solid #e3e8ee}.wm-out pre{white-space:pre-wrap;font-size:13px;margin:6px 0 0;font-family:inherit}
 @media print{
 .doc-wound-map .wm-svg{border:1px solid #777;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-.doc-wound-map .wm-art [data-side],.doc-wound-map .wm-art [data-part]{fill:white!important;stroke:#222!important}
-.doc-wound-map .wm-art [data-side] path:not([data-part]){stroke:#555!important;opacity:1!important}
+.doc-wound-map .wm-art [data-anatomy],.doc-wound-map .wm-art [data-zone],.doc-wound-map .wm-art [data-side],.doc-wound-map .wm-art [data-part]{fill:white!important;stroke:#222!important}
+.doc-wound-map .wm-detail,.doc-wound-map .wm-art [data-side] path:not([data-part]){stroke:#555!important;opacity:1!important}
 .doc-wound-map .wm-shade{display:none}
 .doc-wound-map .wm-lbl{fill:black;stroke:none;font-weight:600}
 .doc-wound-map .wm-mk circle{fill:white;stroke:black;stroke-width:1.8}
@@ -3200,27 +3200,108 @@ function limbLocation(view,target,clientX,clientY){
  return side+(x<62?" palm, thenar eminence":x>90?" palm, hypothenar eminence":" central palm");
 }
 
+// Both panels use the same local coordinates. The patient's right is
+// viewer-left anteriorly and viewer-right posteriorly.
+const priorMaps={body:"figure",head:"cranial",hands:"palmar"};
+function anatomyDrawing(head){
+ const shape=(zone,d)=>'<path data-zone="'+zone+'" d="'+d+'"/>';
+ const line=d=>'<path class="wm-detail" style="pointer-events:none;fill:none;stroke:#a36c51;stroke-width:.88" d="'+d+'"/>';
+ const shade=d=>'<path class="wm-shade" style="pointer-events:none;fill:#b57451;stroke:none;opacity:.16" d="'+d+'"/>';
+ const label=(x,y,t)=>'<text class="wm-lbl" text-anchor="middle" x="'+x+'" y="'+y+'">'+t+'</text>';
+ const pair=art=>art+'<g transform="scale(-1 1)">'+art+'</g>';
+ function portrait(back){
+ const neck=shape("neck","M-57 254 Q-55 243 -34 236 Q-22 231 -23 197 L-25 161 H25 L23 197 Q22 231 34 236 Q55 243 57 254 Q0 266 -57 254Z");
+ const ear=shape("ear","M44 119 C55 107 61 116 57 130 S55 158 45 157 L40 152Z")+line("M49 124 Q57 115 54 128 Q49 135 51 144 L47 149");
+ const face=shape("skull",back?
+ "M-46 136 C-55 78 -40 48 0 47 C40 48 55 78 46 136 Q44 162 30 178 Q23 186 22 198 Q0 187 -22 198 Q-23 186 -30 178 Q-44 162 -46 136Z":
+ "M0 47 C36 47 52 74 47 111 L45 135 Q42 151 40 165 Q39 174 28 183 L12 196 Q0 202 -12 196 L-28 183 Q-39 174 -40 165 Q-42 151 -45 135 L-47 111 C-52 74 -36 47 0 47Z");
+ const detail=back?pair(line("M4 59 Q32 59 40 88 M39 144 Q34 163 24 170 M6 182 Q16 181 21 187 M18 200 Q15 225 28 239 M5 212 L7 226")+shade("M45 114 Q46 154 22 179 L18 190 Q39 176 43 147Z")):
+ pair(line("M7 111 Q23 101 36 111 M9 122 Q21 112 33 121 Q22 127 9 122 M12 114 Q23 110 32 116 M16 120 A4 4 0 1 0 24 119 M15 130 Q25 133 32 127 M6 124 Q6 135 10 142 Q14 151 4 149 M4 147 L8 147 M15 151 Q20 156 21 165 M17 200 L8 231 M10 245 Q26 236 42 244")+shade("M44 132 Q37 164 23 180 L9 194 Q37 176 38 165Z"))+
+ line("M-6 149 Q0 155 6 149 M-16 166 Q-5 161 0 164 Q5 161 16 166 Q0 178 -16 166 Q0 168 16 166 M-7 180 Q0 182 7 180");
+ return neck+pair(ear)+face+detail;
+ }
+ function figure(back){
+ const fingers="Q55 155 56 164 Q56 168 53 165 L51 161 L52 175 Q51 179 49 175 L48 166 L47 179 Q45 181 44 177 L43 166 L42 175 Q40 177 40 173 L41 154";
+ const arm=shape("arm","M22 70 Q34 67 36 83 L39 109 Q44 117 44 129 L48 149 "+fingers+" L36 136 Q31 123 31 114 L25 93 L20 87Z")+
+ line("M42 151 L48 150 M44 162 L49 159 M34 113 L39 111 M31 82 Q34 90 33 99")+shade("M33 117 L43 151 L41 152 Q34 134 33 117Z");
+ const leg=shape("leg","M1 146 L25 141 Q30 157 26 177 L22 203 Q27 217 22 235 L19 258 Q18 264 25 273 Q28 280 22 280 L9 280 Q5 278 8 268 L9 255 Q8 240 6 227 Q4 217 7 204 L3 176Z")+
+ line(back?"M8 203 Q16 200 21 204 M13 211 Q7 233 16 243 M14 249 L14 263 M10 271 Q14 267 20 271":"M9 198 Q14 193 20 198 M10 202 Q14 211 19 202 M12 215 L14 244 M10 259 L17 261 M10 275 L10 279 M14 275 L14 279 M18 275 L18 279")+
+ shade("M22 162 Q22 179 18 198 L21 194 L25 165Z");
+ const trunk=shape("trunk","M-7 51 L-8 62 Q-11 65 -27 70 Q-32 75 -29 88 L-24 98 Q-18 117 -22 129 "+(back?"Q-30 148 -26 159 Q-15 167 -5 163 L0 158 L5 163 Q15 167 26 159 Q30 148 22 129":"Q-25 136 -25 142 Q-13 144 0 158 Q13 144 25 142 Q25 136 22 129")+" Q18 117 24 98 L29 88 Q32 75 27 70 Q11 65 8 62 L7 51Z");
+ const detail=back?line("M0 67 L0 127 M0 148 L0 158")+pair(line("M5 78 L23 77 Q20 94 10 100 L6 84 M4 116 L11 130 M5 135 Q18 139 22 132 M2 151 Q11 141 22 148")):
+ line("M0 79 L0 95 M-1 120 Q0 123 1 120 M-5 130 Q0 132 5 130")+pair(line("M2 76 Q14 71 24 75 M3 94 Q14 100 23 93 M5 108 Q12 108 19 103 M10 137 Q15 134 20 133 M13 89 h2"));
+ const skull=shape("skull","M-12 40 Q-14 22 0 22 Q14 22 12 40 Q16 37 13 46 L11 47 Q8 58 0 59 Q-8 58 -11 47 L-13 46 Q-16 37 -12 40Z")+
+ line(back?"M-9 48 Q0 55 9 48":"M-9 39 Q-6 38 -3 40 M3 40 Q6 38 9 39 M0 42 L-1 46 L1 46 M-4 51 Q0 52 4 51");
+ return pair(arm+leg)+trunk+pair(shade("M26 78 Q29 85 20 106 L18 118 Q18 99 26 78Z"))+detail+skull;
+ }
+ return [false,true].map(back=>{
+ const cx=back?195:65;
+ return label(cx,14,head?(back?"Back of head":"Face"):(back?"Back":"Front"))+
+ '<g data-anatomy="'+(back?"back":"front")+'" transform="translate('+cx+' 0)" style="fill:#f2d4bb;stroke:#976955;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round">'+(head?portrait(back):figure(back))+'</g>'+
+ label(cx-51,head?36:66,back?"L":"R")+label(cx+51,head?36:66,back?"R":"L");
+ }).join("");
+}
+function anatomyLocation(view,target,clientX,clientY){
+ const part=target.closest("[data-zone]"),panel=part?.closest("[data-anatomy]");
+ if(!panel)return "";
+ const {x,y}=new DOMPoint(clientX,clientY).matrixTransform(panel.getScreenCTM().inverse());
+ const back=panel.dataset.anatomy==="back",a=Math.abs(x),zone=part.dataset.zone;
+ const side=(back?x>0:x<0)?"Right ":"Left ",surface=back?"posterior ":"anterior ";
+ const site=(name,mid=4)=>(a<=mid?"Midline ":side)+name;
+ if(view==="cranial"){
+   if(zone==="ear")return side+"ear"+(back?", posterior":"");
+   if(zone==="neck")return site(surface+"neck",6);
+   if(back)return site(y<101?"parietal scalp":"occipital scalp",6);
+   if(y<76)return site("frontal scalp",6);
+   if(a>35&&y<131)return side+"temple";
+   if(y<103)return site("forehead",6);
+   if(y<115&&a>7)return side+"eyebrow";
+   if(y<132&&a>8)return side+"periorbital region";
+   if(y<153&&a<=10)return site("nose");
+   if(y>=160&&y<=173&&a<17)return site("lip region");
+   if(y>=174)return a<16?site("chin"):side+"jawline";
+   return a<10?site("perioral region"):side+"cheek";
+ }
+ if(zone==="arm"){
+   if(y<87)return side+"shoulder";
+   if(y>155)return side+(back?"dorsal hand":"palm");
+   return side+surface+(y<106?"upper arm":y<117?"elbow":y<146?"forearm":"wrist");
+ }
+ if(zone==="leg")return side+(y<195?surface+"thigh":y<210?surface+"knee":y<251?(back?"calf":"shin"):y<266?"ankle":back?"heel":"dorsal foot");
+ if(zone==="skull")return site(back?"posterior scalp":y<36?"frontal scalp":"face",3);
+ if(y<67)return site(surface+"neck");
+ if(a>23&&y<86)return side+"shoulder";
+ if(back){
+   if(y<104)return site(a>8&&y<100?"scapular region":"upper back");
+   if(y<135)return site(y<116?"mid back":"lower back");
+   return a<5?"Midline sacral region":side+"buttock";
+ }
+ if(y<99)return site("chest");
+ if(y<140)return site(y<118?"upper abdomen":"lower abdomen");
+ return a<6?"Midline pubic region":side+(a>18?"hip":"groin");
+}
 const WOUND_ART={
+figure:anatomyDrawing(false),cranial:anatomyDrawing(true),
 ...Object.fromEntries(Object.keys(limbViews).map(k=>[k,limbDrawing(k)])),
 body:'<text x="65" y="12" text-anchor="middle" class="wm-lbl">Front</text><text x="195" y="12" text-anchor="middle" class="wm-lbl">Back</text>'+[65,195].map(x=>'<ellipse cx="'+x+'" cy="34" rx="15" ry="18"/><path d="M'+(x-6)+' 51v8M'+(x+6)+' 51v8"/><path d="M'+(x-30)+' 62q30-8 60 0l4 70q-6 6-12 0l-4-50v60l6 100q-8 6-16 0l-8-90-8 90q-8 6-16 0l6-100v-60l-4 50q-6 6-12 0z"/><text class="wm-lbl" x="'+(x-40)+'" y="70">'+(x<100?"R":"L")+'</text><text class="wm-lbl" x="'+(x+34)+'" y="70">'+(x<100?"L":"R")+'</text>').join(""),
 head:'<text x="65" y="14" text-anchor="middle" class="wm-lbl">Face</text><text x="195" y="14" text-anchor="middle" class="wm-lbl">Back of head</text><ellipse cx="65" cy="140" rx="55" ry="75"/><ellipse cx="45" cy="125" rx="9" ry="5"/><ellipse cx="85" cy="125" rx="9" ry="5"/><path d="M65 130v25l-6 4M50 180q15 8 30 0"/><path d="M10 140q-8 0-6 14t8 8M120 140q8 0 6 14t-8 8"/><ellipse cx="195" cy="140" rx="55" ry="75"/><path d="M175 210v40M215 210v40"/><text class="wm-lbl" x="4" y="100">R</text><text class="wm-lbl" x="118" y="100">L</text><text class="wm-lbl" x="134" y="100">L</text><text class="wm-lbl" x="248" y="100">R</text>',
 hands:'<text x="65" y="14" text-anchor="middle" class="wm-lbl">Hands (palms)</text><text x="195" y="14" text-anchor="middle" class="wm-lbl">Feet (soles)</text>'+[[35,"R"],[95,"L"]].map(([x,s])=>'<rect x="'+(x-20)+'" y="90" width="40" height="55" rx="12"/><path d="M'+(x-18)+' 92v-40M'+(x-6)+' 90v-55M'+(x+6)+' 90v-52M'+(x+17)+' 92v-40M'+(s==="R"?(x+20)+' 120l14-24':(x-20)+' 120l-14-24')+'"/><text class="wm-lbl" x="'+x+'" y="165" text-anchor="middle">'+s+'</text>').join("")+[[170,"R"],[220,"L"]].map(([x,s])=>'<path d="M'+(x-14)+' 60q14-14 28 0l2 90q-4 70-16 80q-12-10-16-80z"/><text class="wm-lbl" x="'+x+'" y="250" text-anchor="middle">'+s+'</text>').join("")};
-const WOUND_VIEWS=[["body","Body"],["head","Head"],...Object.entries(limbViews),["hands","Prior map"]];
+const WOUND_VIEWS=[["figure","Body"],["cranial","Head"],...Object.entries(limbViews),["body","Prior body"],["head","Prior head"],["hands","Prior hands / feet"]];
 const WOUND_FIELDS=[["type","Type",["Wound","Pressure injury","Surgical incision","Laceration","Abrasion","Skin tear","Burn","Ulcer","Lesion","Rash","Bruise","Other"]],["stage","Stage (pressure injury)",["n/a","1","2","3","4","Unstageable","Deep tissue injury"]],["len","Length (cm)"],["wid","Width (cm)"],["dep","Depth (cm)"],["bed","Wound bed",["n/a","Granulation","Epithelial","Slough","Eschar","Mixed"]],["amt","Drainage",["None","Scant","Small","Moderate","Large"]],["dtype","Drainage type",["n/a","Serous","Serosanguineous","Sanguineous","Purulent"]],["odor","Odor",["None","Present"]],["peri","Periwound",["Intact","Erythema","Maceration","Induration","Callus","Edema"]]];
-let woundWork=null,woundSel=-1,woundView="body";
-function woundRegion(v,x,y){if(v==="head")return x<130?(y<110?"forehead":y<150?(x<65?"right cheek":"left cheek"):"chin/jaw"):"posterior scalp";if(v==="hands"||Object.hasOwn(limbViews,v))return "";let back=x>130,cx=back?195:65,side=(back?x>cx:x<cx)?"right":"left";if(y<55)return (back?"posterior ":"")+"head";if(y<130)return side+" "+(Math.abs(x-cx)>25?"upper arm/forearm":back?"upper back":"chest/abdomen");if(y<160)return back?side+" sacral/buttock":side+" groin/hip";if(y<230)return side+" "+(back?"posterior thigh":"anterior thigh");return side+" "+(back?"calf/heel":"lower leg/foot")}
+let woundWork=null,woundSel=-1,woundView="figure";
+
 const woundNum=v=>{let x=Number(v);return v!==""&&v!=null&&isFinite(x)&&x>=0&&x<1000?x:null};
 function woundLine(w,i){let type=w.type==="Other"?(String(w.typeOther||"").trim()||"Other"):w.type||"Wound",l=woundNum(w.len),wd=woundNum(w.wid),dp=woundNum(w.dep),sz=l!=null&&wd!=null?" Size "+l.toFixed(1)+" x "+wd.toFixed(1)+(dp!=null?" x "+dp.toFixed(1):"")+" cm.":"",st=w.stage&&w.stage!=="n/a"&&w.type==="Pressure injury"?", stage "+w.stage:"",dr=!w.amt||w.amt==="None"?"No drainage":w.amt+" "+(w.dtype&&w.dtype!=="n/a"?w.dtype.toLowerCase()+" ":"")+"drainage";return "Wound #"+(i+1)+": "+type+st+", "+(String(w.loc||"").trim()||"location not specified")+"."+sz+(w.bed&&w.bed!=="n/a"?" Bed: "+w.bed.toLowerCase()+".":"")+" "+dr+", odor "+(w.odor==="Present"?"present":"none")+". Periwound "+String(w.peri||"intact").toLowerCase()+"."+(String(w.desc||"").trim()?" "+String(w.desc).trim().replace(/\s+/g," ")+(/[.!?]$/.test(String(w.desc).trim())?"":"."):"")+(w.photo?.id?" Photo in chart documents ("+fmtDate(w.photo.date)+").":"")}
 function woundText(n){let ws=(n?.wounds||[]).filter(w=>w&&w.loc!==undefined);return ws.length?ws.map(woundLine).join("\n"):""}
 function woundSvg(ws,view,opts={}){let marks=(ws||[]).map((w,i)=>w.view!==view?"":'<g class="wm-mk'+(i===opts.sel?" sel":"")+'"'+(opts.interactive?' data-wi="'+i+'" role="button" tabindex="0" aria-label="Wound '+(i+1)+'"':"")+'><circle cx="'+w.x+'" cy="'+w.y+'" r="8"/><text x="'+w.x+'" y="'+(w.y+4)+'" text-anchor="middle">'+(i+1)+'</text></g>').join("");return '<svg class="wm-svg" viewBox="0 0 260 300" '+(opts.interactive?'id="wmSvg" role="img" aria-label="'+esc(WOUND_VIEWS.find(v=>v[0]===view)[1])+' diagram. Click to mark a wound."':'role="img" aria-label="Wound locations"')+'><g class="wm-art">'+WOUND_ART[view]+'</g>'+marks+'</svg>'}
 function woundMapButton(n){if(!n)return "";let c=(n.wounds||[]).length;return '<button type="button" class="wm-chip'+(c?" on":"")+'" data-action="woundmap" title="Mark wound or lesion locations on a body diagram">'+(c?"Wound map ("+c+")":"Wound / lesion map\u2026")+'</button>'}
-function woundMapOpen(){let n=noteDraft;if(!canEdit()||page!=="composer"||!n||locked(n))return;captured();woundWork=clone(n.wounds||[]);woundSel=woundWork.length?0:-1;woundView=woundWork[0]?.view||"body";modal("Wound / lesion map",'<div id="wmRoot"></div>',"woundmapsave","Save to note",true);woundRender()}
+function woundMapOpen(){let n=noteDraft;if(!canEdit()||page!=="composer"||!n||locked(n))return;captured();woundWork=clone(n.wounds||[]);woundSel=woundWork.length?0:-1;woundView=woundWork[0]?.view||"figure";modal("Wound / lesion map",'<div id="wmRoot"></div>',"woundmapsave","Save to note",true);woundRender()}
 function woundRender(){let r=$("#wmRoot");if(!r||!woundWork)return;let w=woundSel>=0?woundWork[woundSel]:null;
-r.innerHTML='<p class="muted" style="margin:0 0 10px">Mark the patient’s right or left side. Check the suggested location and edit it as needed. Only marked wounds are added to the note.</p><div class="wm-views" role="group" aria-label="Diagram">'+WOUND_VIEWS.filter(([k])=>k!=="hands"||woundWork.some(m=>m.view==="hands")).map(([k,l])=>'<button type="button" class="btn small'+(k===woundView?" primary":" soft")+'" data-wview="'+k+'" aria-pressed="'+(k===woundView)+'">'+esc(l)+'</button>').join("")+'</div><div class="wm-grid"><div class="wm-pic">'+woundSvg(woundWork,woundView,{interactive:true,sel:woundSel})+'</div><div><div class="wm-list">'+(woundWork.length?woundWork.map((x,i)=>'<div class="wm-entry"><button type="button" class="btn small'+(i===woundSel?" primary":" soft")+'" data-wsel="'+i+'" aria-pressed="'+(i===woundSel)+'">#'+(i+1)+' '+esc(x.loc||"Unspecified location")+'</button><button type="button" class="btn small danger" data-wremove="'+i+'" aria-label="Remove wound #'+(i+1)+'">Remove</button></div>').join(""):'<span class="muted">No wounds marked yet.</span>')+'</div>'+(w?woundForm(w):"")+'</div></div><div class="wm-out"><strong>Adds to the note\u2019s physical exam</strong><pre id="wmOut">'+esc(woundWork.map(woundLine).join("\n")||"Nothing marked \u2014 nothing will be added to the note.")+'</pre></div>';woundBind()}
+r.innerHTML='<p class="muted" style="margin:0 0 10px">Mark the patient’s right or left side. Check the suggested location and edit it as needed. Only marked wounds are added to the note.</p><div class="wm-views" role="group" aria-label="Diagram">'+WOUND_VIEWS.filter(([k])=>!Object.hasOwn(priorMaps,k)||woundWork.some(m=>m.view===k)).map(([k,l])=>'<button type="button" class="btn small'+(k===woundView?" primary":" soft")+'" data-wview="'+k+'" aria-pressed="'+(k===woundView)+'">'+esc(l)+'</button>').join("")+'</div><div class="wm-grid"><div class="wm-pic">'+woundSvg(woundWork,woundView,{interactive:true,sel:woundSel})+'</div><div><div class="wm-list">'+(woundWork.length?woundWork.map((x,i)=>'<div class="wm-entry"><button type="button" class="btn small'+(i===woundSel?" primary":" soft")+'" data-wsel="'+i+'" aria-pressed="'+(i===woundSel)+'">#'+(i+1)+' '+esc(x.loc||"Unspecified location")+'</button><button type="button" class="btn small danger" data-wremove="'+i+'" aria-label="Remove wound #'+(i+1)+'">Remove</button></div>').join(""):'<span class="muted">No wounds marked yet.</span>')+'</div>'+(w?woundForm(w):"")+'</div></div><div class="wm-out"><strong>Adds to the note\u2019s physical exam</strong><pre id="wmOut">'+esc(woundWork.map(woundLine).join("\n")||"Nothing marked \u2014 nothing will be added to the note.")+'</pre></div>';woundBind()}
 function woundForm(w){let fld=([k,l,o])=>'<label class="field"><span>'+esc(l)+'</span>'+(o?'<select data-wf="'+k+'">'+o.map(v=>'<option'+(String(w[k]||"")===v?" selected":"")+'>'+esc(v)+'</option>').join("")+'</select>':'<input type="number" min="0" max="999" step="0.1" inputmode="decimal" data-wf="'+k+'" value="'+esc(w[k]??"")+'">')+'</label>';
 return '<div class="wm-form"><label class="field"><span>Location</span><input data-wf="loc" maxlength="120" value="'+esc(w.loc||"")+'"></label><div class="form-grid">'+fld(WOUND_FIELDS[0])+(w.type==="Other"?'<label class="field"><span>Describe type</span><input data-wf="typeOther" maxlength="200" value="'+esc(w.typeOther||"")+'" placeholder="e.g. radiation dermatitis" required></label>':"")+(w.type==="Pressure injury"?fld(WOUND_FIELDS[1]):"")+WOUND_FIELDS.slice(2).map(fld).join("")+'</div><label class="field"><span>Description</span><textarea data-wf="desc" rows="2" maxlength="1000" placeholder="Edges, tunneling/undermining, pain, dressing applied\u2026">'+esc(w.desc||"")+'</textarea></label>'+(w.prior?'<p class="muted" style="margin:6px 0">Prior: '+esc(w.prior)+'</p>':"")+'<div class="wm-photo">'+(w.photo?.id?'<span>'+icon("file")+' '+esc(w.photo.name||"Wound photo")+'</span> '+btn("View photo","wphotoview","file","small soft","type='button'")+btn("Unlink","wphotounlink","close","small soft","type='button'"):btn("Add photo","wphotoadd","upload","small soft","type='button'")+'<span class="muted"> JPEG/PNG; saved to the patient\u2019s documents</span>')+'<input type="file" id="wmPhotoFile" accept="image/jpeg,image/png" capture="environment" hidden></div><div id="wmPhotoView"></div></div>'}
 function woundBind(){let r=$("#wmRoot");if(!r)return;let svg=$("#wmSvg");
-svg?.addEventListener("click",e=>{if(e.target.closest(".wm-mk"))return;let p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;let q=p.matrixTransform(svg.getScreenCTM().inverse());if(q.y<20||q.x<0||q.x>260||q.y>300)return;if(woundView==="hands")return toast("Use a hand or foot view for new marks. Existing positions are preserved.");let loc=Object.hasOwn(limbViews,woundView)?limbLocation(woundView,e.target,e.clientX,e.clientY):woundRegion(woundView,q.x,q.y);if(!loc)return;if(woundWork.length>=30)return toast("Up to 30 wounds per note.");woundWork.push({id:uid(),view:woundView,x:Math.round(q.x),y:Math.round(q.y),loc,type:"Wound",stage:"n/a",len:"",wid:"",dep:"",bed:"n/a",amt:"None",dtype:"n/a",odor:"None",peri:"Intact",desc:""});woundSel=woundWork.length-1;woundRender()});
+svg?.addEventListener("click",e=>{if(e.target.closest(".wm-mk"))return;let p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;let q=p.matrixTransform(svg.getScreenCTM().inverse());if(q.y<20||q.x<0||q.x>260||q.y>300)return;if(Object.hasOwn(priorMaps,woundView))return toast("Choose a current diagram for new marks. Prior markers retain their original positions.");let loc=Object.hasOwn(limbViews,woundView)?limbLocation(woundView,e.target,e.clientX,e.clientY):anatomyLocation(woundView,e.target,e.clientX,e.clientY);if(!loc)return;if(woundWork.length>=30)return toast("Up to 30 wounds per note.");woundWork.push({id:uid(),view:woundView,x:Math.round(q.x),y:Math.round(q.y),loc,type:"Wound",stage:"n/a",len:"",wid:"",dep:"",bed:"n/a",amt:"None",dtype:"n/a",odor:"None",peri:"Intact",desc:""});woundSel=woundWork.length-1;woundRender()});
 r.querySelectorAll(".wm-mk").forEach(g=>{let h=()=>{woundSel=+g.dataset.wi;woundRender()};g.addEventListener("click",h);g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();h()}})});
 r.querySelectorAll("[data-wview]").forEach(b=>b.addEventListener("click",()=>{woundView=b.dataset.wview;if(woundWork[woundSel]?.view!==woundView)woundSel=-1;woundRender()}));
 r.querySelectorAll("[data-wremove]").forEach(b=>b.addEventListener("click",()=>removeMappedWound(+b.dataset.wremove)));
@@ -3238,7 +3319,7 @@ function removeMappedWound(index){
    const next=woundWork.findIndex((m,i)=>i>=index&&m.view===woundView);
    woundSel=next>=0?next:woundWork.findLastIndex(m=>m.view===woundView);
  }else woundSel=woundWork.indexOf(selected);
- if(woundView==="hands"&&!woundWork.some(m=>m.view==="hands"))woundView="palmar";
+ if(Object.hasOwn(priorMaps,woundView)&&!woundWork.some(m=>m.view===woundView))woundView=priorMaps[woundView];
  woundRender();
 }
 function woundAction(cmd){let w=woundWork?.[woundSel];if(!w)return;if(cmd==="wphotoadd"){if(!window.EDGE_REAL||!window.EdgeScan)return toast("Photos are saved in the live EHR.");$("#wmPhotoFile")?.click()}else if(cmd==="wphotounlink"){if(!confirm("Unlink this photo from the wound? It stays in the patient\u2019s documents."))return;delete w.photo;woundRender()}else if(cmd==="wphotoview")woundPhotoView(w)}

@@ -66,6 +66,24 @@ check(!woundText(noteDraft).includes("Remove"),"plain text");
 noteDraft.signed=false;woundMapOpen();noteDraft.signed=true;remove(0);check(woundWork.length===1,"locked");
 noteDraft.signed=false;remove(0);saveWoundMap();
 check(!noteDraft.wounds&&!woundText(noteDraft)&&!noteDocument(noteDraft,true).includes('wm-mk'),"last removal");
+for(const [view,sites] of Object.entries({
+ figure:[[50,88,"Right chest"],[78,88,"Left chest"],[65,120,"Midline lower abdomen"],[30,96,"Right anterior upper arm"],[103,127,"Left anterior forearm"],[21,162,"Right palm"],[50,180,"Right anterior thigh"],[80,201,"Left anterior knee"],[51,226,"Right shin"],[182,89,"Left scapular region"],[209,125,"Right lower back"],[195,144,"Midline sacral region"],[210,154,"Right buttock"],[181,225,"Left calf"],[211,275,"Right heel"]],
+ cranial:[[65,60,"Midline frontal scalp"],[48,92,"Right forehead"],[83,109,"Left eyebrow"],[45,121,"Right periorbital region"],[65,144,"Midline nose"],[90,148,"Left cheek"],[13,132,"Right ear"],[65,166,"Midline lip region"],[65,186,"Midline chin"],[82,222,"Left anterior neck"],[174,80,"Left parietal scalp"],[218,146,"Right occipital scalp"],[195,227,"Midline posterior neck"],[246,137,"Right ear, posterior"]]
+})){
+ woundWork=[];woundView=view;woundSel=-1;woundRender();
+ mark(130,100,255);check(!woundWork.length,view+" blank space");
+ for(const [x,y,label] of sites){
+   woundWork=[];woundSel=-1;woundRender();mark(x,y,260);
+   check(woundWork[0]?.loc===label,label+" got "+woundWork[0]?.loc);
+ }
+ const doc=noteDocument({wounds:woundWork,signed:true},true);
+ check(doc.includes("wm-mk")&&!doc.includes("data-wremove"),view+" print");
+}
+for(const view of ["body","head"]){
+ noteDraft.wounds=[{view,x:65,y:90,loc:"prior site"}];woundMapOpen();mark(47,130,260);
+ check(woundWork.length===1&&woundWork[0].loc==="prior site","legacy "+view);
+ remove(0);check(woundView===priorMaps[view],"return to current "+view);
+}
 document.title="PASS "+assertions
 }catch(e){document.title="FAIL "+e.message}</script>`;
 const folder=mkdtempSync(join(tmpdir(),'edge-limb-test-'));
@@ -74,6 +92,6 @@ try{
  writeFileSync(file,html);
  const dom=execFileSync(process.env.EDGE_BROWSER||'chromium',['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--user-data-dir='+join(folder,'profile'),'--window-size=1100,950','--dump-dom',pathToFileURL(file).href],{encoding:'utf8',timeout:30000});
  const title=dom.match(/<title>([^<]*)/i)?.[1];
- assert.equal(title,'PASS 100');
+ assert.equal(title,'PASS 137');
  console.log(title);
 }finally{rmSync(folder,{recursive:true,force:true,maxRetries:5});}
