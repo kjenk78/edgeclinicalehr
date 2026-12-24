@@ -597,7 +597,7 @@
       var options = it[4] === "preserve-legacy" ? it[3].concat(sel.filter(function (o) {return o && it[3].indexOf(o) < 0;})) : it[3];
       return '<div class="psy-row"><span class="psy-lab">' + esc(label) + '</span><div class="psy-opts">' + options.map(function (o) {
         return '<label class="psy-opt"><input type="' + (t === "c" ? "checkbox" : "radio") + '" name="psy_' + k + '" value="' + esc(o) + '"' + (sel.indexOf(o) >= 0 ? " checked" : "") + (t === "r" ? ' data-psy-radio="1"' : "") + '><span>' + esc(o) + (it[4] === "preserve-legacy" && it[3].indexOf(o) < 0 ? ' <small>(previous selection)</small>' : '') + '</span></label>';
-      }).join("") + (k === "attest" ? "" : '<input class="psy-other" name="psyx_' + k + '" value="' + esc(v[k + "_x"] || "") + '" maxlength="500" placeholder="Other / details (optional)" aria-label="' + esc(label) + ' — other or details">') + '</div></div>';
+      }).join("") + (k === "attest" ? "" : '<input class="psy-other" name="psyx_' + k + '" value="' + esc(v[k + "_x"] || "") + '" maxlength="500" placeholder="Other / details (optional)" aria-label="' + esc(label) + ' — other or details">') + (k === "pSkin" && typeof window !== "undefined" && typeof window.PN_SKIN_EXTRA === "function" ? window.PN_SKIN_EXTRA() : "") + '</div></div>';
     }
     if (t === "g") {
       var cols = it[3], rows = rowsOf(it), choice = it[5], g = val || {};
