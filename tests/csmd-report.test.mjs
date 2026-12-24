@@ -27,6 +27,8 @@ test("preview reports controlled dispenses only and flags missing days' supply",
   const r2=await csmdReportApi(admin,"POST","preview",{clinic:C,to:"2026-12-21"});assert.equal(r2.records,2);assert.equal(r2.problems.length,0);
 });
 test("send without SFTP setup is logged as failed; test files don't count as reported",async()=>{
+  await assert.rejects(csmdReportApi(admin,"POST","send",{clinic:C,to:"2026-12-21"}),{status:409});
+  process.env.CSMD_REPORT_CLINIC=C;
   const r=await csmdReportApi(admin,"POST","send",{clinic:C,to:"2026-12-21"});
   assert.equal(r.status,"Failed");assert.match(r.error,/SFTP/);
   const st=await csmdReportApi(admin,"GET","status",null,new URLSearchParams({clinic:C}));
@@ -36,4 +38,11 @@ test("send without SFTP setup is logged as failed; test files don't count as rep
 test("only clinic administrators",async()=>{
   await assert.rejects(csmdReportApi({uid:"n",kind:"staff",role:"Nurse",clinic:C},"GET","status",null,new URLSearchParams({clinic:C})),{status:403});
   await assert.rejects(csmdReportApi({uid:"s",kind:"staff",role:"Subadministrator",clinic:"other"},"GET","status",null,new URLSearchParams({clinic:C})),{status:403});
+});
+test("connection changes need the organization administrator and encryption",async()=>{
+  await assert.rejects(csmdReportApi({uid:"s",kind:"staff",role:"Subadministrator",clinic:C},"POST","serverkey",{clinic:C,host:"sftp.example.invalid"}),{status:403});
+  delete process.env.CSMD_CRED_KEY;
+  await assert.rejects(csmdReportApi(admin,"POST","connect",{clinic:C,state:"TN",host:"sftp.example.invalid",port:22,user:"u1",password:"x",fingerprint:"0".repeat(32),dir:"/"}),/encryption/i);
+  await assert.rejects(csmdReportApi(admin,"POST","connect",{clinic:C,state:"ZZ",host:"h.example",user:"u",password:"x",fingerprint:"0".repeat(32)}),{status:400});
+  await assert.rejects(csmdReportApi(admin,"POST","golive",{clinic:C,confirm:"LIVE",start:"2026-12-01"}),{status:404});
 });

@@ -60,7 +60,7 @@ test("local setup can be saved incomplete; no production switch, no automatic re
   assert.deepEqual(complete.summary.missing,[]);
   assert.equal(complete.summary.certificateOnFile,false);
   assert.equal(complete.summary.status,"Local setup recorded — state approval pending");
-  await assert.rejects(post("setup",{...p,reportingState:"KY"}),{status:400});
+  await assert.rejects(post("setup",{...p,reportingState:"ZZ"}),{status:400});
   await assert.rejects(post("setup",{...p,dea:"INVALID"}),{status:400});
   await assert.rejects(post("setup",{...p,liveTransmission:true}),{status:400});
   await assert.rejects(post("send",{}),{status:404});
