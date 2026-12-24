@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Help | EdgeClinical EHR</title>
+<style>
+*{box-sizing:border-box}
+:root{--navy:#0e3a5b;--sky:#5fb7e6;--ink:#1d2b36;--muted:#5d6b78;--line:#e3e8ee;--bg:#f6f8fb;--card:#fff;--tip:#eef7fd;--warn:#fff6e6}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;display:flex;align-items:center;gap:16px;padding:12px 24px}
+header .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;white-space:nowrap}
+header svg{width:30px;height:30px}
+header input{flex:1;max-width:460px;margin-left:auto;padding:9px 14px;border-radius:9px;border:0;font:inherit}
+header a{color:#fff;font-size:14px;white-space:nowrap}
+.wrap{display:grid;grid-template-columns:260px 1fr;gap:28px;max-width:1180px;margin:0 auto;padding:24px}
+nav.toc{position:sticky;top:78px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+nav.toc a{display:block;padding:6px 10px;border-radius:7px;color:var(--ink);text-decoration:none;font-size:14px}
+nav.toc a:hover{background:var(--tip)}
+nav.toc .h{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
+main section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin-bottom:18px}
+main section[hidden]{display:none}
+h1{font-size:26px;margin:0 0 6px}
+h2{font-size:20px;margin:0 0 10px;color:var(--navy)}
+h3{font-size:16px;margin:18px 0 6px}
+p{margin:6px 0}
+ol,ul{margin:6px 0 10px;padding-left:22px}
+li{margin:3px 0}
+b.ui{background:#eef2f6;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-weight:600;white-space:nowrap}
+.tip,.warn{border-radius:9px;padding:10px 14px;margin:10px 0;font-size:14px}
+.tip{background:var(--tip);border-left:4px solid var(--sky)}
+.warn{background:var(--warn);border-left:4px solid #e0a23a}
+details{border:1px solid var(--line);border-radius:9px;padding:10px 14px;margin:8px 0;background:#fff}
+details summary{cursor:pointer;font-weight:600}
+details[open] summary{margin-bottom:6px}
+.intro{color:var(--muted)}
+.none{display:none;padding:30px;text-align:center;color:var(--muted)}
+footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;color:var(--muted);font-size:13px}
+mark{background:#fff1a8;padding:0}
+@media (max-width:860px){.wrap{grid-template-columns:1fr}nav.toc{position:static;max-height:none}header{flex-wrap:wrap}header input{order:3;max-width:none;flex-basis:100%;margin:0}}
+@media print{header,nav.toc{display:none}.wrap{display:block}main section{break-inside:avoid;border:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0E3A5B"/><polyline points="5,18 10.5,18 13,13 16.5,24 20,8 22.5,18 27,18" fill="none" stroke="#5FB7E6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5" cy="18" r="2.7" fill="#fff"/><circle cx="27" cy="18" r="2.7" fill="#fff"/></svg>EdgeClinical EHR Help</div>
+  <input id="q" type="search" placeholder="Search help (e.g. sign note, telehealth, scanner)" aria-label="Search help">
+  <a href="/app">Back to the EHR</a>
+</header>
+<div class="wrap">
+<nav class="toc" aria-label="Help topics">
+  <div class="h">Basics</div>
+  <a href="#start">Getting started</a>
+  <a href="#patients">Patients &amp; charts</a>
+  <a href="#documents">Scanning &amp; documents</a>
+  <a href="#paperwork">New-patient paperwork &amp; forms</a>
+  <div class="h">Visits</div>
+  <a href="#schedule">Scheduling &amp; reminders</a>
+  <a href="#rooming">Check-in, rooming &amp; vitals</a>
+  <a href="#notes">Notes &amp; encounters</a>
+  <a href="#pin">Signing PIN</a>
+  <a href="#cosign">Review queue &amp; co-signing</a>
+  <a href="#telehealth">Telehealth</a>
+  <div class="h">Medications</div>
+  <a href="#rx">Prescriptions &amp; orders</a>
+  <a href="#dispense">Dispensing &amp; inventory</a>
+  <a href="#csmd">CSMD (controlled substances)</a>
+  <div class="h">Practice</div>
+  <a href="#inbox">Work inbox &amp; tasks</a>
+  <a href="#billing">Billing &amp; payments</a>
+  <a href="#portal">Patient portal</a>
+  <div class="h">Setup</div>
+  <a href="#settings">Clinic &amp; team settings</a>
+  <a href="#admin">Administrator console</a>
+  <div class="h">Help</div>
+  <a href="#trouble">Troubleshooting</a>
+  <a href="#contact">Contact support</a>
+</nav>
+<main>
+<section id="top" data-keep>
+  <h1>How to use EdgeClinical EHR</h1>
+  <p class="intro">Step-by-step instructions for everyday tasks, plus fixes for common problems. Use the search box to find a topic. What you see in the EHR depends on your role, so some buttons described here may be hidden for your account.</p>
+</section>
+
+<section id="start">
+  <h2>Getting started</h2>
+  <h3>Signing in</h3>
+  <ol>
+    <li>Use your clinic's staff sign-in link, or go to edgeclinicalehr.com and choose <b class="ui">Clinic sign in</b>.</li>
+    <li>Enter the email your administrator set up for you and your password.</li>
+    <li>First time? Use the activation email you received to set your password. If the link expired, ask your administrator to resend it.</li>
+  </ol>
+  <p>Forgot your password? Choose <b class="ui">Forgot password</b> on the sign-in screen.</p>
+  <h3>Finding your way around</h3>
+  <ul>
+    <li><b>Left menu:</b> <b>Workspace</b> holds daily work (Overview, Work inbox, Schedule, Patients, Encounters). <b>Practice</b>, <b>Settings</b> and <b>Administration</b> open and close with their arrows.</li>
+    <li><b>Search:</b> the box at the top finds patients by name, date of birth, phone or ID.</li>
+    <li><b>Current clinic:</b> if you work at more than one site, switch clinics from the menu at the top left. Everything you see belongs to the selected clinic.</li>
+    <li><b>Sign out</b> at the top right. The EHR also signs you out after a period of inactivity.</li>
+  </ul>
+  <div class="tip">After an update, press <b>Ctrl + Shift + R</b> (Windows) or <b>Cmd + Shift + R</b> (Mac) to load the newest version.</div>
+</section>
+
+<section id="patients">
+  <h2>Patients &amp; charts</h2>
+  <h3>Register a new patient</h3>
+  <ol>
+    <li>Go to <b class="ui">Patients</b> and choose <b class="ui">Register new patient</b>.</li>
+    <li>Enter name, date of birth and contact details. Add insurance with <b class="ui">Primary insurance</b> / <b class="ui">Secondary insurance</b>, or scan the card with <b class="ui">Scan insurance card</b>.</li>
+    <li>Save. The chart opens so you can schedule, send paperwork or start a note.</li>
+  </ol>
+  <h3>Open a chart</h3>
+  <p>Search from the top bar, or open <b class="ui">Patients</b> and choose <b class="ui">Open chart</b>. The chart is organized in tabs (summary, visits, medications, documents and more). The <b>Visits</b> tab lists appointments first, then encounter history.</p>
+  <h3>Update details</h3>
+  <ul>
+    <li><b class="ui">Edit contact</b>, <b class="ui">Edit coverage</b>, <b class="ui">Edit guarantor</b> and <b class="ui">Edit identification</b> update the face sheet.</li>
+    <li><b class="ui">History &amp; allergies</b> and <b class="ui">Medication list</b> keep the clinical history current. Use <b class="ui">None reported</b> to record no known allergies.</li>
+    <li><b class="ui">Face sheet</b> and <b class="ui">Print / Save PDF</b> print chart information.</li>
+  </ul>
+</section>
+
+<section id="documents">
+  <h2>Scanning &amp; documents</h2>
+  <h3>Scan a photo ID or insurance card</h3>
+  <ol>
+    <li>In the chart, choose <b class="ui">Scan ID</b> (or <b class="ui">Scan insurance card</b> / <b class="ui">Scan document</b>).</li>
+    <li>Pick a connected scanner, or choose <b>Use camera</b> to take the picture with the computer or tablet camera.</li>
+    <li>For IDs, enter the expiration date when asked. The image is saved to the patient's documents labeled as ID.</li>
+  </ol>
+  <h3>Upload a file</h3>
+  <p>Choose <b class="ui">Upload file</b> or <b class="ui">Add scanned file</b> in the chart's Documents tile and pick a PDF or image.</p>
+  <h3>View documents</h3>
+  <p>Open the chart's documents and choose <b class="ui">View</b> to see a scan in the EHR without downloading it. Use <b class="ui">Download</b> only when you need a copy.</p>
+  <div class="tip">No scanner? The camera option works on any device with a camera, and you can always upload a photo or PDF.</div>
+</section>
+
+<section id="paperwork">
+  <h2>New-patient paperwork &amp; forms</h2>
+  <h3>Send the new-patient packet</h3>
+  <ol>
+    <li>Open the chart and find the <b>New patient paperwork</b> tile.</li>
+    <li>Choose <b class="ui">Send new-patient packet</b>. The patient gets a secure link by email or text to complete and sign the forms.</li>
+    <li>The tile shows each form's status, and a final <b>Photo ID</b> row confirms when an ID is on file.</li>
+  </ol>
+  <h3>Add, remove or resend forms</h3>
+  <ul>
+    <li><b class="ui">Add form</b> (or <b class="ui">Add form for signature</b>) sends another form.</li>
+    <li><b class="ui">Manage forms</b> shows what was sent. <b class="ui">Remove</b> takes off a form sent by mistake; removed forms disappear from the tile.</li>
+    <li><b class="ui">Copy signing link</b> or <b class="ui">Email signing link</b> resends the link. <b class="ui">Sign now on this device</b> lets the patient sign in the office.</li>
+  </ul>
+  <h3>Questionnaires</h3>
+  <p>Use <b class="ui">Email questionnaire link</b> or <b class="ui">Text questionnaire link</b> for screening tools. Results appear in the chart for review.</p>
+  <p>Form templates are managed under <b class="ui">Forms &amp; documents</b> in the Settings menu.</p>
+</section>
+
+<section id="schedule">
+  <h2>Scheduling &amp; reminders</h2>
+  <h3>Book an appointment</h3>
+  <ol>
+    <li>Open <b class="ui">Schedule</b> and choose <b class="ui">New appointment</b>, or click an open time.</li>
+    <li>Pick the patient, visit type, provider, date and time. Choose telehealth if it's a video visit.</li>
+    <li>Save. To change it later, open it and choose <b class="ui">Edit appointment</b>.</li>
+  </ol>
+  <h3>Block time</h3>
+  <p>Use <b class="ui">Block time</b> on the schedule for lunch, meetings or time off.</p>
+  <h3>Online booking</h3>
+  <p>Visit types, hours and the public booking page are set in <b class="ui">Scheduling setup</b>. Use <b class="ui">Preview online booking</b> to see what patients see.</p>
+  <h3>Reminder texts</h3>
+  <p>When reminder texts are turned on for the clinic, patients are texted before appointments. Administrators turn them on under <b>Administrator console → Manage site → Reminder texts</b>. Patients who reply STOP are not texted again.</p>
+</section>
+
+<section id="rooming">
+  <h2>Check-in, rooming &amp; vitals</h2>
+  <ul>
+    <li><b>Kiosk check-in:</b> <b class="ui">Start kiosk mode</b> turns a tablet into a self check-in station. Choose <b class="ui">Finish and clear screen</b> between patients.</li>
+    <li><b>Rooming:</b> open <b class="ui">Rooming &amp; vitals</b>, pick the patient, and choose <b class="ui">Record vitals</b>. Vitals flow into the visit note.</li>
+    <li><b>Checkout:</b> <b class="ui">Visit checkout</b> handles charges, payments, follow-up scheduling and dispensing at the end of a visit.</li>
+  </ul>
+</section>
+
+<section id="notes">
+  <h2>Notes &amp; encounters</h2>
+  <h3>Write a note</h3>
+  <ol>
+    <li>From the chart or appointment, choose <b class="ui">New note</b> (or <b class="ui">New encounter</b>).</li>
+    <li>Pick the template. <b class="ui">Copy prior note</b> starts from the last visit, and <b class="ui">Autopopulate from record</b> pulls history, medications and vitals.</li>
+    <li>Choose <b class="ui">Save draft</b> at any time. Drafts can be edited until signed.</li>
+  </ol>
+  <h3>Sign a note</h3>
+  <ol>
+    <li>Choose <b class="ui">Review and sign</b>, then <b class="ui">Sign &amp; lock note</b>.</li>
+    <li>Confirm the attestation and enter your <a href="#pin">4-digit signing PIN</a>.</li>
+    <li>If the note needs a supervising physician, it is routed for co-signature automatically (<b class="ui">Sign, lock &amp; route</b>).</li>
+  </ol>
+  <h3>After signing</h3>
+  <ul>
+    <li>Signed notes are locked. To add information, use <b class="ui">Create signed addendum</b>.</li>
+    <li>A note entered on the wrong patient can be hidden with <b class="ui">Mask note (entered in error)</b>. It stays in the audit record.</li>
+  </ul>
+  <h3>Nurse injection notes</h3>
+  <p>Nurses can record an injection with <b class="ui">Injection note</b>. It can be routed to a provider to co-sign; the provider gets it in their Work inbox.</p>
+  <p>Templates are managed in <b class="ui">Templates</b>. Subadministrators choose which built-in templates each clinic can use.</p>
+</section>
+
+<section id="pin">
+  <h2>Signing PIN</h2>
+  <p>Clinicians who sign SOAP notes enter a 4-digit PIN each time they sign. Supervising physicians do not use a PIN.</p>
+  <h3>Create or change your PIN</h3>
+  <ul>
+    <li>The first time you sign a note, you're asked to create a PIN and enter it twice.</li>
+    <li>To change it, go to <b>Clinic &amp; team settings → My signing PIN</b> and choose <b class="ui">Change PIN</b>. You'll need your current PIN.</li>
+    <li>Obvious PINs like 1234 or repeated digits aren't allowed.</li>
+  </ul>
+  <h3>Forgot your PIN or locked out</h3>
+  <p>Five wrong PINs lock signing for 15 minutes. Ask your administrator to reset it: they open your row in Team or the Administrator console and choose <b class="ui">Signing PIN</b>. After a reset you get an email and create a new PIN the next time you sign. Administrators can also assign a PIN and tell you privately.</p>
+  <div class="warn">Never share your PIN. It confirms that you personally signed the note.</div>
+</section>
+
+<section id="cosign">
+  <h2>Review queue &amp; co-signing</h2>
+  <ol>
+    <li>Supervising physicians open <b class="ui">Review queue</b> to see notes waiting for co-signature.</li>
+    <li>Open a note with <b class="ui">Review note</b>, then choose <b class="ui">Co-sign note</b>, or <b class="ui">Request addendum</b> to send it back.</li>
+    <li>To co-sign several notes, tick them and choose <b class="ui">Co-sign selected</b>.</li>
+  </ol>
+  <p>Supervising physician assignments are set in <b class="ui">Clinic &amp; team settings</b> with <b class="ui">Assign supervising physician</b>.</p>
+</section>
+
+<section id="telehealth">
+  <h2>Telehealth</h2>
+  <h3>Start a video visit</h3>
+  <ol>
+    <li>Book the appointment as telehealth.</li>
+    <li>Send the patient their link: open the appointment and choose <b class="ui">Resend telehealth link</b>. The patient can join from the email or text link without logging into the portal.</li>
+    <li>At visit time, choose <b class="ui">Start telehealth video</b> (or <b class="ui">Join video visit</b>).</li>
+  </ol>
+  <h3>Before the visit</h3>
+  <p>Use <b class="ui">Test camera</b> / <b class="ui">Camera check</b> to make sure your camera and microphone work.</p>
+  <div class="tip">Patients should use an up-to-date Chrome, Edge or Safari, allow camera and microphone when asked, and join over Wi-Fi when possible.</div>
+</section>
+
+<section id="rx">
+  <h2>Prescriptions &amp; orders</h2>
+  <ul>
+    <li><b>E-prescribing:</b> choose <b class="ui">Prescribe medication</b> in the chart or note, then <b class="ui">Prescribe in eNavvi</b>. A draft can be prepared with <b class="ui">Prepare RX draft</b>.</li>
+    <li><b>Record an outside prescription:</b> <b class="ui">Record medication in chart</b>.</li>
+    <li><b>Labs and tests:</b> <b class="ui">Add test order</b> or <b class="ui">New order</b>, then <b class="ui">Sign order</b>. Print the requisition with <b class="ui">Print / PDF requisition</b>.</li>
+    <li><b>Results:</b> results show in <b class="ui">Orders &amp; results</b>. Choose <b class="ui">Review result</b>, then <b class="ui">Release reviewed result</b> to share it with the patient.</li>
+    <li><b>Vaccines and injections:</b> <b class="ui">Record vaccine or injection</b>.</li>
+  </ul>
+</section>
+
+<section id="dispense">
+  <h2>Dispensing &amp; inventory</h2>
+  <h3>Dispense in the office</h3>
+  <ol>
+    <li>From the note or checkout, choose <b class="ui">Dispense from stock</b> (or <b class="ui">Dispense for visit</b>).</li>
+    <li>Pick the item and lot, confirm quantity and days' supply, and choose <b class="ui">Dispense now</b>. Print the bottle label with <b class="ui">Print label</b>.</li>
+  </ol>
+  <p>Controlled-substance dispenses need prescriber attestation. If staff dispense, the prescriber gets a Work inbox item to attest in the note.</p>
+  <h3>Inventory</h3>
+  <ul>
+    <li><b class="ui">Receive stock</b> or <b class="ui">Receive by NDC</b> when shipments arrive. <b class="ui">Scan shipment document</b> attaches the packing slip.</li>
+    <li><b class="ui">Start inventory count</b> for periodic counts; <b class="ui">Print count sheet</b> for paper counts.</li>
+    <li><b class="ui">Adjust</b> corrects quantities with a reason; every change is logged.</li>
+  </ul>
+</section>
+
+<section id="csmd">
+  <h2>CSMD (controlled substances)</h2>
+  <h3>Check a patient's CSMD history</h3>
+  <ol>
+    <li>In the chart or note, choose <b class="ui">CSMD report</b>. The check is made under an individual clinician's identity.</li>
+    <li>Until the state connection is activated, it opens the official CSMD portal for you to search. Record that you reviewed it.</li>
+  </ol>
+  <p>The organization administrator can run checks as their own clinician record: open <b>Credentials</b> on that record and tick <b>This clinician is me</b>.</p>
+  <h3>Daily dispensing reports (state reporting)</h3>
+  <ol>
+    <li>Administrators: open <b>Administrator console → Manage site → State CSMD setup</b> and fill in the clinic's DEA, NPI, address and contact.</li>
+    <li>Make sure each controlled item in inventory has its schedule and NDC, and each prescriber's DEA is entered under <b class="ui">Credentials</b>.</li>
+    <li>Open <b>Manage site → State CSMD reporting → Open</b>. Use <b class="ui">Download preview file</b> to check the file and <b class="ui">Send test file</b> to send a test.</li>
+    <li>When the state confirms the test file, choose <b class="ui">Go live</b>. Reports are then sent automatically each morning, including zero reports.</li>
+  </ol>
+  <div class="tip">The preview lists any dispense that can't be reported yet and what's missing (for example a prescriber DEA or NDC). Fix those items, then preview again.</div>
+</section>
+
+<section id="inbox">
+  <h2>Work inbox &amp; tasks</h2>
+  <ul>
+    <li><b class="ui">Work inbox</b> collects items that need you: notes to sign or co-sign, attestations, results, refill requests, messages and tasks. The number shows how many are waiting.</li>
+    <li>Choose <b class="ui">Open</b> on an item to go straight to the note or document that needs action.</li>
+    <li><b class="ui">New task</b> assigns work to a teammate; <b class="ui">Mark resolved</b> closes it.</li>
+    <li><b class="ui">Message staff / provider</b> sends an internal message.</li>
+  </ul>
+</section>
+
+<section id="billing">
+  <h2>Billing &amp; payments</h2>
+  <ul>
+    <li><b>Insurance setup:</b> payers and claim settings are under <b class="ui">Insurance setup</b> and <b class="ui">Billing identifiers</b> (billing NPI, tax ID, taxonomy, CLIA, PTAN).</li>
+    <li><b>Charges:</b> <b class="ui">New charge</b> or <b class="ui">Create superbill</b> from the visit. <b class="ui">Check eligibility</b> verifies coverage.</li>
+    <li><b>Claims:</b> <b class="ui">Claims &amp; billing</b> lists claims by status. <b class="ui">CMS-1500 data</b> shows claim details.</li>
+    <li><b>Patient payments:</b> <b class="ui">Post payment</b>, <b class="ui">Apply credit</b>, <b class="ui">Receipt</b> and <b class="ui">Open ledger</b> under <b class="ui">Patient payments</b>.</li>
+    <li><b>Mistakes:</b> use <b class="ui">Void charge</b> or <b class="ui">Reverse entry</b>; entries are never deleted.</li>
+  </ul>
+</section>
+
+<section id="portal">
+  <h2>Patient portal</h2>
+  <ul>
+    <li>Patients use the portal for paperwork, messages, results you release, appointments and refill requests.</li>
+    <li>Manage a patient's portal sign-in with <b class="ui">Manage this patient's access</b>, and what patients can see with <b class="ui">Portal visibility</b>.</li>
+    <li>Reply to patient messages from the Work inbox with <b class="ui">Reply to patient</b>.</li>
+  </ul>
+</section>
+
+<section id="settings">
+  <h2>Clinic &amp; team settings</h2>
+  <ul>
+    <li><b>Team:</b> <b class="ui">Add staff</b> / <b class="ui">Add provider</b>, change roles with <b class="ui">Change role</b>, and resend invitations.</li>
+    <li><b>Credentials:</b> <b class="ui">Credentials</b> on a team member's row stores NPI, licenses, DEA and the optional state controlled-substance registration.</li>
+    <li><b>Signing PINs:</b> <b class="ui">Signing PIN</b> on a clinician's row resets or assigns a PIN.</li>
+    <li><b>Sections:</b> the activity log, team, text messaging, links and schedules open and close with their arrows.</li>
+  </ul>
+</section>
+
+<section id="admin">
+  <h2>Administrator console</h2>
+  <p>For the organization administrator (and subadministrators where granted).</p>
+  <ul>
+    <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), reminder texts, CSMD tools, State CSMD reporting and clinic access.</li>
+    <li><b>Staff access &amp; permissions:</b> expand the tile, then click a clinic to see its staff and grant extra module or report access.</li>
+    <li><b>Records:</b> <b class="ui">Records &amp; migration</b> has exports and backups (<b class="ui">Download current full backup</b>).</li>
+  </ul>
+</section>
+
+<section id="trouble">
+  <h2>Troubleshooting</h2>
+  <details><summary>A button or change I was told about isn't showing</summary><p>Reload the page to get the newest version: <b>Ctrl + Shift + R</b> (Windows) or <b>Cmd + Shift + R</b> (Mac). Some buttons only appear for certain roles; ask your administrator to check your role and access.</p></details>
+  <details><summary>I was signed out unexpectedly</summary><p>The EHR signs you out after inactivity to protect patient information. Sign in again; saved drafts are kept. Unsaved typing may be lost, so use <b class="ui">Save draft</b> often.</p></details>
+  <details><summary>I can't sign a note</summary><ul><li>Make sure required fields and the attestation box are complete.</li><li>"That PIN isn't right": check you're entering your own 4-digit signing PIN.</li><li>"Too many wrong PINs": wait 15 minutes or ask your administrator to reset your PIN.</li><li>"Your signing PIN check expired": sign again; each PIN entry is good for about 2 minutes.</li></ul></details>
+  <details><summary>"An individual clinician account is required" for a CSMD check</summary><p>CSMD checks must be tied to one clinician. Sign in with your own clinician login. Organization administrators: open <b>Credentials</b> on your clinician record and tick <b>This clinician is me</b>, then reload the page.</p></details>
+  <details><summary>The patient's camera won't turn on in a video visit</summary><ul><li>Ask the patient to allow camera and microphone when the browser asks, or tap the camera icon in the address bar and choose Allow.</li><li>Close other apps that use the camera (Zoom, Teams, FaceTime).</li><li>On iPhone use Safari; on Android or computers use Chrome or Edge.</li><li>Have them reopen the link or send a new one with <b class="ui">Resend telehealth link</b>.</li></ul></details>
+  <details><summary>A patient didn't get an email</summary><p>Check the email address on the chart, and ask the patient to check spam or junk folders. Resend the link, or text it instead.</p></details>
+  <details><summary>Text messages aren't delivered</summary><p>Check the patient's mobile number and that texting is turned on for the clinic. Patients who replied STOP won't receive texts until they reply START. Carriers may delay or block texts from a toll-free number that is still being verified.</p></details>
+  <details><summary>The scanner isn't found</summary><ul><li>Make sure the scanner is on, connected and installed on this computer, and that the EdgeClinical scanner helper is running.</li><li>Use <b>Use camera</b> or <b class="ui">Upload file</b> instead; both save to the chart the same way.</li></ul></details>
+  <details><summary>A removed form still shows on the paperwork tile</summary><p>Reload the chart. If it remains, open <b class="ui">Manage forms</b> and remove it again, or contact support.</p></details>
+  <details><summary>Printing or PDF problems</summary><p>Use <b class="ui">Print / Save PDF</b>, then choose your printer or "Save as PDF" in the print window. Turn off "Headers and footers" in the print settings for a cleaner page. Allow pop-ups for edgeclinicalehr.com if nothing opens.</p></details>
+  <details><summary>State CSMD test or daily report failed</summary><p>Open <b>Manage site → State CSMD reporting</b> to see the last result and the reason. Common causes are a missing prescriber DEA, NDC or days' supply, or an expired SFTP password. Contact support if a connection error repeats.</p></details>
+  <details><summary>The page is slow or shows an error</summary><p>Reload the page and check your internet connection. If the error repeats, note the time and what you were doing and contact support.</p></details>
+</section>
+
+<section id="contact" data-keep>
+  <h2>Contact support</h2>
+  <p>Email <a href="mailto:support@edgeclinicalehr.com">support@edgeclinicalehr.com</a> with your clinic name, what you were doing, the time, and any message on screen. Don't put patient names or other patient details in email; describe the problem instead.</p>
+</section>
+<div class="none" id="none">No help topics match your search. Try another word, or contact support.</div>
+</main>
+</div>
+<footer>EdgeClinical EHR · Help center</footer>
+<script>
+(()=>{const q=document.getElementById("q"),secs=[...document.querySelectorAll("main section")],none=document.getElementById("none"),toc=[...document.querySelectorAll("nav.toc a")];
+const orig=new Map(secs.map(s=>[s,s.innerHTML]));
+q.addEventListener("input",()=>{const t=q.value.trim().toLowerCase();let shown=0;
+ secs.forEach(s=>{s.innerHTML=orig.get(s);if(!t){s.hidden=false;return}
+  if(s.hasAttribute("data-keep")){s.hidden=false;return}
+  const hit=s.textContent.toLowerCase().includes(t);s.hidden=!hit;if(hit){shown++;
+   s.querySelectorAll("details").forEach(d=>{if(d.textContent.toLowerCase().includes(t))d.open=true});
+   const w=document.createTreeWalker(s,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+   nodes.forEach(n=>{const i=n.nodeValue.toLowerCase().indexOf(t);if(i<0)return;const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+t.length);const m=document.createElement("mark");r.surroundContents(m)})}});
+ toc.forEach(a=>{const s=document.querySelector(a.getAttribute("href"));a.style.display=s&&s.hidden?"none":""});
+ none.style.display=t&&!shown?"block":"none"});
+if(location.hash)setTimeout(()=>document.querySelector(location.hash)?.scrollIntoView(),50);})();
+</script>
+</body>
+</html>
