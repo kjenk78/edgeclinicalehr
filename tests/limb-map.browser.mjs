@@ -6,9 +6,9 @@ import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const source=readFileSync(new URL('../dist/workspace.html',import.meta.url),'utf8');
-const start=source.indexOf('// Canonical 130'),end=source.indexOf('{const baseNoteDocument=noteDocument;no',start);
+const start=source.indexOf('// Canonical 130'),end=source.indexOf('window.PN_SKIN_EXTRA=',start);
 assert.ok(start>0&&end>start);
-const html="<meta charset=\"UTF-8\"><style>body{margin:0;display:flex}body>div{width:260px}svg{width:260px;display:block}.wm-art{fill:none;stroke:#7b8894;stroke-width:1.3}.wm-lbl{fill:#5d6b78;stroke:none;font-size:11px}</style><body><script>let esc=s=>s;"+source.slice(start,end)+String.raw`const $=q=>document.querySelector(q),icon=()=>"",btn=()=>"",uid=()=>String(Math.random()),toast=()=>{},noteDraft={},canEdit=()=>true,page="composer",locked=()=>false,render=()=>{},close=()=>{},clone=structuredClone,captured=()=>{},modal=()=>{};
+const html="<meta charset=\"UTF-8\"><style>body{margin:0;display:flex}body>div{width:260px}svg{width:260px;display:block}.wm-art{fill:none;stroke:#7b8894;stroke-width:1.3}.wm-lbl{fill:#5d6b78;stroke:none;font-size:11px}</style><body><script>let esc=s=>s,noteDocument=()=>'<article></article>';"+source.slice(start,end)+String.raw`const $=q=>document.querySelector(q),icon=()=>"",btn=()=>"",uid=()=>String(Math.random()),toast=()=>{},noteDraft={},canEdit=()=>true,page="composer",locked=n=>!!n.signed,render=()=>{},close=()=>{},clone=structuredClone,captured=()=>{},modal=()=>{};
 let assertions=0;function check(ok,msg){if(!ok)throw Error(msg);assertions++}
 try{
 for(let v of Object.keys(limbViews)){
@@ -44,6 +44,28 @@ saveWoundMap();woundMapOpen();check(woundWork[0].loc==="specific site","override
 check(woundDocSection(noteDraft).match(/class="wm-mk/g).length===2,"print");
 noteDraft.wounds=[{view:"hands",loc:"right palm",x:35,y:100}];woundMapOpen();mark(90,127,230);
 check(woundWork.length===1&&$(".wm-mk circle").getAttribute("cx")==="35","legacy");
+let accept=false;
+window.confirm=()=>accept;
+const remove=i=>$('[data-wremove="'+i+'"]').click();
+check(document.querySelectorAll('[data-wremove]').length===1,"legacy control");
+remove(0);check(woundWork.length===1,"cancel");
+accept=true;remove(0);check(!woundWork.length&&woundView==="palmar","remove prior mark");
+mark(86,62,220);mark(175,60,220);
+$('[data-wview="plantar"]').click();mark(199,239,300);
+const selected=woundWork[2];remove(0);
+check(woundWork.length===2&&woundSel===1&&woundWork[1]===selected,"remove across views");
+check($(".wm-mk text").textContent==="2","marker renumber");
+saveWoundMap();woundMapOpen();remove(0);
+check(woundWork.length===1&&woundText({wounds:woundWork}).includes("Wound #1"),"remove after reopen");
+saveWoundMap();noteDraft.signed=true;
+for(const print of [true,false]){
+ const doc=noteDocument(noteDraft,print);
+ check(doc.includes('wm-mk')&&!/Remove|data-wremove|<button|data-wi=/.test(doc),"signed and print");
+}
+check(!woundText(noteDraft).includes("Remove"),"plain text");
+noteDraft.signed=false;woundMapOpen();noteDraft.signed=true;remove(0);check(woundWork.length===1,"locked");
+noteDraft.signed=false;remove(0);saveWoundMap();
+check(!noteDraft.wounds&&!woundText(noteDraft)&&!noteDocument(noteDraft,true).includes('wm-mk'),"last removal");
 document.title="PASS "+assertions
 }catch(e){document.title="FAIL "+e.message}</script>`;
 const folder=mkdtempSync(join(tmpdir(),'edge-limb-test-'));
@@ -52,6 +74,6 @@ try{
  writeFileSync(file,html);
  const dom=execFileSync(process.env.EDGE_BROWSER||'chromium',['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--user-data-dir='+join(folder,'profile'),'--window-size=1100,950','--dump-dom',pathToFileURL(file).href],{encoding:'utf8',timeout:30000});
  const title=dom.match(/<title>([^<]*)/i)?.[1];
- assert.equal(title,'PASS 89');
+ assert.equal(title,'PASS 100');
  console.log(title);
 }finally{rmSync(folder,{recursive:true,force:true,maxRetries:5});}
