@@ -112,3 +112,5 @@ testing and required certification documentation. Do not send real PHI to
 public test tools.
 
 **Next phase:** See [phase 2 implementation and remaining requirements](onc-phase2.md).
+
+**Phase 3:** See [the phase 3 development report](onc-phase3.md) and [EHI preview format](ehi-preview-format.md).

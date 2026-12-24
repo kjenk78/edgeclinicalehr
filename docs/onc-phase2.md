@@ -131,3 +131,5 @@ References:
 - SMART App Launch 2.0: https://hl7.org/fhir/smart-app-launch/STU2/
 - US Core 6.1: https://hl7.org/fhir/us/core/STU6.1/
 - ONC g10 Inferno kit: https://inferno.healthit.gov/test-kits/onc-certification-g10/
+
+**Phase 3:** See [expanded read/search, EHI and CDA preview](onc-phase3.md) for subsequent development and limitations.
