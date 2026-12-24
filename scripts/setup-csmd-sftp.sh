@@ -7,7 +7,7 @@ set +x; set -euo pipefail
 P=project-69efb839-3564-4954-bd5; R=us-central1; S=edgeclinical-ehr-preview; SECRET=EdgeCsmdSftpPassword; JOB=edgeclinical-csmd-daily
 read -rp "Clinic ID for CSMD reporting [cd932f108]: " CLINIC; CLINIC=${CLINIC:-cd932f108}
 [[ "$CLINIC" =~ ^[A-Za-z0-9_-]{1,120}$ ]] || { echo "Invalid clinic ID. Nothing changed."; exit 1; }
-read -rp "SFTP host [www.tnrxreport.com]: " HOST; HOST=${HOST:-www.tnrxreport.com}
+read -rp "SFTP host [sftp.tncsmd.com]: " HOST; HOST=${HOST:-sftp.tncsmd.com}
 [[ "$HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "Invalid host. Nothing changed."; exit 1; }
 read -rp "SFTP username (from Bamboo Health's email): " SUSER
 [[ "$SUSER" =~ ^[A-Za-z0-9._-]{3,64}$ ]] || { echo "Invalid username. Nothing changed."; exit 1; }
@@ -18,15 +18,15 @@ echo "Host key: $FP"
 read -rp "Use this host key? It should match what Bamboo Health publishes or support confirms. (y/n): " OK
 [[ "$OK" =~ ^[Yy] ]] || { echo "Nothing changed."; exit 1; }
 KEY=$(echo "$FP" | sed -E 's/.*SHA256:([A-Za-z0-9+\/]+).*/\1/'); [ $(( ${#KEY} % 4 )) -eq 3 ] && KEY="$KEY="
+read -rp "Upload folder (full path from Bamboo, or Enter for the home directory): " DIR; DIR=${DIR:-/}
+[[ "$DIR" =~ ^/?[A-Za-z0-9._/-]*$ ]] || { echo "Invalid folder. Nothing changed."; exit 1; }
+[[ "$DIR" == /* ]] || DIR="/$DIR"; [[ "$DIR" == */ ]] || DIR="$DIR/"
 read -rsp "Paste the SFTP password (hidden), then press Enter: " PW; echo
 trap 'unset PW' EXIT
 CONF=$(mktemp); chmod 600 "$CONF"; printf 'user = "%s:%s"\n' "$SUSER" "$(printf %s "$PW" | sed 's/["\\]/\\&/g')" > "$CONF"
-if ! curl -sS --fail --connect-timeout 20 --max-time 60 --hostpubsha256 "$KEY" -K "$CONF" "sftp://$HOST/" -o /tmp/csmd-list.txt 2>/tmp/csmd-err.txt; then
+if ! curl -sS --fail --connect-timeout 20 --max-time 60 --hostpubsha256 "$KEY" -K "$CONF" "sftp://$HOST$DIR" -o /tmp/csmd-list.txt 2>/tmp/csmd-err.txt; then
   rm -f "$CONF"; echo "SFTP login failed: $(head -c 300 /tmp/csmd-err.txt). Nothing changed."; rm -f /tmp/csmd-err.txt /tmp/csmd-list.txt; exit 1; fi
-rm -f "$CONF" /tmp/csmd-err.txt; echo "SFTP login worked. Folders/files in your home directory:"; awk '{print "  " $NF}' /tmp/csmd-list.txt | head -20; rm -f /tmp/csmd-list.txt
-read -rp "Upload folder (press Enter for the home directory, or type a folder shown above): " DIR; DIR=${DIR:-/}
-[[ "$DIR" =~ ^/?[A-Za-z0-9._/-]*$ ]] || { echo "Invalid folder. Nothing changed."; exit 1; }
-[[ "$DIR" == /* ]] || DIR="/$DIR"
+rm -f "$CONF" /tmp/csmd-err.txt; echo "SFTP login worked and the upload folder is reachable ($(wc -l < /tmp/csmd-list.txt) entries)."; rm -f /tmp/csmd-list.txt
 gcloud secrets describe "$SECRET" --project "$P" >/dev/null 2>&1 || gcloud secrets create "$SECRET" --project "$P" --replication-policy automatic >/dev/null
 V=$(printf %s "$PW" | gcloud secrets versions add "$SECRET" --project "$P" --data-file=- --format='value(name)'); unset PW
 SA=$(gcloud run services describe "$S" --project "$P" --region "$R" --format='value(spec.template.spec.serviceAccountName)')
