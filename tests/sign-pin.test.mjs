@@ -42,3 +42,9 @@ test("lockout, admin assign and reset",async()=>{
   assert.equal((await signPinApi(doc,"GET","status",null,q("k1"))).hasPin,false);
   const list=await signPinApi(sub,"GET","clinic",null,q("k1"));assert.deepEqual(list.pins,{});
 });
+test("supervising physicians are not asked for a signing PIN",async()=>{
+  await store.commit([row("staff",{id:"sup",clinic:"k1",name:"Sup Doc",role:"Supervisor"})]);
+  const sup={kind:"staff",uid:"u-sup",clinic:"k1",recordId:"sup",role:"Supervisor"};
+  assert.deepEqual(await signPinApi(sup,"GET","status",null,q("k1")),{signer:false});
+  await saveRecords(sup,{upserts:[{coll:"notes",item:{id:"ns",clinic:"k1",patient:"pp",provider:"Sup Doc",status:"Signed",providerSignature:{name:"Sup Doc",at:new Date().toISOString()}}}]});
+});
