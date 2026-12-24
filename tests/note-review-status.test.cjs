@@ -68,6 +68,6 @@ test("automatic co-sign requires explicit opt-in",()=>{
 
 test("signing dialog preserves the selected action",()=>{
  for(const [route,must,expected] of [[false,false,"no"],[true,false,"yes"],[false,true,"yes"]]){
- let result, calls=0;const h={canEdit:()=>true,noteDraft:{id:"n",provider:"Test"},captured:()=>{},scoped:()=>[],locked:()=>false,validateSign:()=>null,signWarnings:()=>[],providerRequiresCosign:()=>must,routeForNote:()=>{calls++;return {supervisorName:"Test supervisor"}},modal:(...args)=>result=args,callout:()=>"",esc:String,hid:(k,v)=>k+"="+v};vm.createContext(h);h.signPinBlock=()=>"";vm.runInContext(func("prepareSignModal"),h);h.prepareSignModal(route,null);assert.ok(result[1].includes("route="+expected));assert.equal(calls,expected==="yes"?1:0);assert.equal(result[3],expected==="yes"?"Sign, lock & route":"Sign & lock");
+ let result, calls=0;const h={canEdit:()=>true,noteDraft:{id:"n",provider:"Test"},captured:()=>{},scoped:()=>[],locked:()=>false,validateSign:()=>null,signWarnings:()=>[],providerRequiresCosign:()=>must,routeForNote:()=>{calls++;return {supervisorName:"Test supervisor"}},modal:(...args)=>result=args,callout:()=>"",esc:String,hid:(k,v)=>k+"="+v};vm.createContext(h);h.signPinBlock=()=>"";h.noteScrubFindings=()=>[];h.scrubBlock=()=>"";vm.runInContext("var signScrub=[];",h);vm.runInContext(func("prepareSignModal"),h);h.prepareSignModal(route,null);assert.ok(result[1].includes("route="+expected));assert.equal(calls,expected==="yes"?1:0);assert.equal(result[3],expected==="yes"?"Sign, lock & route":"Sign & lock");
  }
 });
