@@ -76,7 +76,7 @@
       ["r", "violence", "Aggression/violence", L("Denied|Reported|Unknown")],
       ["t", "violenceD", "Aggression or violence details"]] },
     { id: "mfs", part: "S", h: "Medical, family and social history", items: [
-      ["c", "medhx", "Medical history", L("Hypertension|Diabetes|Dyslipidemia|Cardiovascular disease|Arrhythmia|Thyroid disorder|Obesity|OSA|Asthma/COPD|Seizures|TBI|Migraine|Chronic pain|Renal disease|Hepatic disease|Neurological disorder|GI disorder|Cancer|None reported|Other")],
+      ["c", "medhx", "Medical history", L("Hypertension|Diabetes|Dyslipidemia|Cardiovascular disease|Arrhythmia|Thyroid disorder|Obesity|OSA|Asthma/COPD|Seizures|TBI|Migraine|Chronic pain|Renal disease|Hepatic disease|Neurological disorder|GI disorder|Cancer|HIV|Hepatitis|STDs|None reported|Other")],
       ["t", "medhxD", "Other medical history"],
       ["t", "surg", "Surgical history"],
       ["t", "pcp", "Primary care provider"],
@@ -935,7 +935,7 @@
       ["c", "gi", "Gastrointestinal", L("GERD|Peptic ulcer|IBS|IBD|Chronic liver disease|MASLD|Gallbladder disease|Pancreatitis")],
       ["c", "renal", "Renal/GU", L("CKD|Nephrolithiasis|Recurrent UTI|BPH|Incontinence")],
       ["c", "neuro", "Neurological/musculoskeletal", L("Migraine|Seizures|Neuropathy|Osteoarthritis|Rheumatoid arthritis|Osteoporosis|Chronic pain|Back pain")],
-      ["c", "psyo", "Psychiatric/other", L("Depression|Anxiety|Bipolar disorder|ADHD|PTSD|Substance use disorder|Cancer|Anemia|Autoimmune disorder|Immunodeficiency|Chronic infection|No significant history reported")],
+      ["c", "psyo", "Psychiatric/other", L("Depression|Anxiety|Bipolar disorder|ADHD|PTSD|Substance use disorder|Cancer|Anemia|Autoimmune disorder|Immunodeficiency|Chronic infection|HIV|Hepatitis|STDs|No significant history reported")],
       ["t", "pmhD", "Additional diagnoses"]] },
     { id: "surg", part: "S", h: "Surgical and hospitalization history", items: [
       ["c", "surg", "Surgical history", L("None reported|Appendectomy|Cholecystectomy|Hysterectomy|Cesarean section|Bariatric surgery|Orthopedic surgery|Cardiac procedure|Other")],
