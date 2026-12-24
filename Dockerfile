@@ -2,6 +2,8 @@ FROM node:24-alpine
 
 WORKDIR /app
 ENV NODE_ENV=production
+# curl (with SFTP) uploads Tennessee CSMD reports.
+RUN apk add --no-cache curl
 COPY --chown=node:node server.mjs ./
 COPY --chown=node:node lib/ ./lib/
 COPY --chown=node:node dist/ ./dist/

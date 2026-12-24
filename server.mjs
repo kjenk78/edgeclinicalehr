@@ -15,6 +15,7 @@ import { migrationSourceApi } from "./lib/migration-source.mjs";
 import { csmdApi } from "./lib/csmd.mjs";
 import { csmdQueryApi } from "./lib/csmd-query.mjs";
 import { csmdSiteApi } from "./lib/csmd-site.mjs";
+import { csmdReportApi, runCsmdDaily } from "./lib/csmd-report.mjs";
 import { clinicIdentifiersApi } from "./lib/clinic-identifiers.mjs";
 import { bulkApi } from "./lib/bulk-inventory.mjs";
 import { inventoryCostApi } from "./lib/inventory-acquisition-cost.mjs";
@@ -142,6 +143,11 @@ async function handleApi(req, path) {
     if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
     return runTelehealthReminders(automaticTelehealthOptions());
   }
+  if (path === "/api/csmd-report/run" && req.method === "POST") {
+    const key = process.env.PACKET_CRON_KEY || "";
+    if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
+    return runCsmdDaily();
+  }
   if (path === "/api/sms/reminders/run" && req.method === "POST") {
     const key = process.env.PACKET_CRON_KEY || "";
     if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
@@ -177,6 +183,7 @@ async function handleApi(req, path) {
   if (path === "/api/inventory-cost" && ["GET","POST"].includes(req.method)) return inventoryCostApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,8192):null);
   if (path.startsWith("/api/inventory-audit/") && ["GET","POST"].includes(req.method)) return inventoryApi(me,req.method,path.slice("/api/inventory-audit/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,8192):null);
   if (path.startsWith("/api/bulk-inventory/") && ["GET","POST"].includes(req.method)) return bulkApi(me,req.method,path.slice("/api/bulk-inventory/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,32768):null);
+  if (path.startsWith("/api/csmd-report/") && ["GET","POST"].includes(req.method)) return csmdReportApi(me,req.method,path.slice("/api/csmd-report/".length),req.method==="POST"?await readBody(req,4096):null,new URL(req.url,"http://x").searchParams);
   if (path.startsWith("/api/csmd-query/")) return csmdQueryApi(me,req.method,path.slice("/api/csmd-query/".length),req.method==="POST"?await readBody(req,2048):null);
   if (path.startsWith("/api/csmd/") && ["GET","POST"].includes(req.method)) return csmdApi(me,req.method,path.slice("/api/csmd/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
   if (path.startsWith("/api/scans/") && ["GET","POST"].includes(req.method)) return scanApi(me,req.method,path.slice("/api/scans/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,850000):null);
