@@ -1,0 +1,304 @@
+{
+  "version": 1,
+  "status": "engineering-inventory-not-an-export-policy",
+  "records": {
+    "patients": {
+      "classification": "candidate",
+      "review": "Patient chart including demographics, histories, medications, allergies, vitals, screenings and attachments."
+    },
+    "appointments": {
+      "classification": "candidate",
+      "review": "Patient-specific scheduled visits, statuses and check-in."
+    },
+    "notes": {
+      "classification": "candidate",
+      "review": "Clinical notes, signed snapshots, addenda and review."
+    },
+    "claims": {
+      "classification": "candidate",
+      "review": "Claims and associated patient billing."
+    },
+    "reminders": {
+      "classification": "candidate",
+      "review": "Patient-specific clinical/administrative reminders."
+    },
+    "orders": {
+      "classification": "candidate",
+      "review": "Diagnostic orders, results, review and release."
+    },
+    "patientCharges": {
+      "classification": "candidate",
+      "review": "Patient account charges and voids."
+    },
+    "patientPayments": {
+      "classification": "candidate",
+      "review": "Receipts, reversals and payment history."
+    },
+    "financeDocs": {
+      "classification": "candidate",
+      "review": "Patient-specific financial documents."
+    },
+    "dispenses": {
+      "classification": "candidate",
+      "review": "Dispensing and administration-linked records."
+    },
+    "tasks": {
+      "classification": "candidate",
+      "review": "Patient-related tasks (separate from nonpatient tasks)."
+    },
+    "threads": {
+      "classification": "candidate",
+      "review": "Patient/office clinical and administrative messages."
+    },
+    "rxOrders": {
+      "classification": "candidate",
+      "review": "Medication orders and status history."
+    },
+    "officeRequests": {
+      "classification": "candidate",
+      "review": "Refill and other patient-related office requests."
+    },
+    "portalSummaries": {
+      "classification": "candidate",
+      "review": "Released patient-facing summaries."
+    },
+    "portalFinanceReleases": {
+      "classification": "candidate",
+      "review": "Patient finance document release history."
+    },
+    "patientCredits": {
+      "classification": "candidate",
+      "review": "Patient credit and reversal history."
+    },
+    "recordReleases": {
+      "classification": "candidate",
+      "review": "Patient record exchange and release history."
+    },
+    "signRequests": {
+      "classification": "candidate",
+      "review": "Patient consent and signature requests; filter tokens if present."
+    },
+    "signedForms": {
+      "classification": "candidate",
+      "review": "Patient signed data and consent forms."
+    },
+    "noteArchive": {
+      "classification": "candidate",
+      "review": "Deleted/archived note records requiring retention and export review."
+    },
+    "nurseNotes": {
+      "classification": "candidate",
+      "review": "Nursing notes."
+    },
+    "smsLog": {
+      "classification": "candidate",
+      "review": "Patient-specific communication record and delivery metadata."
+    },
+    "migrationArchives": {
+      "classification": "candidate",
+      "review": "Imported data retained from prior system; may have multiple patients, requires supervised patient attribution."
+    },
+    "clinics": {
+      "classification": "relationship-review",
+      "review": "Reference clinic identity and location linked to patient records; not unrelated configuration."
+    },
+    "staff": {
+      "classification": "relationship-review",
+      "review": "Referenced staff/provider identities; exclude unrelated staff records."
+    },
+    "audit": {
+      "classification": "relationship-review",
+      "review": "Review relationship and DRS status of patient-related audit events; do not expose unrelated activity."
+    },
+    "stockItems": {
+      "classification": "relationship-review",
+      "review": "Reference product identifiers for linked dispensing."
+    },
+    "stockLots": {
+      "classification": "relationship-review",
+      "review": "Reference lot identifiers for linked dispensing."
+    },
+    "stockMoves": {
+      "classification": "relationship-review",
+      "review": "Review patient-linked inventory events against dispensing records separately."
+    },
+    "providerCredentials": {
+      "classification": "relationship-review",
+      "review": "Provider identity references only where required; not unrelated private credentials."
+    },
+    "formTemplates": {
+      "classification": "relationship-review",
+      "review": "Use linked version where needed to interpret patient forms."
+    },
+    "templates": {
+      "classification": "relationship-review",
+      "review": "Use linked version where needed to interpret patient data."
+    },
+    "stockCounts": {
+      "classification": "relationship-review",
+      "review": "Inventory records; evaluate any patient link before excluding."
+    },
+    "payers": {
+      "classification": "relationship-review",
+      "review": "Reference patient-associated payer metadata where required."
+    },
+    "billingProfiles": {
+      "classification": "relationship-review",
+      "review": "Patient-associated billing references only; configuration and credentials must be separated."
+    }
+  },
+  "serverStores": {
+    "screeningSubmissions": {
+      "classification": "candidate",
+      "review": "Immutable linked questionnaire responses, not just copied chart entries."
+    },
+    "scanFiles": {
+      "classification": "candidate",
+      "review": "Stored scan bytes; include only verified patient-associated attachments."
+    },
+    "scanIndex": {
+      "classification": "candidate",
+      "review": "Scan index/metadata; reconcile with every scan file, including chunks and failures."
+    },
+    "migrationSourceParts": {
+      "classification": "relationship-review",
+      "review": "Raw imported archive chunks can contain multiple patients; require secure attribution before including patient data."
+    },
+    "smsInboundEvents": {
+      "classification": "relationship-review",
+      "review": "Potential patient communications, provider callback data and routing: redact unrelated secrets."
+    },
+    "smsReplyReviews": {
+      "classification": "candidate",
+      "review": "Patient communication review/routing."
+    },
+    "smsDeliveryEvents": {
+      "classification": "relationship-review",
+      "review": "Delivery and communication metadata; verify clinical decision/record use."
+    },
+    "smsSuppressions": {
+      "classification": "relationship-review",
+      "review": "Opt-out and delivery suppression records; review patient associations."
+    },
+    "smsResumes": {
+      "classification": "relationship-review",
+      "review": "Consent/resume events; review patient association."
+    },
+    "smsSendClaims": {
+      "classification": "relationship-review",
+      "review": "Platform sending/deduplication records; review patient link."
+    },
+    "packetReminders": {
+      "classification": "relationship-review",
+      "review": "Patient reminder operations; review as part of communications."
+    },
+    "telehealthReminderAttempts": {
+      "classification": "relationship-review",
+      "review": "Patient appointment-bound reminder status."
+    },
+    "telehealthPilotRooms": {
+      "classification": "relationship-review",
+      "review": "Appointment-related room metadata; separate access secrets."
+    },
+    "telehealthClinicSettings": {
+      "classification": "security-review",
+      "review": "Clinic integration settings; reference only what is necessary, never export secrets."
+    },
+    "telehealthVisitLinks": {
+      "classification": "security-review",
+      "review": "Contains link credentials/verification metadata; exclude credentials, evaluate patient-related nonsecret metadata."
+    },
+    "screeningLinks": {
+      "classification": "security-review",
+      "review": "Screening access links and tokens; exclude credentials, review associated nonsecret history."
+    },
+    "screeningLinkAttempts": {
+      "classification": "security-review",
+      "review": "Access verification/rate limiting events; review separately."
+    },
+    "registrationLinks": {
+      "classification": "security-review",
+      "review": "Registration token and tracking fields; review nonsecret patient information."
+    },
+    "signLinks": {
+      "classification": "security-review",
+      "review": "Patient signature link credentials; never export active/hashed tokens."
+    },
+    "setupLinks": {
+      "classification": "security-review",
+      "review": "Account setup credentials; never export tokens or hashes."
+    },
+    "signPins": {
+      "classification": "security-review",
+      "review": "Clinical signing credential material, not patient content."
+    },
+    "signGrants": {
+      "classification": "security-review",
+      "review": "Signing authorization tokens/grants; exclude secrets."
+    },
+    "signPinAudit": {
+      "classification": "relationship-review",
+      "review": "Signing audit evidence; review patient association and scope."
+    },
+    "users": {
+      "classification": "security-review",
+      "review": "Login identities and profiles; export clinical identity relationships only, never credentials."
+    },
+    "invites": {
+      "classification": "security-review",
+      "review": "Account invitation/security metadata; no credentials or tokens."
+    },
+    "clinicAccess": {
+      "classification": "security-review",
+      "review": "Staff authorization/membership; no cross-clinic access information."
+    },
+    "org": {
+      "classification": "security-review",
+      "review": "Organization-wide settings; not bulk patient data."
+    },
+    "clinicIdentifiers": {
+      "classification": "relationship-review",
+      "review": "Reference clinic identifiers when needed for billing or clinical data."
+    },
+    "billing": {
+      "classification": "relationship-review",
+      "review": "Platform subscription versus patient billing; verify distinction."
+    },
+    "billingEvents": {
+      "classification": "relationship-review",
+      "review": "Platform billing/license events; distinguish from patient financial records."
+    },
+    "bulkPilotEvents": {
+      "classification": "relationship-review",
+      "review": "Inventory preparation events; assess patient linkage."
+    },
+    "inventoryCostEvents": {
+      "classification": "relationship-review",
+      "review": "Confidential inventory acquisition costs; check patient linkage and DRS status."
+    },
+    "inventoryLabelAudit": {
+      "classification": "relationship-review",
+      "review": "Inventory label events; assess patient linkage."
+    },
+    "csmdAudit": {
+      "classification": "relationship-review",
+      "review": "Controlled-substance processing evidence; review jurisdiction restrictions, patient scope and applicable DRS rules."
+    },
+    "csmdCatalog": {
+      "classification": "relationship-review",
+      "review": "Product catalog reference; no unrelated controlled-substance data."
+    },
+    "csmdQueryAudit": {
+      "classification": "relationship-review",
+      "review": "Patient-linked query audit; assess legally applicable inclusion and restrictions."
+    },
+    "csmdReview": {
+      "classification": "relationship-review",
+      "review": "Dispensing report review metadata; assess scoped patient relationship."
+    },
+    "interoperabilityPreviewAudit": {
+      "classification": "relationship-review",
+      "review": "Synthetic-only access audit; cannot establish production EHI completeness."
+    }
+  }
+}
