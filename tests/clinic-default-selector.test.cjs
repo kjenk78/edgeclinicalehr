@@ -61,7 +61,9 @@ test('suspended saved preference falls back to active site; all suspended expose
 test('compact table is admin-only, active sites retain actions; subadministrator card is scoped and read-only',()=>{
  const {ctx,db}=client(),html=ctx.compactClinicSettings();
  assert.match(html,/clinic-compact-table/);assert.doesNotMatch(html,/clinic c1/);assert.match(html,/clinic c2/);assert.match(html,/clinic c3/);
- assert.match(html,/editclinic:c2/);assert.match(html,/NPI/);assert.match(html,/CSMD/);assert.match(html,/telehealthsettings:c2/);assert.match(html,/providerrole:me/);
+ assert.match(html,/editclinic:c2/);assert.match(html,/sitemanage:c2/);assert.match(html,/providerrole:me/);
+ // Clinic identifiers, CSMD and telehealth settings live in each site's Manage site popup.
+ assert.match(workspace,/row\("Clinic identifiers"/);assert.match(workspace,/row\("CSMD tools"/);
  ctx.role='Subadministrator';ctx.assignedLogin={clinic:'c2'};ctx.window.EDGE_REAL={me:{kind:'staff',defaultClinic:'c2'},clinics:[{id:'c2',name:'Fictional clinic c2'}]};
  const card=ctx.clinicCard(db.clinics[1]);assert.match(card,/settings-card/);assert.match(card,/clinic c2/);assert.doesNotMatch(card,/clinic c3|editclinic|CSMD|NPI/);
  assert.doesNotMatch(ctx.clinicSwitcherMarkup(),/clinic c1|clinic c3|Set default clinic/);
