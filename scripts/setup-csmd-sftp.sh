@@ -12,8 +12,8 @@ read -rp "SFTP host [www.tnrxreport.com]: " HOST; HOST=${HOST:-www.tnrxreport.co
 read -rp "SFTP username (from Bamboo Health's email): " SUSER
 [[ "$SUSER" =~ ^[A-Za-z0-9._-]{3,64}$ ]] || { echo "Invalid username. Nothing changed."; exit 1; }
 echo "Reading the server's host key..."
-FP=$(ssh-keyscan -T 15 -t ed25519,ecdsa,rsa "$HOST" 2>/dev/null | ssh-keygen -lf - -E sha256 2>/dev/null | head -1)
-[ -n "$FP" ] || { echo "Couldn't read the SSH host key from $HOST. Nothing changed."; exit 1; }
+FP=$( { ssh-keyscan -T 15 -t ed25519,ecdsa,rsa "$HOST" 2>/dev/null || true; } | { ssh-keygen -lf - -E sha256 2>/dev/null || true; } | head -1)
+[ -n "$FP" ] || { echo "No SFTP server answered at $HOST on port 22. Check the SFTP host in your TNRxReport account (Account > Account Details > SFTP Account). Nothing changed."; exit 1; }
 echo "Host key: $FP"
 read -rp "Use this host key? It should match what Bamboo Health publishes or support confirms. (y/n): " OK
 [[ "$OK" =~ ^[Yy] ]] || { echo "Nothing changed."; exit 1; }
