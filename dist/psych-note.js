@@ -769,6 +769,7 @@
     common(tplId, chart, v, filled);
     if (TEMPLATES[tplId].family !== "psych") {
       delete v.meds; prefillPc(tplId, intake, chart, v, filled);
+      if (intake && intake.hh && !intake.pc) prefillHH(tplId, intake.hh, v, filled);
       if(TEMPLATES[tplId].family==="wm"){
         var reported=v.rosD||"",priorHistory=weightLegacyText({tpl:tplId,v:v},"history");
         // These are intake responses, not a current assessed finding.
@@ -819,7 +820,7 @@
       v.attempts = Y(a.attemptEver) ? "Reported" : a.attemptEver === "No" ? "Denied" : "";
       if (a.attemptWhen) v.attemptsD = a.attemptWhen;
       v.nssi = Y(a.selfHarmEver) ? "Reported" : a.selfHarmEver === "No" ? "Denied" : "";
-      add(v, "medhx", mapList(a.medical, { "High blood pressure": "Hypertension", "Diabetes": "Diabetes", "High cholesterol": "Dyslipidemia", "Heart disease": "Cardiovascular disease", "Abnormal heart rhythm": "Arrhythmia", "Thyroid disorder": "Thyroid disorder", "Asthma or chronic lung disease": "Asthma/COPD", "Sleep apnea": "OSA", "Kidney disease": "Renal disease", "Liver disease": "Hepatic disease", "Seizures or epilepsy": "Seizures", "Traumatic brain injury or concussion": "TBI", "Migraines": "Migraine", "Chronic pain": "Chronic pain", "Gastrointestinal disorder": "GI disorder", "Cancer": "Cancer", "Neurological disorder": "Neurological disorder", "No significant medical history": "None reported", "Stroke": "Other", "Autoimmune disorder": "Other", "Other": "Other" }));
+      add(v, "medhx", mapList(a.medical, { "High blood pressure": "Hypertension", "Diabetes": "Diabetes", "High cholesterol": "Dyslipidemia", "Heart disease": "Cardiovascular disease", "Abnormal heart rhythm": "Arrhythmia", "Thyroid disorder": "Thyroid disorder", "Asthma or chronic lung disease": "Asthma/COPD", "Sleep apnea": "OSA", "Kidney disease": "Renal disease", "Liver disease": "Hepatic disease", "Seizures or epilepsy": "Seizures", "Traumatic brain injury or concussion": "TBI", "Migraines": "Migraine", "Chronic pain": "Chronic pain", "Gastrointestinal disorder": "GI disorder", "Cancer": "Cancer", "Neurological disorder": "Neurological disorder", "HIV": "HIV", "Hepatitis": "Hepatitis", "Sexually transmitted infection (STD)": "STDs", "No significant medical history": "None reported", "Stroke": "Other", "Autoimmune disorder": "Other", "Other": "Other" }));
       if (!v.medhx.length) delete v.medhx;
       var medOther = (a.medical || []).filter(function (x) { return ["Stroke", "Autoimmune disorder"].indexOf(x) >= 0; }).concat(a.medicalOther ? [a.medicalOther] : []);
       if (medOther.length || Y(a.cardiac)) v.medhxD = medOther.join(", ") + (Y(a.cardiac) ? (medOther.length ? "; " : "") + "cardiac history reported on intake" : "");
@@ -1147,6 +1148,33 @@
       ["c", "attest", "Provider attestation", ["I attest that the note reflects the history, examination, assessment and plan actually performed or obtained."]]] }
   ];
 
+  var PMH_SYS = ["cv", "endo", "resp", "gi", "renal", "neuro"];
+  // "None reported" only for systems with nothing else selected.
+  function pmhNone(v, systems) { (systems || PMH_SYS).forEach(function (k) { if (!(v[k] || []).length) v[k] = ["None reported"]; }); }
+  // Weight management health history (intake.hh) -> past medical history.
+  function prefillHH(tplId, h, v, filled) {
+    if (/fu$/.test(tplId) || !h) return;
+    var clarify = [], notes = [];
+    var H = { "High blood pressure": ["cv", "Hypertension"], "High cholesterol": ["cv", "Hyperlipidemia"], "Heart attack / coronary artery disease": ["cv", "CAD"], "Heart failure / cardiomyopathy": ["cv", "Heart failure"], "Irregular heartbeat / arrhythmia": ["cv", "Arrhythmia"], "Stroke / TIA (mini-stroke)": ["cv", "Stroke/TIA"], "Blood clots (DVT or PE)": ["cv", "VTE"] };
+    var M = { "Sleep apnea": ["resp", "OSA"], "Kidney disease": ["renal", "CKD"], "Liver disease / hepatitis": ["gi", "Chronic liver disease"], "Pancreatitis": ["gi", "Pancreatitis"], "Gallbladder disease": ["gi", "Gallbladder disease"], "Seizures / epilepsy": ["neuro", "Seizures"], "Cancer (other than thyroid)": ["psyo", "Cancer"], "HIV": ["psyo", "HIV"], "Sexually transmitted infection (STD)": ["psyo", "STDs"] };
+    var C = { "Heart valve disease / heart murmur": "heart valve disease / murmur", "Pacemaker / defibrillator / heart surgery": "pacemaker, defibrillator or heart surgery", "Diabetes / prediabetes": "diabetes or prediabetes (clarify type)", "Thyroid disorder (non-cancer)": "thyroid disorder (clarify type)", "Asthma / COPD": "asthma or COPD (clarify which)", "Gastroparesis (slow stomach emptying)": "gastroparesis", "Acid reflux / chronic digestive problems": "acid reflux or chronic digestive problems (clarify)" };
+    var P = { "Depression": "Depression", "Anxiety / panic disorder": "Anxiety", "ADHD": "ADHD", "Bipolar disorder": "Bipolar disorder", "PTSD / trauma-related disorder": "PTSD", "Substance use disorder": "Substance use disorder" };
+    var heart = h.heart || [], med = h.medical || [], mental = h.mental || [];
+    heart.forEach(function (x) { if (H[x]) add(v, H[x][0], [H[x][1]]); else if (C[x]) clarify.push(C[x]); });
+    med.forEach(function (x) { if (M[x]) add(v, M[x][0], [M[x][1]]); else if (C[x]) clarify.push(C[x]); });
+    if (med.indexOf("Liver disease / hepatitis") >= 0) clarify.push("liver disease / hepatitis (clarify whether hepatitis)");
+    mental.forEach(function (x) { if (P[x]) add(v, "psyo", [P[x]]); else if (["OCD", "Psychosis / schizophrenia", "Eating disorder", "Psychiatric hospitalization", "Other mental health condition"].indexOf(x) >= 0) clarify.push(x.toLowerCase()); });
+    if (heart.indexOf("None known / no history") >= 0) pmhNone(v, ["cv"]);
+    if (med.indexOf("None known / no history") >= 0) pmhNone(v, ["endo", "resp", "gi", "renal", "neuro"]);
+    if (heart.indexOf("None known / no history") >= 0 && med.indexOf("None known / no history") >= 0 && (!mental.length || mental.indexOf("None known / no history") >= 0) && !(v.psyo || []).length) v.psyo = ["No significant history reported"];
+    if (heart.indexOf("Unsure") >= 0) notes.push("unsure about heart history");
+    if (med.indexOf("Unsure") >= 0) notes.push("unsure about other medical history");
+    if (h.heartOther) notes.push("other heart condition: " + h.heartOther);
+    if (h.medicalOther) notes.push("other: " + h.medicalOther);
+    var d = [clarify.length && "Patient reported: " + clarify.join(", "), notes.length && notes.join("; ")].filter(Boolean);
+    if (d.length && !v.pmhD) v.pmhD = d.join(". ") + " (intake)";
+    if (heart.length || med.length || mental.length) filled.push("past medical history from the health history");
+  }
   function prefillPc(tplId, intake, chart, v, filled) {
     var a = intake && intake.pc, mp = function (list, table) { return mapList(list, table); };
     if (/fu$/.test(tplId) || !a) return;
@@ -1163,9 +1191,10 @@
       "Type 1 diabetes": ["endo", "Type 1 diabetes"], "Type 2 diabetes": ["endo", "Type 2 diabetes"], "Prediabetes": ["endo", "Prediabetes"], "Obesity": ["endo", "Obesity"], "PCOS": ["endo", "PCOS"],
       "Asthma": ["resp", "Asthma"], "COPD": ["resp", "COPD"], "Sleep apnea": ["resp", "OSA"], "Acid reflux": ["gi", "GERD"], "Liver disease": ["gi", "Chronic liver disease"], "Kidney disease": ["renal", "CKD"], "Kidney stones": ["renal", "Nephrolithiasis"],
       "Migraine": ["neuro", "Migraine"], "Seizures": ["neuro", "Seizures"], "Osteoporosis": ["neuro", "Osteoporosis"], "Chronic pain": ["neuro", "Chronic pain"],
-      "Depression": ["psyo", "Depression"], "Anxiety": ["psyo", "Anxiety"], "Bipolar disorder": ["psyo", "Bipolar disorder"], "ADHD": ["psyo", "ADHD"], "PTSD": ["psyo", "PTSD"], "Substance use disorder": ["psyo", "Substance use disorder"], "Cancer": ["psyo", "Cancer"], "Anemia": ["psyo", "Anemia"], "Autoimmune disease": ["psyo", "Autoimmune disorder"], "None known": ["psyo", "No significant history reported"] };
+      "Depression": ["psyo", "Depression"], "Anxiety": ["psyo", "Anxiety"], "Bipolar disorder": ["psyo", "Bipolar disorder"], "ADHD": ["psyo", "ADHD"], "PTSD": ["psyo", "PTSD"], "Substance use disorder": ["psyo", "Substance use disorder"], "Cancer": ["psyo", "Cancer"], "Anemia": ["psyo", "Anemia"], "Autoimmune disease": ["psyo", "Autoimmune disorder"], "HIV": ["psyo", "HIV"], "Hepatitis": ["psyo", "Hepatitis"], "Sexually transmitted infection (STD)": ["psyo", "STDs"], "None known": ["psyo", "No significant history reported"] };
     var clarify = [];
     (a.medical || []).forEach(function (x) { var m = M[x]; if (m) add(v, m[0], [m[1]]); else clarify.push(x); });
+    if ((a.medical || []).indexOf("None known") >= 0) pmhNone(v);
     var pmhD = [clarify.length && "Patient reported: " + clarify.join(", ") + " (clarify type)", a.medicalOther].filter(Boolean); if (pmhD.length) v.pmhD = pmhD.join(". ");
     if ((a.surgeries || []).length) { var sg = {}; a.surgeries.slice(0, 4).forEach(function (s, i) { sg[i + "_0"] = s.what; if (s.date) sg[i + "_1"] = s.date; if (s.reason) sg[i + "_2"] = s.reason; }); v.surgT = sg; }
     if (a.pharmacy) v.pharmacy = a.pharmacy;

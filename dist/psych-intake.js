@@ -40,7 +40,7 @@
     feelSafe: ["Yes", "No", "Unsure"],
     medStatus: ["I take medications or supplements (list below)", "No current medications", "Unsure"],
     allergyStatus: ["No known allergies", "Yes \u2014 I have allergies (list below)"],
-    medical: ["High blood pressure", "Heart disease", "Abnormal heart rhythm", "Diabetes", "Thyroid disorder", "High cholesterol", "Asthma or chronic lung disease", "Sleep apnea", "Kidney disease", "Liver disease", "Seizures or epilepsy", "Traumatic brain injury or concussion", "Stroke", "Migraines", "Chronic pain", "Gastrointestinal disorder", "Autoimmune disorder", "Cancer", "Neurological disorder", "Other", "No significant medical history"],
+    medical: ["High blood pressure", "Heart disease", "Abnormal heart rhythm", "Diabetes", "Thyroid disorder", "High cholesterol", "Asthma or chronic lung disease", "Sleep apnea", "Kidney disease", "Liver disease", "Seizures or epilepsy", "Traumatic brain injury or concussion", "Stroke", "Migraines", "Chronic pain", "Gastrointestinal disorder", "Autoimmune disorder", "Cancer", "Neurological disorder", "HIV", "Hepatitis", "Sexually transmitted infection (STD)", "Other", "No significant medical history"],
     repro: [["pregnant", "Are you currently pregnant?"], ["breastfeeding", "Are you currently breastfeeding?"], ["planPregnancy", "Are you planning to become pregnant?"], ["contraception", "Are you currently using contraception?"], ["perinatal", "Have you experienced psychiatric symptoms during or after pregnancy?"]],
     family: ["Depression", "Anxiety", "Bipolar disorder", "ADHD", "Schizophrenia or psychosis", "Substance use disorder", "Suicide attempt or death by suicide", "Dementia", "Sudden or unexplained cardiac death"],
     familyCols: ["Yes", "No", "Unknown"],
