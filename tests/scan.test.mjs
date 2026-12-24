@@ -53,3 +53,18 @@ test("confirmation, content and size checks",async()=>{
 test("concurrent retries are idempotent",async()=>{
  const b=upload(),r=await Promise.all([run(front,b),run(front,b)]);assert.equal(r[0].doc.id,r[1].doc.id);assert.equal((await list(front)).docs.filter(d=>d.id===b.id).length,1);
 });
+test("administrators and own-clinic subadministrators delete scans with a reason; file gone, tombstone kept, not restorable",async()=>{
+  const sub={kind:"staff",uid:"test-sub",role:"Subadministrator",clinic:"c1"},sub2={kind:"staff",uid:"test-sub2",role:"Subadministrator",clinic:"c2"};
+  const b=upload({category:"Insurance Card"});await run(front,b);
+  const del=(me,body)=>scanApi(me,"POST","delete",new URLSearchParams(),{clinic:"c1",patient:"p1",...body});
+  await assert.rejects(del(nurse,{id:b.id,reason:"wrong patient"}),{status:403});
+  await assert.rejects(del(sub2,{id:b.id,reason:"wrong patient"}),{status:403});
+  await assert.rejects(del(sub,{id:b.id,reason:""}),{status:400});
+  const r=await del(sub,{id:b.id,reason:"Filed to wrong patient"});assert.equal(r.deleted,true);
+  assert.ok(!(await list(nurse)).docs.some(d=>d.id===b.id));
+  await assert.rejects(scanApi(nurse,"GET","file",query("c1","p1",b.id),null),{status:404});
+  assert.equal(await store.get("scanFiles",b.id),null);
+  const tomb=await store.get("scanIndex",b.id);assert.equal(tomb.deleteReason,"Filed to wrong patient");
+  const again=await scanApi(admin,"POST","restore",new URLSearchParams(),{doc:{id:b.id,clinic:"c1",patient:"p1",category:"Insurance Card",type:"image/png",data:png}});assert.equal(again.skipped,true);
+  const b2=upload();await run(front,b2);assert.equal((await del(admin,{id:b2.id,reason:"Duplicate"})).deleted,true);
+});
