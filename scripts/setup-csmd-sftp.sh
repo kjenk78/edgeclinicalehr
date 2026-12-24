@@ -17,14 +17,17 @@ FP=$( { ssh-keyscan -T 15 -t ed25519,ecdsa,rsa "$HOST" 2>/dev/null || true; } | 
 echo "Host key: $FP"
 read -rp "Use this host key? It should match what Bamboo Health publishes or support confirms. (y/n): " OK
 [[ "$OK" =~ ^[Yy] ]] || { echo "Nothing changed."; exit 1; }
-KEY=$(echo "$FP" | sed -E 's/.*SHA256:([A-Za-z0-9+\/]+).*/\1/'); [ $(( ${#KEY} % 4 )) -eq 3 ] && KEY="$KEY="
+# Pin the MD5 form of the same key: curl accepts it with either SSH library (libssh or libssh2).
+KT=$(echo "$FP" | sed -E 's/.*\(([A-Z0-9]+)\)$/\1/' | tr 'A-Z' 'a-z')
+KEY=$( { ssh-keyscan -T 15 -t "$KT" "$HOST" 2>/dev/null || true; } | { ssh-keygen -lf - -E md5 2>/dev/null || true; } | head -1 | sed -E 's/.*MD5:([0-9a-f:]+).*/\1/' | tr -d ':')
+[[ "$KEY" =~ ^[0-9a-f]{32}$ ]] || { echo "Couldn't read the server key fingerprint. Nothing changed."; exit 1; }
 read -rp "Upload folder (full path from Bamboo, or Enter for the home directory): " DIR; DIR=${DIR:-/}
 [[ "$DIR" =~ ^/?[A-Za-z0-9._/-]*$ ]] || { echo "Invalid folder. Nothing changed."; exit 1; }
 [[ "$DIR" == /* ]] || DIR="/$DIR"; [[ "$DIR" == */ ]] || DIR="$DIR/"
 read -rsp "Paste the SFTP password (hidden), then press Enter: " PW; echo
 trap 'unset PW' EXIT
 CONF=$(mktemp); chmod 600 "$CONF"; printf 'user = "%s:%s"\n' "$SUSER" "$(printf %s "$PW" | sed 's/["\\]/\\&/g')" > "$CONF"
-if ! curl -sS --fail --connect-timeout 20 --max-time 60 --hostpubsha256 "$KEY" -K "$CONF" "sftp://$HOST$DIR" -o /tmp/csmd-list.txt 2>/tmp/csmd-err.txt; then
+if ! curl -sS --fail --connect-timeout 20 --max-time 60 --hostpubmd5 "$KEY" -K "$CONF" "sftp://$HOST$DIR" -o /tmp/csmd-list.txt 2>/tmp/csmd-err.txt; then
   rm -f "$CONF"; echo "SFTP login failed: $(head -c 300 /tmp/csmd-err.txt). Nothing changed."; rm -f /tmp/csmd-err.txt /tmp/csmd-list.txt; exit 1; fi
 rm -f "$CONF" /tmp/csmd-err.txt; echo "SFTP login worked and the upload folder is reachable ($(wc -l < /tmp/csmd-list.txt) entries)."; rm -f /tmp/csmd-list.txt
 gcloud secrets describe "$SECRET" --project "$P" >/dev/null 2>&1 || gcloud secrets create "$SECRET" --project "$P" --replication-policy automatic >/dev/null
