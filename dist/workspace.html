@@ -240,6 +240,16 @@ tr.row-inactive td{color:var(--muted)}
 .wm-mk{cursor:pointer}.wm-mk circle{fill:#f0997b;stroke:#712b13;stroke-width:1}.wm-mk.sel circle{fill:#d85a30}.wm-mk text{fill:#4a1b0c;font-size:11px;font-weight:600}
 .wm-entry{display:flex;max-width:100%;gap:3px}.wm-entry [data-wsel]{min-width:0;white-space:normal;overflow-wrap:anywhere}.wm-entry [data-wremove]{flex-shrink:0}@media print{#wmRoot,[data-wremove]{display:none!important}}.wm-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.wm-photo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}.wm-photo-img{max-width:100%;max-height:320px;border-radius:8px;margin-top:8px;display:block}
 .wm-out{margin-top:14px;padding-top:10px;border-top:1px solid #e3e8ee}.wm-out pre{white-space:pre-wrap;font-size:13px;margin:6px 0 0;font-family:inherit}
+@media print{
+.doc-wound-map .wm-svg{border:1px solid #777;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.doc-wound-map .wm-art [data-side],.doc-wound-map .wm-art [data-part]{fill:white!important;stroke:#222!important}
+.doc-wound-map .wm-art [data-side] path:not([data-part]){stroke:#555!important;opacity:1!important}
+.doc-wound-map .wm-shade{display:none}
+.doc-wound-map .wm-lbl{fill:black;stroke:none;font-weight:600}
+.doc-wound-map .wm-mk circle{fill:white;stroke:black;stroke-width:1.8}
+.doc-wound-map .wm-mk text{fill:black;font-weight:800}
+.doc-wound-map .wm-mk{cursor:default}
+}
 .doc-wound-map{margin-top:18px;break-inside:avoid}.wm-doc-pics{display:flex;gap:12px;flex-wrap:wrap}.wm-doc-pics .wm-svg{width:230px;border:1px solid #e3e8ee;border-radius:8px}
 </style><style>.rm-section{margin-top:14px;min-width:0}.rm-section>.composer-title{margin-bottom:8px}.rm-section .rm-drawer{margin:7px 0}.rm-drawer>summary .screen-alert{margin-left:auto;font-size:12px}.rm-drawer>summary>.muted{margin-left:auto;font-size:12px}.rm-body{display:grid;gap:10px;padding:10px 13px 13px;min-width:0}.rm-body .screening-tools-block{display:grid;gap:8px;min-width:0}.rm-body .screening-tools-block p{margin:0}.rm-body .screen-result{margin:2px 0}.rm-manual{border:1px solid #d7e1e7;background:#fff;border-radius:8px;min-width:0}.rm-manual>summary{padding:9px 12px;font-weight:600;font-size:13px;cursor:pointer;color:#33454f}.rm-manual>.rm-body{padding-top:2px}.rm-body .psy-grid-wrap{overflow-x:auto;min-width:0}.rm-body .psy-grid{min-width:390px}.rm-body .psy-grid input{min-width:70px}.rm-body .psy-grid th{white-space:normal}.rm-body [data-rm-lab-row][hidden]{display:none}.rm-body [data-rm-lab-choose]{width:100%}@media(max-width:640px){.rm-drawer>summary{flex-wrap:wrap}.rm-drawer>summary>.muted,.rm-drawer>summary .screen-alert{margin-left:0}.rm-body{padding:8px}}</style></head><body><div id="app"></div><div id="modal-root"></div><div id="print-root" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div><script src="/psych-intake.js"></script><script src="/pc-intake.js"></script><script src="/psych-note.js"></script><script src="/health-history.js"></script><script src="/wl-followup.js"></script><script>
 // ---- Weight-loss visit: progress, GLP-1 / phentermine dose steps, side effects, safety ----
@@ -3146,13 +3156,13 @@ function limbDrawing(view){
  const panel=(side,mirror,offset)=>{
  let parts='<g transform="translate('+(offset+(mirror?130:0))+' 0) scale('+(mirror?-1:1)+' 1)" data-side="'+side+'" style="fill:'+skin+';stroke:'+edge+';stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round">'+
  '<path data-part="base" d="'+outline+'"/>';
- parts+='<path style="pointer-events:none;fill:#b36947;opacity:.14;stroke:none" d="'+(foot?'M106 96 Q91 124 94 183 T83 257 Q107 244 101 197 Q99 159 106 96':'M113 139 Q103 195 85 215 L91 248 L97 247 Q94 227 104 211 Q116 183 113 139')+'"/>';
+ parts+='<path class="wm-shade" style="pointer-events:none;fill:#b36947;opacity:.14;stroke:none" d="'+(foot?'M106 96 Q91 124 94 183 T83 257 Q107 244 101 197 Q99 159 106 96':'M113 139 Q103 195 85 215 L91 248 L97 247 Q94 227 104 211 Q116 183 113 139')+'"/>';
  parts+=line(foot?(dorsal?'M28 79 Q47 141 60 199 M55 78 L68 193 M77 84 L78 186 M96 99 Q87 137 89 174 M51 225 Q71 217 95 226':'M22 93 Q47 73 99 100 M25 108 Q55 88 94 107 M36 131 Q73 149 55 196 M48 219 Q73 199 97 222 M45 230 Q73 211 98 233'):(dorsal?'M49 129 Q59 185 62 219 M69 126 L74 218 M91 130 L85 216 M106 145 Q104 174 94 202 M50 231 Q72 236 97 230':'M39 160 Q75 167 63 216 M46 149 Q84 165 110 149 M57 138 Q75 150 102 142 M37 180 Q47 190 49 209 M54 230 Q73 235 94 229 M54 237 Q71 242 93 236'));
  digits.forEach(([x,y,r,h,a],i)=>{
  // An open base blends each digit into the hand or foot.
  const d='M'+(-r)+' '+h+' Q'+(-r*.86)+' '+h*.65+' '+(-r)+' '+h*.48+' L'+(-r*.91)+' '+r+' C'+(-r*.84)+' '+(-r*.31)+' '+r*.84+' '+(-r*.31)+' '+r*.91+' '+r+' L'+r+' '+h*.48+' Q'+r*.86+' '+h*.7+' '+r+' '+h;
  parts+='<g transform="translate('+x+' '+y+') rotate('+a+')"><path data-part="'+i+'" d="'+d+'"/>';
- parts+='<path style="pointer-events:none;fill:#b57451;stroke:none;opacity:.14" d="M'+(-r*.78)+' '+r+' Q'+(-r*.89)+' '+h*.55+' '+(-r*.74)+' '+h+' Q'+(-r*.4)+' '+h*.85+' '+(-r*.53)+' '+r+'Z"/>';
+ parts+='<path class="wm-shade" style="pointer-events:none;fill:#b57451;stroke:none;opacity:.14" d="M'+(-r*.78)+' '+r+' Q'+(-r*.89)+' '+h*.55+' '+(-r*.74)+' '+h+' Q'+(-r*.4)+' '+h*.85+' '+(-r*.53)+' '+r+'Z"/>';
  if(dorsal)parts+='<rect data-part="n'+i+'" x="'+(-r*.64)+'" y="'+r*.39+'" width="'+r*1.28+'" height="'+Math.min(1.32*r,h*.39)+'" rx="'+r*.36+'" style="fill:#fff1df;stroke:#bd8972;stroke-width:.8"/>';
  const crease=t=>line('M'+(-r*.65)+' '+t+' q'+r*.65+' 3 '+r*1.3+' 0');
  parts+=crease(h*((foot||i===0) ? .53 : .36));
