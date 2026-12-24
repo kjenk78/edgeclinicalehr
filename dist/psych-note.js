@@ -585,6 +585,18 @@
   }
 
   // ---------- Rendering (inside the encounter composer form) ----------
+  // Orientation detail for "Alert/oriented" (person, place, time, situation). Stored as <key>_ao.
+  var AO = ["Person", "Place", "Time", "Situation"];
+  function aoHtml(k, v) {
+    var sel = Array.isArray(v[k + "_ao"]) ? v[k + "_ao"] : [];
+    return '<span class="psy-ao" role="group" aria-label="Oriented to"><span class="psy-ao-lab">Oriented to:</span>' + AO.map(function (o) { return '<label class="psy-opt"><input type="checkbox" name="psyao_' + k + '" value="' + o + '"' + (sel.indexOf(o) >= 0 ? " checked" : "") + '><span>' + o + '</span></label>'; }).join("") + '</span>';
+  }
+  function aoText(parts, ao) {
+    ao = AO.filter(function (o) { return (ao || []).indexOf(o) >= 0; });
+    var i = parts.indexOf("Alert/oriented");
+    if (i < 0 || !ao.length) return parts;
+    parts = parts.slice(); parts[i] = "Alert and oriented x" + ao.length + " (" + ao.join(", ").toLowerCase() + ")"; return parts;
+  }
   function itemHtml(it, v, opts) {
     opts = opts || {};
     var t = it[0], k = it[1], label = it[2], val = v[k];
@@ -596,7 +608,7 @@
       var sel = t === "c" ? (Array.isArray(val) ? val : []) : [val];
       var options = it[4] === "preserve-legacy" ? it[3].concat(sel.filter(function (o) {return o && it[3].indexOf(o) < 0;})) : it[3];
       return '<div class="psy-row"><span class="psy-lab">' + esc(label) + '</span><div class="psy-opts">' + options.map(function (o) {
-        return '<label class="psy-opt"><input type="' + (t === "c" ? "checkbox" : "radio") + '" name="psy_' + k + '" value="' + esc(o) + '"' + (sel.indexOf(o) >= 0 ? " checked" : "") + (t === "r" ? ' data-psy-radio="1"' : "") + '><span>' + esc(o) + (it[4] === "preserve-legacy" && it[3].indexOf(o) < 0 ? ' <small>(previous selection)</small>' : '') + '</span></label>';
+        return '<label class="psy-opt"><input type="' + (t === "c" ? "checkbox" : "radio") + '" name="psy_' + k + '" value="' + esc(o) + '"' + (sel.indexOf(o) >= 0 ? " checked" : "") + (t === "r" ? ' data-psy-radio="1"' : "") + '><span>' + esc(o) + (it[4] === "preserve-legacy" && it[3].indexOf(o) < 0 ? ' <small>(previous selection)</small>' : '') + '</span></label>' + (k === "pNeuro" && o === "Alert/oriented" ? aoHtml(k, v) : "");
       }).join("") + (k === "pSkin" && typeof window !== "undefined" && typeof window.PN_SKIN_EXTRA === "function" ? window.PN_SKIN_EXTRA() : "") + (k === "attest" ? "" : '<input class="psy-other" name="psyx_' + k + '" value="' + esc(v[k + "_x"] || "") + '" maxlength="500" placeholder="Other / details (optional)" aria-label="' + esc(label) + ' — other or details">') + '</div></div>';
     }
     if (t === "g") {
@@ -673,6 +685,7 @@
         if (t === "c" || t === "r") { var ox = form.querySelector('[name="psyx_' + k + '"]'); if (ox) v[k + "_x"] = ox.value; }
         if (k === "action" && !form.querySelector('[name="psy_action"]')) return;
         if (t === "c") v[k] = Array.prototype.map.call(form.querySelectorAll('[name="psy_' + k + '"]:checked'), function (e) { return e.value; });
+        if (t === "c" && form.querySelector('[name="psyao_' + k + '"]')) { var ao = Array.prototype.map.call(form.querySelectorAll('[name="psyao_' + k + '"]:checked'), function (e) { return e.value; }); if (ao.length) v[k + "_ao"] = ao; else delete v[k + "_ao"]; }
         else if (t === "r") { var e = form.querySelector('[name="psy_' + k + '"]:checked'); v[k] = e ? e.value : ""; }
         else if (t === "t" || t === "a") { var x = form.querySelector('[name="psy_' + k + '"]'); if (x) v[k] = x.value; }
         else if (t === "g") { var g = {}; Array.prototype.forEach.call(form.querySelectorAll('[name^="psyg_' + k + '_"]'), function (e) { if (e.value.trim()) g[e.name.slice(("psyg_" + k + "_").length)] = e.value.trim(); }); v[k] = g; }
@@ -687,7 +700,7 @@
   function itemText(it, v) {
     var t = it[0], k = it[1], label = it[2], x = v[k];
     var other = (t === "c" || t === "r") ? clean(v[k + "_x"]) : "";
-    if (t === "c") { var parts = (Array.isArray(x) ? x : []).slice(); if (k === "attest") return parts.length ? "Provider attestation: " + parts[0] : ""; if (other) parts.push(other); return parts.length ? label + ": " + parts.join(", ") : ""; }
+    if (t === "c") { var parts = aoText((Array.isArray(x) ? x : []).slice(), v[k + "_ao"]); if (k === "attest") return parts.length ? "Provider attestation: " + parts[0] : ""; if (other) parts.push(other); return parts.length ? label + ": " + parts.join(", ") : ""; }
     if (t === "r") { var rv = [clean(x), other].filter(Boolean).join(", "); return rv ? label + ": " + rv : ""; }
     if (t === "t" || t === "a") return clean(x) ? label + ": " + clean(x) : "";
     if (t === "wmros") return weightRosText(x,label==="Focused review of systems");
@@ -1269,6 +1282,7 @@
   var CSS = ".psy-note .psy-part{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:15px}.psy-note .psy-part .soap-letter{width:24px;height:24px;font-size:13px}" +
     ".psy-sec{border:1px solid #d7e1e7;border-radius:10px;margin:6px 0;background:#fbfcfd}.psy-sec>summary{cursor:pointer;padding:10px 14px;font-weight:650;list-style:none}.psy-sec>summary::-webkit-details-marker{display:none}.psy-sec>summary::before{content:'\\25B8';display:inline-block;margin-right:8px;transition:transform .15s}.psy-sec[open]>summary::before{transform:rotate(90deg)}" +
     ".psy-body{padding:4px 14px 14px;display:grid;gap:10px}.psy-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:start}.psy-lab{font-size:13px;font-weight:600;color:#33454f;padding-top:4px}" +
+    ".psy-ao{display:none;align-items:center;gap:5px;flex-wrap:wrap;padding:2px 8px;border-left:2px solid #9cc3d8;background:#f3f8fb;border-radius:0 999px 999px 0}.psy-opts:has(input[value=\"Alert/oriented\"]:checked)>.psy-ao{display:inline-flex}.psy-ao-lab{font-size:12px;color:#33454f;font-weight:600}"+
     ".psy-opts{display:flex;flex-wrap:wrap;gap:5px}.psy-opt{display:inline-flex}.psy-opt input{position:absolute;opacity:0;pointer-events:none}.psy-opt span{border:1px solid #c9d6dd;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;background:#fff;user-select:none}.psy-opt input:checked+span{background:#0f5f73;border-color:#0f5f73;color:#fff}.psy-opt input:focus-visible+span{outline:2px solid #2d8fb0;outline-offset:1px}.psy-other{flex:1 1 220px;min-width:180px;border:1px dashed #c9d6dd;border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;background:#fff}.psy-other:focus{border-style:solid;outline:none;border-color:#2d8fb0}" +
     ".psy-line{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:center}.psy-line span{font-size:13px;font-weight:600;color:#33454f}.psy-line input,.psy-line textarea,.psy-grid input,.psy-grid select{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:6px 8px;font:inherit;font-size:13px;background:#fff}.psy-area{align-items:start}" +
     ".psy-grid-wrap{overflow-x:auto}.psy-grid{border-collapse:collapse;width:100%;margin-top:4px;font-size:13px}.psy-grid th,.psy-grid td{border:1px solid #dde5ea;padding:3px 5px;text-align:left}.psy-grid thead th{background:#eef3f6;font-weight:600}.psy-grid tbody th{font-weight:500;white-space:nowrap;background:#f6f9fa}.psy-hint{margin:0;font-size:12.5px;color:#5c6f79}" +

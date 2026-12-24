@@ -28,3 +28,11 @@ test("psychiatric intake maps HIV, hepatitis and STDs",()=>{
   const out=PN.prefill("init",{pi:{medical:["HIV","Hepatitis","Sexually transmitted infection (STD)","Cancer"]},at:"2026-12-01"},{});
   assert.deepEqual(out.v.medhx,["HIV","Hepatitis","STDs","Cancer"]);
 });
+test("orientation detail renders under Alert/oriented and reads as A&O xN in the note",()=>{
+  const html=PN.render({tpl:"pcinit",fam:"pc",v:{pNeuro:["Alert/oriented"],pNeuro_ao:["Person","Time"]}},{pe:true},{part:"O"});
+  assert.match(html,/name="psyao_pNeuro" value="Person" checked/);assert.match(html,/name="psyao_pNeuro" value="Place"(?! checked)/);
+  const t=PN.text({tpl:"pcinit",fam:"pc",v:{pNeuro:["Alert/oriented","Strength intact"],pNeuro_ao:["Time","Person","Place","Situation"]}},"O");
+  assert.match(t,/Alert and oriented x4 \(person, place, time, situation\), Strength intact/);
+  const plain=PN.text({tpl:"pcinit",fam:"pc",v:{pNeuro:["Alert/oriented"]}},"O");assert.match(plain,/Alert\/oriented/);
+  const unchecked=PN.text({tpl:"pcinit",fam:"pc",v:{pNeuro:["Strength intact"],pNeuro_ao:["Person"]}},"O");assert.doesNotMatch(unchecked,/oriented/);
+});
