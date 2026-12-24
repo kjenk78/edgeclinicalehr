@@ -929,12 +929,12 @@
       ["c", "course", "Course", L("New onset|Stable|Improving|Worsening|Intermittent|Recurrent")],
       ["t", "prevEval", "Previous evaluation/treatment"]] },
     { id: "pmh", part: "S", h: "Past medical history", items: [
-      ["c", "cv", "Cardiovascular", L("Hypertension|Hyperlipidemia|CAD|MI|Heart failure|Arrhythmia|Peripheral vascular disease|Stroke/TIA|VTE")],
-      ["c", "endo", "Endocrine/metabolic", L("Type 1 diabetes|Type 2 diabetes|Prediabetes|Hypothyroidism|Hyperthyroidism|Obesity|Metabolic syndrome|PCOS")],
-      ["c", "resp", "Respiratory", L("Asthma|COPD|OSA|Chronic respiratory disease")],
-      ["c", "gi", "Gastrointestinal", L("GERD|Peptic ulcer|IBS|IBD|Chronic liver disease|MASLD|Gallbladder disease|Pancreatitis")],
-      ["c", "renal", "Renal/GU", L("CKD|Nephrolithiasis|Recurrent UTI|BPH|Incontinence")],
-      ["c", "neuro", "Neurological/musculoskeletal", L("Migraine|Seizures|Neuropathy|Osteoarthritis|Rheumatoid arthritis|Osteoporosis|Chronic pain|Back pain")],
+      ["c", "cv", "Cardiovascular", L("Hypertension|Hyperlipidemia|CAD|MI|Heart failure|Arrhythmia|Peripheral vascular disease|Stroke/TIA|VTE|None reported")],
+      ["c", "endo", "Endocrine/metabolic", L("Type 1 diabetes|Type 2 diabetes|Prediabetes|Hypothyroidism|Hyperthyroidism|Obesity|Metabolic syndrome|PCOS|None reported")],
+      ["c", "resp", "Respiratory", L("Asthma|COPD|OSA|Chronic respiratory disease|None reported")],
+      ["c", "gi", "Gastrointestinal", L("GERD|Peptic ulcer|IBS|IBD|Chronic liver disease|MASLD|Gallbladder disease|Pancreatitis|None reported")],
+      ["c", "renal", "Renal/GU", L("CKD|Nephrolithiasis|Recurrent UTI|BPH|Incontinence|None reported")],
+      ["c", "neuro", "Neurological/musculoskeletal", L("Migraine|Seizures|Neuropathy|Osteoarthritis|Rheumatoid arthritis|Osteoporosis|Chronic pain|Back pain|None reported")],
       ["c", "psyo", "Psychiatric/other", L("Depression|Anxiety|Bipolar disorder|ADHD|PTSD|Substance use disorder|Cancer|Anemia|Autoimmune disorder|Immunodeficiency|Chronic infection|HIV|Hepatitis|STDs|No significant history reported")],
       ["t", "pmhD", "Additional diagnoses"]] },
     { id: "surg", part: "S", h: "Surgical and hospitalization history", items: [
