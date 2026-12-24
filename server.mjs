@@ -27,6 +27,7 @@ import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
 import { interoperabilityPreviewApi, interoperabilityPreviewEnabled } from "./lib/interoperability-preview.mjs";
 import { createPhase2Service, isPhase2Path } from "./lib/smart-local-preview.mjs";
+import { createPhase3Service, isPhase3Path } from "./lib/onc-phase3-preview.mjs";
 
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -235,6 +236,7 @@ async function handleApi(req, path) {
 }
 
 const phase2Service = createPhase2Service({session});
+const phase3Service = createPhase3Service({session});
 
 const server = http.createServer(async (request, response) => {
   const send = (code, body, contentType = "text/plain; charset=utf-8", extra = {}) => {
@@ -249,6 +251,10 @@ const server = http.createServer(async (request, response) => {
   const path = (request.url || "").split("?")[0];
   // Dedicated loopback-only synthetic FHIR/authorization service. It never
   // accepts production identity tokens or touches Firestore.
+  if (isPhase3Path(path)) {
+    const result = await phase3Service(request,path);
+    return send(result.status, Buffer.from(result.body), result.contentType, result.headers);
+  }
   if (isPhase2Path(path)) {
     const result = await phase2Service(request,path);
     return send(result.status, Buffer.from(JSON.stringify(result.data)), result.contentType, result.headers);
