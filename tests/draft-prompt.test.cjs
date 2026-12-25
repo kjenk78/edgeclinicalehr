@@ -11,6 +11,7 @@ test("the autopopulate prompt never reaches the note text",()=>{
   assert.equal(h.stripDraftPrompts("Clinician wrote [brackets] on purpose."),"Clinician wrote [brackets] on purpose.");
 });
 test("signing and note text both strip it",()=>{
-  assert.match(src,/function buildText\(n,includeMeds=true,skipMedicationGrid=false\)\{n=\{\.\.\.n,a:stripDraftPrompts\(n\.a\)\};/);
+  const head=src.slice(src.indexOf("function buildText(n,includeMeds=true,skipMedicationGrid=false){"));const body=head.slice(head.indexOf("n={...n,a:")+10,head.indexOf("};let pt="));assert.ok(body.startsWith("n.a.replace"),"buildText strips the prompt");
+  const strip=new Function("n","return "+body);assert.equal(strip({a:"BMI 31. [Add your clinical impression and reasoning.]"}),"BMI 31.");
   assert.match(src,/if\(status!=="Draft"\)\{n\.a=stripDraftPrompts\(n\.a\);/);
 });
