@@ -492,6 +492,28 @@ body.ec-composer #noteForm > .composer-sect.ec-major{margin-bottom:12px!importan
 .th-prep-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin-top:6px}.th-prep-preview{background:var(--tint2,#f5f9fc);border:1px solid var(--line);border-radius:8px;padding:8px 12px}.th-prep-preview p{margin:2px 0 0;font-size:13.5px}
 .modal-backdrop{z-index:200!important}
 .ce-sys-btn{white-space:nowrap}
+/* demo-style fields inside note cards */
+.ec-pill-src{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden!important;clip:rect(0 0 0 0)}
+.ec-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.ec-pill{border:1px solid #cfd9e0;background:#fff;color:var(--ink);border-radius:999px;padding:6px 13px;font:inherit;font-size:13.5px;line-height:1.3;cursor:pointer}
+.ec-pill:hover{border-color:#9fbad0;background:var(--tint2)}
+.ec-pill.on{background:var(--pale);border-color:var(--primary);color:var(--dark);font-weight:600}
+.ec-pill:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+@media(min-width:1000px){
+ body.ec-composer #noteForm .form-grid > label.field,body.ec-composer #noteForm .wl-sect .wl-sub label.field{display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr);column-gap:16px;align-items:start;grid-column:1/-1}
+ body.ec-composer #noteForm .form-grid > label.field > span:first-child,body.ec-composer #noteForm .wl-sect .wl-sub label.field > span:first-child{padding-top:8px;color:#3f505c;font-weight:500;font-size:13.5px}
+ body.ec-composer #noteForm .form-grid > label.field > :not(span:first-child){grid-column:2}
+}
+body.ec-composer #noteForm input[type=text],body.ec-composer #noteForm input:not([type]),body.ec-composer #noteForm input[type=number],body.ec-composer #noteForm input[type=date],body.ec-composer #noteForm textarea,body.ec-composer #noteForm select{border:1px solid #d3dde4;border-radius:8px;background:#fff;box-shadow:none}
+body.ec-composer #noteForm input:focus,body.ec-composer #noteForm textarea:focus,body.ec-composer #noteForm select:focus{border-color:var(--primary);box-shadow:0 0 0 3px #0a6aa11f;outline:0}
+/* flatten inner tiles of the weight-loss block like the demo */
+body.ec-composer .wl-sect .wl-sub,body.ec-composer .wl-sect .wl-progress,body.ec-composer .wl-sect .wl-screen,body.ec-composer .wl-sect .wl-lifestyle,body.ec-composer .wl-sect .wlq-block{background:#fff;box-shadow:none}
+body.ec-composer .psy-row{border-bottom:1px solid #eef2f5;padding:8px 0}
+body.ec-composer .psy-row:last-child{border-bottom:0}
+body.ec-composer #noteForm .wl-med label.field{display:block!important}
+body.ec-composer #noteForm .wl-med .ec-pills{flex-direction:row}
+body.ec-composer #noteForm > .ec-major > .composer-sect,body.ec-composer #noteForm > .ec-major > .form-grid,body.ec-composer #noteForm > .ec-major > .dx-panel,body.ec-composer #noteForm > .ec-major > .problem-plan:not(.empty),body.ec-composer #noteForm > .ec-major > .history-snapshot,body.ec-composer #noteForm > .ec-major > .psy-coding,body.ec-composer #noteForm > .ec-major > label.field{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:8px;box-shadow:none}
+body.ec-composer #noteForm > .ec-major > .form-grid:empty{display:none}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -4031,6 +4053,13 @@ function cePlaceSystemButtons(){let f=$("#noteForm");if(!f||!noteDraft)return;f.
 function ceStartSystem(groups,label){ceStart("exam");if(!ceWork)return;ceWork.groups=groups;ceWork.group=groups[0];let h=document.querySelector("#modal-root .modal h2, #modal-root .modal-head h2, #modal-root h2");if(h)h.textContent=label;ceRender()}
 document.addEventListener("click",e=>{let b=e.target.closest?.("[data-ce-sys]");if(!b)return;e.preventDefault();e.stopPropagation();ceStartSystem(b.dataset.ceSys.split(",").filter(Boolean),b.dataset.ceLabel||"Detailed physical examination")},true);
 (function(){const base=enhanceComposer;enhanceComposer=function(){base();if(page==="composer")try{cePlaceSystemButtons()}catch(e){console.error(e)}}})();
+
+// ---- Note fields in the demo style: short dropdowns become pill choices; labels sit left of inputs ----
+function ecPillify(){let f=$("#noteForm");if(!f)return;for(let sel of f.querySelectorAll("select:not([multiple])")){if(sel.dataset.ecPill||sel.closest(".composer-meta,.vc-top,.modal,.ce-trigger,.note-outline,.psy-tools")||sel.disabled)continue;let opts=[...sel.options].filter(o=>!o.disabled&&!o.hidden);if(opts.length<2||opts.length>6)continue;let texts=opts.map(o=>o.textContent.trim());if(texts.some(t=>!t||t.length>30)||texts.join("").length>110)continue;sel.dataset.ecPill="1";sel.classList.add("ec-pill-src");let g=document.createElement("div");g.className="ec-pills";g.setAttribute("role","radiogroup");let lab=sel.closest("label")?.querySelector(":scope > span")?.textContent;if(lab)g.setAttribute("aria-label",lab);g.innerHTML=opts.map(o=>'<button type="button" role="radio" class="ec-pill'+(o.selected?" on":"")+'" aria-checked="'+(o.selected?"true":"false")+'" data-ec-v="'+esc(o.value)+'">'+esc(o.textContent.trim())+'</button>').join("");sel.after(g)}}
+function ecPillSync(sel){let g=sel.nextElementSibling;if(!g||!g.classList.contains("ec-pills"))return;for(let b of g.querySelectorAll(".ec-pill")){let on=b.dataset.ecV===sel.value;b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on))}}
+document.addEventListener("click",e=>{let b=e.target.closest?.(".ec-pill");if(!b)return;e.preventDefault();let sel=b.parentElement.previousElementSibling;if(!sel||sel.tagName!=="SELECT"||sel.disabled)return;if(sel.value===b.dataset.ecV)return;sel.value=b.dataset.ecV;ecPillSync(sel);sel.dispatchEvent(new Event("input",{bubbles:true}));sel.dispatchEvent(new Event("change",{bubbles:true}))});
+document.addEventListener("change",e=>{if(e.target?.classList?.contains("ec-pill-src"))ecPillSync(e.target)});
+(function(){const base=enhanceComposer;enhanceComposer=function(){base();if(page==="composer")try{ecPillify()}catch(e){console.error(e)}}})();
 </script>
 </body>
 </html>
