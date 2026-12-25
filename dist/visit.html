@@ -47,6 +47,15 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
 .ins-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ins-done{border-color:#bfe0cc;background:#f1faf4}
 .th-explainer{font-size:13px;color:var(--muted);margin:4px 0 0}
+.vit-card{border:1px solid #cfe0f0;background:#f4f8fc;border-radius:12px;padding:14px;margin:12px 0}
+.vit-card h2{font-size:17px;margin:0 0 4px}.vit-card p{margin:4px 0}
+.vit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.vit-grid label{display:grid;gap:5px;font-weight:600;font-size:14px}
+.vit-grid input,.vit-grid select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff}
+.vit-bp{display:flex;align-items:center;gap:6px}.vit-bp input{min-width:0}
+.vit-grid .wide{grid-column:1/-1}
+.vit-done{border-color:#bfe0cc;background:#f1faf4}
+@media(max-width:480px){.vit-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -61,6 +70,21 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
     </form>
     <div id="ready" hidden>
       <p id="visitLine"></p>
+      <section class="vit-card" id="vitCard" hidden>
+        <h2 id="vitTitle">Before your visit: your readings</h2>
+        <p class="muted" id="vitSub">Please enter a recent weight, blood pressure and pulse. Your clinician will review them during the visit.</p>
+        <form id="vitForm" novalidate>
+          <div class="vit-grid">
+            <label>Weight (pounds)<input id="vitW" inputmode="decimal" autocomplete="off" placeholder="e.g. 185"></label>
+            <label>Pulse (beats per minute)<input id="vitP" inputmode="numeric" autocomplete="off" placeholder="e.g. 72"></label>
+            <label class="wide">Blood pressure<span class="vit-bp"><input id="vitS" inputmode="numeric" autocomplete="off" placeholder="Top, e.g. 120" aria-label="Top blood pressure number"><span>/</span><input id="vitD" inputmode="numeric" autocomplete="off" placeholder="Bottom, e.g. 80" aria-label="Bottom blood pressure number"></span></label>
+            <label class="wide">When were these measured?<select id="vitWhen"><option value="now">Just now</option><option value="today" selected>Earlier today</option><option value="yesterday">Yesterday</option><option value="older">More than a day ago</option></select></label>
+          </div>
+          <p class="error" id="vitErr" role="alert"></p>
+          <div class="ins-actions"><button class="btn primary" type="submit" id="vitSend">Save my readings</button><button class="btn small" type="button" id="vitSkip">I don’t have these right now</button></div>
+        </form>
+      </section>
+      <div id="joinArea" hidden>
       <section class="ins-card" id="insCard" hidden>
         <h2 id="insTitle">Photo of your insurance card</h2>
         <p class="muted" id="insSub">Your clinic needs a picture of your insurance card for this visit. Take a photo of the front, then the back.</p>
@@ -76,6 +100,7 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
         </div>
       </section>
       <p class="muted">Use a phone or computer with a camera, in a private place. Tick the box and press <strong>Join video visit</strong> when you are ready. Keep this page open while your clinician opens the room. Once connected, select Camera on and Unmute if you want to share your video and audio.</p>
+      </div>
     </div>
   </div>
   <div id="edgeLiveVideoHost"></div>
@@ -127,6 +152,22 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
     try{await post("insurance-card",{image:combined()});$("insCard").classList.add("ins-done");$("insTitle").textContent="✓ Insurance card received";$("insSub").textContent="Thank you. It has been added to your chart.";$("insBody").hidden=true}
     catch(e){$("insErr").textContent=e.message;$("insSend").disabled=false;$("insSend").textContent="Send card to my clinic"}
   });
+  // Recent weight, blood pressure and pulse, asked before the visit opens.
+  let startVideo=null;
+  function showJoin(){$("joinArea").hidden=false;if(startVideo){const f=startVideo;startVideo=null;f()}}
+  function vitDone(v,msg){$("vitCard").classList.add("vit-done");$("vitTitle").textContent="✓ Readings received";const t=[v.weight!=null&&"Weight "+v.weight+" lb",v.sbp!=null&&"BP "+v.sbp+"/"+v.dbp,v.pulse!=null&&"Pulse "+v.pulse].filter(Boolean).join(" · ");$("vitSub").textContent=(msg||"Thank you. Your clinician will see these readings.")+(t?" "+t:"");$("vitForm").hidden=true}
+  function vitalsStep(x){
+    if(!x||!x.ask){showJoin();return}
+    $("vitCard").hidden=false;
+    if(x.received){vitDone(x.received.values||{},"We have your readings for this visit.");const b=document.createElement("button");b.className="btn small";b.type="button";b.textContent="Update my readings";b.onclick=()=>{b.remove();$("vitCard").classList.remove("vit-done");$("vitTitle").textContent="Update your readings";$("vitForm").hidden=false};$("vitSub").after(b);showJoin()}
+  }
+  $("vitSkip").addEventListener("click",()=>{$("vitTitle").textContent="No readings entered";$("vitSub").textContent="That’s okay. Your clinician may ask about them during the visit.";$("vitForm").hidden=true;showJoin()});
+  $("vitForm").addEventListener("submit",async e=>{
+    e.preventDefault();$("vitErr").textContent="";const b=$("vitSend");b.disabled=true;b.textContent="Saving…";
+    try{const r=await post("vitals",{weight:$("vitW").value,sbp:$("vitS").value,dbp:$("vitD").value,pulse:$("vitP").value,when:$("vitWhen").value});vitDone(r.values||{});showJoin()}
+    catch(err){$("vitErr").textContent=err.message}
+    finally{b.disabled=false;b.textContent="Save my readings"}
+  });
   $("dobForm").addEventListener("submit",async e=>{
     e.preventDefault();$("err").textContent="";$("go").disabled=true;dob=$("dob").value;
     try{
@@ -138,8 +179,9 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
       insuranceCard(info.insuranceCard);
       if(!info.video){$("visitLine").textContent+=" Video visits aren’t available for this appointment right now. Please call the clinic.";return}
       if(["Cancelled","No show","Completed"].includes(info.status)){$("visitLine").textContent+=" This appointment is "+String(info.status).toLowerCase()+".";return}
-      window.EdgeVideo.open({appointment:"visit",role:"patient",valid:()=>!ended,change:()=>{},notify:()=>{ended=true;$("visitLine").textContent="You’ve left the video visit. You can close this page, or reopen your link to rejoin."},
+      startVideo=()=>window.EdgeVideo.open({appointment:"visit",role:"patient",valid:()=>!ended,change:()=>{},notify:()=>{ended=true;$("visitLine").textContent="You’ve left the video visit. You can close this page, or reopen your link to rejoin."},
         api:(action,confirm)=>post(action,action==="join"?{confirm:confirm===true}:{})});
+      vitalsStep(info.vitals);
     }catch(err){$("err").textContent=err.message}
     finally{$("go").disabled=false}
   });

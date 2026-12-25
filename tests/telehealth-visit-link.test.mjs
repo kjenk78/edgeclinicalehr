@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";
 const {store}=await import("../lib/store.mjs");
 const {telehealthApi}=await import("../lib/telehealth.mjs");
-const {issueVisitLink,checkVisitLink,telehealthLink}=await import("../lib/api.mjs");
+const {issueVisitLink,checkVisitLink,telehealthLink,vitalsViaVisit}=await import("../lib/api.mjs");
 const clinic={id:"vl-clinic",name:"Fictional Video Clinic",scheduling:{timezone:"America/Chicago"}};
 const staff={id:"vs1",clinic:clinic.id,role:"Clinician",name:"Fictional Clinician"};
 // No portal account: the visit link must work without one.
@@ -77,4 +77,20 @@ test("insured patients can send an insurance card photo from the visit link; sel
  await assert.rejects(insuranceCardViaVisit(v.link,"data:image/jpeg;base64,/9j/4AAQSkZJRg=="),{status:429});
  v=await checkVisitLink({link:await makeLink("va1"),dob:pat.dob},"20.0.0.3");
  assert.deepEqual(v.insuranceCard,{ask:true,onFile:true});
+});
+
+test("patients enter weight, blood pressure and pulse from the visit link before joining",async()=>{
+  const token=await makeLink("va1");
+  const v=await checkVisitLink({link:token,dob:pat.dob},"5.5.5.1");
+  assert.deepEqual(v.vitals,{ask:true,received:null});
+  await assert.rejects(vitalsViaVisit(v.link,v.appointment,{}),{status:400});
+  await assert.rejects(vitalsViaVisit(v.link,v.appointment,{sbp:"120"}),{status:400});
+  await assert.rejects(vitalsViaVisit(v.link,v.appointment,{weight:"9999"}),{status:400});
+  await assert.rejects(vitalsViaVisit(v.link,v.appointment,{sbp:"70",dbp:"90"}),{status:400});
+  const r=await vitalsViaVisit(v.link,v.appointment,{weight:"201.4",sbp:"128",dbp:"82",pulse:"76",when:"now"});
+  assert.deepEqual(r.values,{weight:201.4,sbp:128,dbp:82,pulse:76});
+  const saved=JSON.parse((await store.get("records","patients__"+pat.id)).data).vitalsLog.at(-1);
+  assert.equal(saved.source,"Patient reported");assert.equal(saved.appointment,"va1");assert.match(saved.context,/before the telehealth visit/);
+  const again=await checkVisitLink({link:token,dob:pat.dob},"5.5.5.2");
+  assert.deepEqual(again.vitals.received.values,{weight:201.4,sbp:128,dbp:82,pulse:76});
 });
