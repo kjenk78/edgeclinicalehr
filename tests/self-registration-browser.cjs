@@ -19,10 +19,12 @@ const base="http://localhost:18894";
     const pt=await browser.newPage({viewport:{width:390,height:844}});watch(pt);
     await pt.goto(base+"/register/main-clinic-test");await pt.getByRole("heading",{name:"Online registration is closed"}).waitFor();
     let page=await staff();
-    await page.evaluate(()=>{document.querySelector("#app").insertAdjacentHTML("beforeend",'<div id="tst">'+bookingLinksPanel()+'</div>')});
-    const row=page.locator("#tst .bl-row",{hasText:"New patient registration"});
+    await page.evaluate(id=>{clinicId=id;nav("settings")},c.id);
+    const linksPanel=page.locator('[data-action="fold:links"]');
+    if(await linksPanel.getAttribute("aria-expanded")!=="true")await linksPanel.click();
+    const row=page.locator(".bl-row",{hasText:"New patient registration"});
     assert.match(await row.innerText(),/\/register\/main-clinic-test/);
-    if(process.env.SHOTS)await page.locator("#tst .bl-clinic").first().screenshot({path:path.join(process.env.SHOTS,"reg-links.png")});
+    if(process.env.SHOTS)await page.locator(".bl-clinic").first().screenshot({path:path.join(process.env.SHOTS,"reg-links.png")});
     await row.getByRole("button",{name:"Turn on"}).click();await page.evaluate(()=>EdgeSync.flush());
     assert.equal((await rows("clinics")).find(x=>x.id===c.id).booking.register,true);await page.close();
     // The booking page points new patients to registration.
