@@ -15,8 +15,8 @@ vm.runInContext(workspace.slice(workspace.indexOf('const NOTE_SUBHEADS='),worksp
 test('initial ROS matches the comprehensive weight-management ROS exactly',()=>{
  assert.deepEqual(section('init','ros'),section('wminit','ros'));
  assert.equal(rosHtml('init'),rosHtml('wminit'));
- assert.equal((rosHtml('init').match(/data-wm-ros-system=/g)||[]).length,12);
- assert.equal((rosHtml('init').match(/class="wm-ros-row"/g)||[]).length,65);
+ assert.equal((rosHtml('init').match(/data-wm-ros-system=/g)||[]).length,13);
+ assert.equal((rosHtml('init').match(/class="wm-ros-row"/g)||[]).length,66);
  assert.doesNotMatch(rosHtml('init'),/value="(?:denied|endorsed)" checked/);
  assert.match(rosHtml('init'),/psy_wmros_other_neuro/);
  assert.match(rosHtml('init'),/psy_wmros_additional/);
@@ -33,7 +33,7 @@ test('psychiatric symptoms, safety and mental status assessments remain availabl
 });
 test('follow-up template keeps its current focused medical ROS and free text',()=>{
  const followup=section('fu','ims').items;
- assert.deepEqual(followup.find(i=>i[1]==='ros'),['c','ros','Focused medical ROS',['No symptoms in assessed systems','Cardiovascular','Respiratory','GI','Neurologic','Endocrine','Constitutional','Other','Not assessed']]);
+ assert.deepEqual(followup.find(i=>i[1]==='ros'),['c','ros','Focused medical ROS',['No symptoms in assessed systems','Cardiovascular','Respiratory','GI','Neurologic','Endocrine','Constitutional','Pain','Other','Not assessed']]);
  assert.deepEqual(followup.find(i=>i[1]==='rosD'),['t','rosD','Specific ROS findings']);
  const h=PN.render(psy('fu',{ros:['GI'],rosD:'Clinical details'}),{ims:true},{part:'S'});
  assert.doesNotMatch(h,/data-wm-ros-system/);assert.match(h,/Focused medical ROS/);

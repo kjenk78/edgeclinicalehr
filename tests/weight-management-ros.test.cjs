@@ -23,11 +23,11 @@ test('simplifies both weight history sections; other templates remain intact',()
  assert.ok(section('init','hpi').items.find(i=>i[1]==='duration'));
  assert.ok(!section('pcinit','ros').items.some(i=>i[1]==='wmRos'));
 });
-test('initial includes full ROS; follow-up defaults to focused 24 symptoms',()=>{
+test('initial includes full ROS; follow-up defaults to focused 25 symptoms',()=>{
  const initial=render('wminit'), followup=render('wmfu');
- assert.equal((initial.match(/data-wm-ros-system=/g)||[]).length,12);
- assert.equal((followup.match(/data-wm-ros-system=/g)||[]).length,8);
- assert.equal((followup.match(/class="wm-ros-row"/g)||[]).length,24);
+ assert.equal((initial.match(/data-wm-ros-system=/g)||[]).length,13);
+ assert.equal((followup.match(/data-wm-ros-system=/g)||[]).length,9);
+ assert.equal((followup.match(/class="wm-ros-row"/g)||[]).length,25);
  assert.match(initial,/psy_wmros_heent_vision_changes/);
  assert.doesNotMatch(followup,/psy_wmros_heent_vision_changes/);
  assert.match(followup,/Focused review of systems/);

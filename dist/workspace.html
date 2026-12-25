@@ -523,6 +523,7 @@ details.ec-wrap > .ec-wrap-body > .wl-strip:first-child,details.ec-wrap > .ec-wr
 details.ec-wrap .wl-meds{margin:12px 0}
 @media(min-width:901px){.chart-pin .chart-head{flex-wrap:wrap;row-gap:10px}.chart-pin .chart-head > .heading-actions{flex-basis:100%;order:3;justify-content:flex-start;margin-left:72px!important}}
 .chart-pin .chart-photo{border-radius:50%}
+.ros-pain-btn{margin-left:8px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -4079,6 +4080,17 @@ function ecWrapLoose(){let f=$("#noteForm");if(!f)return;let open=new Set();
   for(let g of groups){let key=(sec.querySelector(":scope > .composer-title h2")?.textContent||"")+"|"+g.t,core=/Weight-loss visit|Chief concern|Clinical assessment|Assessment & diagnoses|Diagnoses|Plan narrative|Coding assistant/.test(g.t),isOpen=ecWrapOpen[key]??core;let d=document.createElement("details");d.className="ec-wrap";d.dataset.ecKey=key;if(isOpen)d.open=true;d.innerHTML='<summary>'+esc(g.t)+'</summary><div class="ec-wrap-body"></div>';g.els[0].before(d);let body=d.querySelector(".ec-wrap-body");for(let el of g.els)body.appendChild(el)}}}
 document.addEventListener("toggle",e=>{let d=e.target;if(d?.classList?.contains("ec-wrap")&&d.dataset.ecKey)ecWrapOpen[d.dataset.ecKey]=d.open},true);
 (function(){const base=enhanceComposer;enhanceComposer=function(){if(page==="composer")try{ecWrapLoose()}catch(e){console.error(e)}base()}})();
+
+// ---- Pain in the ROS: endorsing pain opens the detailed pain assessment ----
+const ROS_PAIN_SEL=['input[name^="psy_wmros_pain_"][value="endorsed"]','input[name="psy_rPain"][value="Pain present"]','input[name="psy_ros"][value="Pain"]','input[name="psy_rosPos"][value="Pain"]'];
+function rosPainEndorsed(el){if(!el)return false;if(el.matches?.('select[name="psyg_ros_1_1"]'))return el.value==="Positive";return ROS_PAIN_SEL.some(q=>el.matches?.(q))&&el.checked}
+function rosPainAnchor(f){let x=f.querySelector(ROS_PAIN_SEL.join(","))||f.querySelector('select[name="psyg_ros_1_1"]');return x}
+function rosPainPlace(){let f=$("#noteForm");if(!f||!noteDraft)return;f.querySelectorAll(".ros-pain-btn").forEach(b=>b.remove());let a=rosPainAnchor(f),trig=f.querySelector('[data-ce-trigger="pain"]');if(!a){if(trig)trig.style.display="";return}if(trig)trig.style.display="none";
+ let row=a.closest(".wm-ros-row,.psy-row,tr,.wm-ros-system")||a.parentElement,endorsed=[...f.querySelectorAll(ROS_PAIN_SEL.join(","))].some(x=>x.checked)||f.querySelector('select[name="psyg_ros_1_1"]')?.value==="Positive",c=CE.normalizePain(noteDraft.painAssessment).length;
+ if(!endorsed&&!c)return;let html='<button type="button" class="wm-chip ros-pain-btn" data-ce-open="pain" title="Detailed pain assessment">Pain assessment'+(c?" ("+c+")":"")+'\u2026</button>';
+ let host=row.matches("tr")?row.lastElementChild:row.querySelector(".wm-ros-choice,.psy-opts")||row;host.insertAdjacentHTML("beforeend",html)}
+document.addEventListener("change",e=>{let el=e.target;if(!el?.closest?.("#noteForm")||!rosPainEndorsed(el))return;setTimeout(()=>{if(page==="composer"&&!$("#ceRoot"))ceStart("pain")},60)});
+(function(){const base=enhanceComposer;enhanceComposer=function(){base();if(page==="composer")try{rosPainPlace()}catch(e){console.error(e)}}})();
 </script>
 </body>
 </html>

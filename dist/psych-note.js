@@ -100,7 +100,7 @@
       ["c", "subC", "Substance concerns", L("Tolerance|Withdrawal|Cravings|Loss of control|Overdose|Impairment|Prior treatment|Recovery|None reported")],
       ["t", "subD", "Substance details"]] },
     { id: "ros", part: "S", h: "Medical review of systems", items: [
-      ["g", "ros", "Review of systems", ["System", "Finding"], ["Constitutional", "Eyes", "ENT", "Cardiovascular", "Respiratory", "GI", "GU", "Musculoskeletal", "Skin", "Neurological", "Endocrine", "Hematologic", "Allergic/immunologic"], ["", "Negative as assessed", "Positive", "Not assessed"]],
+      ["g", "ros", "Review of systems", ["System", "Finding"], ["Constitutional", "Pain", "Eyes", "ENT", "Cardiovascular", "Respiratory", "GI", "GU", "Musculoskeletal", "Skin", "Neurological", "Endocrine", "Hematologic", "Allergic/immunologic"], ["", "Negative as assessed", "Positive", "Not assessed"]],
       ["t", "rosD", "Pertinent ROS findings"]] },
     { id: "fn", part: "S", h: "Functional status", items: [
       ["g", "fn", "Functional status", ["Domain", "Impairment"], ["Work", "School", "Social", "Relationships", "ADLs", "IADLs"], ["", "Intact", "Mild", "Moderate", "Severe"]],
@@ -261,7 +261,7 @@
       ["r", "imsStatus", "Interval history", L("Reviewed, unchanged by report|Changes noted|Not assessed")],
       ["c", "subs", "Substance use", L("Alcohol|Nicotine|Cannabis|Other substances|No use reported|Not assessed")],
       ["t", "subsD", "Amount, last use, medical changes, stressors and supports"],
-      ["c", "ros", "Focused medical ROS", L("No symptoms in assessed systems|Cardiovascular|Respiratory|GI|Neurologic|Endocrine|Constitutional|Other|Not assessed")],
+      ["c", "ros", "Focused medical ROS", L("No symptoms in assessed systems|Cardiovascular|Respiratory|GI|Neurologic|Endocrine|Constitutional|Pain|Other|Not assessed")],
       ["t", "rosD", "Specific ROS findings"]] },
     { id: "vs", part: "O", h: "Vital signs source", items: [
       ["r", "vsSrc", "Vital signs source", L("Measured|Patient reported|Not obtained")]] },
@@ -440,6 +440,7 @@
 
   var WEIGHT_ROS = [
     ["con","Constitutional",L("Fever|Chills|Fatigue|Weakness|Night sweats|Appetite changes")],
+    ["pain","Pain",L("Current pain")],
     ["cv","Cardiovascular",L("Chest pain|Palpitations|Leg swelling|Exercise intolerance|Orthopnea|Syncope")],
     ["resp","Respiratory",L("Shortness of breath|Cough|Wheezing|Snoring|Witnessed apnea")],
     ["gi","Gastrointestinal",L("Nausea|Vomiting|Constipation|Diarrhea|Abdominal pain|Heartburn|Bloating|Difficulty swallowing|Early satiety")],
@@ -455,7 +456,7 @@
   // Follow-up visits ask only common weight-management/tolerability questions.
   // Retain any explicit additional findings if a clinician changes templates on a draft.
   var WEIGHT_FOCUSED_ROS={
-    con:L("Fatigue|Appetite changes"),cv:L("Chest pain|Palpitations|Leg swelling"),
+    con:L("Fatigue|Appetite changes"),pain:L("Current pain"),cv:L("Chest pain|Palpitations|Leg swelling"),
     resp:L("Shortness of breath"),gi:L("Nausea|Vomiting|Constipation|Diarrhea|Abdominal pain|Heartburn|Bloating|Early satiety"),
     endo:L("Excessive thirst|Increased urination"),neuro:L("Headache|Dizziness"),
     psych:L("Anxiety|Depressed mood|Insomnia|Mood changes"),skin:L("Rash|Injection-site reaction")
@@ -597,6 +598,8 @@
     if (i < 0 || !ao.length) return parts;
     parts = parts.slice(); parts[i] = "Alert and oriented x" + ao.length + " (" + ao.join(", ").toLowerCase() + ")"; return parts;
   }
+  // The medical ROS grid gained a Pain row after Constitutional; shift older drafts' row keys once.
+  function rosMig(v,k){ if(k!=="ros"||!v||v.rosPainRow)return; var g=v.ros; if(g&&typeof g==="object"&&!Array.isArray(g)){var n={};Object.keys(g).forEach(function(key){var p=key.split("_"),r=+p[0];n[(isNaN(r)?p[0]:(r>=1?r+1:r))+(p.length>1?"_"+p.slice(1).join("_"):"")]=g[key];});v.ros=n;} v.rosPainRow=1; }
   function itemHtml(it, v, opts) {
     opts = opts || {};
     var t = it[0], k = it[1], label = it[2], val = v[k];
@@ -612,6 +615,7 @@
       }).join("") + (k === "pSkin" && typeof window !== "undefined" && typeof window.PN_SKIN_EXTRA === "function" ? window.PN_SKIN_EXTRA() : "") + (k === "attest" ? "" : '<input class="psy-other" name="psyx_' + k + '" value="' + esc(v[k + "_x"] || "") + '" maxlength="500" placeholder="Other / details (optional)" aria-label="' + esc(label) + ' — other or details">') + '</div></div>';
     }
     if (t === "g") {
+      rosMig(v, k); val = v[k];
       var cols = it[3], rows = rowsOf(it), choice = it[5], g = val || {};
       var med = k === "rxT", extraAction = med && cols.indexOf("Action") < 0;
       var quick = opts.testList && k === "labT" && Array.isArray(it[4]);
@@ -688,7 +692,7 @@
         if (t === "c" && form.querySelector('[name="psyao_' + k + '"]')) { var ao = Array.prototype.map.call(form.querySelectorAll('[name="psyao_' + k + '"]:checked'), function (e) { return e.value; }); if (ao.length) v[k + "_ao"] = ao; else delete v[k + "_ao"]; }
         else if (t === "r") { var e = form.querySelector('[name="psy_' + k + '"]:checked'); v[k] = e ? e.value : ""; }
         else if (t === "t" || t === "a") { var x = form.querySelector('[name="psy_' + k + '"]'); if (x) v[k] = x.value; }
-        else if (t === "g") { var g = {}; Array.prototype.forEach.call(form.querySelectorAll('[name^="psyg_' + k + '_"]'), function (e) { if (e.value.trim()) g[e.name.slice(("psyg_" + k + "_").length)] = e.value.trim(); }); v[k] = g; }
+        else if (t === "g") { var g = {}; Array.prototype.forEach.call(form.querySelectorAll('[name^="psyg_' + k + '_"]'), function (e) { if (e.value.trim()) g[e.name.slice(("psyg_" + k + "_").length)] = e.value.trim(); }); v[k] = g; if (k === "ros") v.rosPainRow = 1; }
         else if (t === "wmros") { if(form.querySelector("[data-wm-ros]"))v[k]=captureWeightRos(form); }
         else if (t === "sc") { if (!form.querySelector('[name="psys_0_tool"]')) return; var out = []; for (var i = 0; ; i++) { var tl = form.querySelector('[name="psys_' + i + '_tool"]'); if (!tl) break; var r = { tool: tl.value.trim(), score: form.querySelector('[name="psys_' + i + '_score"]').value.trim(), interp: form.querySelector('[name="psys_' + i + '_interp"]').value.trim() }; if (r.tool || r.score || r.interp) out.push(r); } v[k] = out; }
       });
@@ -705,6 +709,7 @@
     if (t === "t" || t === "a") return clean(x) ? label + ": " + clean(x) : "";
     if (t === "wmros") return weightRosText(x,label==="Focused review of systems");
     if (t === "g") {
+      if (k === "ros" && v && !v.rosPainRow) { rosMig(v, k); x = v[k]; }
       var cols = it[3], rows = k==="rxT"?Array.from({length:medicationRowCount({v:v})},function(){return "";}):rowsOf(it), g = x || {}, lines = [];
       rows.forEach(function (r, i) {
         var cells = cols.map(function (c, j) { return j === 0 && r ? r : (g[i + "_" + j] || ""); });
@@ -993,6 +998,7 @@
     { id: "ros", part: "S", h: "Review of systems", items: [
       ["n", "Select only findings assessed; unchecked findings do not imply negative responses."],
       ros("rCon", "Constitutional", "Fever|Chills|Fatigue|Night sweats|Weight gain|Unintentional weight loss"),
+      ros("rPain", "Pain", "Pain present"),
       ros("rEye", "Eyes", "Visual changes|Eye pain|Blurred vision"),
       ros("rEnt", "ENT", "Hearing changes|Ear pain|Tinnitus|Congestion|Sore throat|Dysphagia"),
       ros("rCv", "Cardiovascular", "Chest pain|Palpitations|Edema|Orthopnea|Exertional dyspnea"),
@@ -1104,7 +1110,7 @@
       ["t", "medD", "Medication changes, adverse effects and barriers"],
       ["t", "algD", "New allergies, reactions or history changes"]] },
     { id: "ros", part: "S", h: "Pertinent review of systems", items: [
-      ["c", "rosPos", "Symptoms present", L("Fever/chills|Fatigue|Weight change|Chest pain|Palpitations|Edema|Dyspnea|Cough|Wheezing|Abdominal pain|Nausea/vomiting|Bowel changes|Urinary symptoms|Joint/back pain|Rash|Headache|Dizziness/syncope|Weakness/numbness|Polyuria/polydipsia|Mood/sleep concerns")],
+      ["c", "rosPos", "Symptoms present", L("Fever/chills|Fatigue|Weight change|Pain|Chest pain|Palpitations|Edema|Dyspnea|Cough|Wheezing|Abdominal pain|Nausea/vomiting|Bowel changes|Urinary symptoms|Joint/back pain|Rash|Headache|Dizziness/syncope|Weakness/numbness|Polyuria/polydipsia|Mood/sleep concerns")],
       ["t", "rosNeg", "Pertinent negatives and other findings"],
       ["t", "home", "Home BP/glucose, lifestyle and functional changes"]] },
     { id: "vs", part: "O", h: "Vital signs", items: [

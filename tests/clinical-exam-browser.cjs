@@ -48,7 +48,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     await page.addInitScript(()=>sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:admin@example.invalid",refreshToken:"",exp:Date.now()+3600000})));
     await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
     await page.evaluate(()=>openClinicalEncounter(scoped("notes").find(n=>n.id==="fn1")));
-    const open=async kind=>{await page.locator('[data-ce-open="'+kind+'"]').evaluate(b=>b.click());await page.locator("#ceRoot").waitFor()};
+    const open=async kind=>{await page.evaluate(k=>ceStart(k),kind);await page.locator("#ceRoot").waitFor()};
     const save=async()=>{await page.locator("#modal-root button[type=submit]").click();await page.locator("#ceRoot").waitFor({state:"detached"})};
     await open("pain");
     // Select two locations via actual SVG hit-testing and keyboard-accessible region list.
