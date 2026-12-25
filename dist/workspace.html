@@ -3855,7 +3855,7 @@ function ceOptions(values,selected,placeholder="Not assessed"){
 }
 function ceStart(kind){
   if(!ceEditable()||!["exam","pain"].includes(kind))return;
-  captured();
+  captured();autosaveTrack();
   ceWork={kind,id:noteDraft.id,clinic:clinicId,patient:noteDraft.patient,exam:CE.normalizeExam(noteDraft.detailedExam),pain:CE.normalizePain(noteDraft.painAssessment),view:"figure",sel:-1,group:"sensory"};
   if(ceWork.pain.length){ceWork.sel=0;ceWork.view=ceWork.pain[0].view}
   modal(kind==="pain"?"Pain assessment":"Detailed physical examination",'<div id="ceRoot"></div>',"clinicalexam-save","Save to note",true);
@@ -3946,7 +3946,7 @@ function ceSave(){
     n.detailedExam=CE.normalizeExam(ceWork.exam);if(!Object.keys(n.detailedExam).length)delete n.detailedExam;
     let reconciled=CE.reconcile(n);n.assessmentSelections=reconciled.assessmentSelections;if(reconciled.psy)n.psy=reconciled.psy;
   }
-  ceWork=null;close();render();autosaveSoon();toast("Findings saved to draft note.");
+  ceWork=null;close();render();autosaveNote(true);toast("Findings saved to draft note.");
 }
 document.addEventListener("click",e=>{
   const open=e.target.closest?.("[data-ce-open]");if(open){e.preventDefault();ceStart(open.dataset.ceOpen);return}
