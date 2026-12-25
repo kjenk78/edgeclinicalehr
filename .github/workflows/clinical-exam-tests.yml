@@ -1,0 +1,32 @@
+name: Clinical examination regression
+on:
+  pull_request:
+    paths:
+      - 'dist/workspace.html'
+      - 'dist/clinical-exam.js'
+      - 'dist/psych-note.js'
+      - 'server.mjs'
+      - 'tests/clinical-exam*'
+      - '.github/workflows/clinical-exam-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  clinical-exam:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      EDGE_STORE: memory
+      EDGE_AUTH: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check dist/clinical-exam.js && node --check server.mjs
+      - run: node --test tests/*.test.cjs tests/*.test.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/clinical-exam-browser.cjs
