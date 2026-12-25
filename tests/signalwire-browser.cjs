@@ -27,6 +27,9 @@ const base="http://127.0.0.1:18937";
    await page.addInitScript(()=>sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:sms-test@example.invalid",refreshToken:"",exp:Date.now()+3600000})));
    await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
    await page.evaluate(()=>nav("settings"));
+   // Settings panels are collapsed by default in the redesigned workspace.
+   const smsPanel=page.locator('[data-action="fold:sms"]');
+   if(await smsPanel.getAttribute("aria-expanded")!=="true")await smsPanel.click();
    await page.getByRole("button",{name:"Reply inbox & delivery"}).click();
    const dialog=page.getByRole("dialog",{name:"SMS reply inbox"});await dialog.waitFor();
    assert.ok(await dialog.getByText("fictional reply",{exact:false}).isVisible());assert.equal(await dialog.locator("img[src=x]").count(),0);

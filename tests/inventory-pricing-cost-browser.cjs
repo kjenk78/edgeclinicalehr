@@ -26,6 +26,9 @@ const base="http://localhost:18891";
     await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
     // Name on patient messages: preview, save, and full name when cleared.
     await page.evaluate(cid=>{clinicId=cid;nav("settings")},id);
+    // Settings panels are collapsed by default in the redesigned workspace.
+    const smsPanel=page.locator('[data-action="fold:sms"]');
+    if(await smsPanel.getAttribute("aria-expanded")!=="true")await smsPanel.click();
     await page.getByRole("button",{name:"Change name"}).click();await page.locator("#msgName").fill("Test Site Nashville");
     assert.match(await page.locator("#msgNamePreview").innerText(),/^Test Site Nashville: reminder/);if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,"msgname.png")});
     await page.locator("#modal-root button[type=submit]").click();await page.evaluate(()=>EdgeSync.flush());assert.equal((await read("clinics",id)).messageName,"Test Site Nashville");
