@@ -466,6 +466,15 @@ body.ec-composer .note-actionbar .note-progress[open] .note-progress-list{positi
 @media(max-width:900px){.chart-pin{margin:0 -16px 14px;padding:12px 16px 8px}}
 .chart-pin .safety-main > svg,.chart-pin .safety-main > .icon{display:none}
 @media(max-width:900px){body.ec-composer #noteForm > .composer-sect.ec-major > *:not(.composer-title){margin-left:0}}
+/* logo flush left in the top bar; menu toggle moved down into the rail */
+@media(min-width:901px){
+ .topbar{margin-left:calc(var(--navw) * -1);padding-left:16px;z-index:60;position:sticky}
+ .sidebar{padding-top:56px!important;z-index:20}
+ .sidebar .nav-cap{background:none!important;height:auto!important;padding:10px 0 6px!important;border-bottom:1px solid var(--line);margin-bottom:4px}
+ .sidebar .nav-toggle{color:var(--ink)!important;background:none}
+ .sidebar .nav-toggle:hover{background:var(--tint)}
+ .sidebar .nav-toggle svg{stroke:currentColor}
+}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 </head><body><div id="app"></div><div id="modal-root"></div><div id="print-root" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div><script src="/psych-intake.js"></script><script src="/pc-intake.js"></script><script src="/note-scrub.js"></script><script src="/psych-note.js"></script><script src="/health-history.js"></script><script src="/wl-followup.js"></script><script>
