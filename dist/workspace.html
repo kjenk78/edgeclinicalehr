@@ -491,6 +491,7 @@ body.ec-composer #noteForm > .composer-sect.ec-major{margin-bottom:12px!importan
 .dx-note{margin-top:14px;font-size:12px;color:var(--muted)}
 .th-prep-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin-top:6px}.th-prep-preview{background:var(--tint2,#f5f9fc);border:1px solid var(--line);border-radius:8px;padding:8px 12px}.th-prep-preview p{margin:2px 0 0;font-size:13.5px}
 .modal-backdrop{z-index:200!important}
+.ce-sys-btn{white-space:nowrap}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -3868,10 +3869,11 @@ function ceExamRow(g,t,side){
   return '<div class="ce-test-row"><div class="ce-result"><label for="'+id+'">'+esc(t.name)+(side?" · "+side:"")+'</label><select id="'+id+'" class="input" data-ce-k="'+esc(key)+'" data-ce-field="result">'+ceOptions(t.options,r.result,"Not tested / documented")+'</select></div>'+detail+'</div>';
 }
 function ceExamRender(){
-  const group=CE.groups.find(g=>g.id===ceWork.group)||CE.groups[0];
+  const GS=ceWork.groups?CE.groups.filter(g=>ceWork.groups.includes(g.id)):CE.groups;
+  const group=GS.find(g=>g.id===ceWork.group)||GS[0];
   const count=Object.keys(CE.normalizeExam(ceWork.exam)).length;
   return '<p class="muted">Document only tests actually performed or explicitly unable to assess. Blank and unperformed items, including their headings, are omitted from the note. Enter specific location and findings as needed.</p>'+
-    '<div class="ce-exam-tool"><label class="field">Examination section<select id="ceGroup">'+CE.groups.map(g=>'<option value="'+g.id+'"'+(g===group?" selected":"")+'>'+esc(g.label)+(Object.keys(CE.normalizeExam(ceWork.exam)).filter(k=>k.startsWith(g.id+"|")).length?" · "+Object.keys(CE.normalizeExam(ceWork.exam)).filter(k=>k.startsWith(g.id+"|")).length:"")+'</option>').join("")+'</select></label><span class="muted">'+count+' results documented</span></div>'+
+    '<div class="ce-exam-tool"><label class="field">Examination section<select id="ceGroup">'+GS.map(g=>'<option value="'+g.id+'"'+(g===group?" selected":"")+'>'+esc(g.label)+(Object.keys(CE.normalizeExam(ceWork.exam)).filter(k=>k.startsWith(g.id+"|")).length?" · "+Object.keys(CE.normalizeExam(ceWork.exam)).filter(k=>k.startsWith(g.id+"|")).length:"")+'</option>').join("")+'</select></label><span class="muted">'+count+' results documented</span></div>'+
     (group.id==="cn"?'<div class="heading-actions"><button class="btn small soft" type="button" data-ce-cn="2">CN II–XII intact (if all examined)</button><button class="btn small soft" type="button" data-ce-cn="1">CN I–XII intact (if all examined)</button></div>':"")+
     '<div class="ce-test-list">'+group.tests.map(t=>t.bilateral?'<details class="assess-group" '+(["Left","Right"].some(side=>ceWork.exam[[group.id,t.name,side].join("|")]?.result)?"open":"")+'><summary>'+esc(t.name)+'<span class="muted"> Left / right</span></summary>'+["Left","Right"].map(side=>ceExamRow(group,t,side)).join("")+'</details>':ceExamRow(group,t,"")).join("")+'</div>'+
     '<div class="wm-out"><strong>Documented findings</strong><pre id="ceOut">'+esc(CE.examText(ceWork.exam)||"No detailed examinations documented.")+'</pre></div>';
@@ -4001,6 +4003,34 @@ function cePainDoc(rows){
   return '<div class="doc-wound-map ce-pain-doc"><div class="wm-doc-pics">'+CE_PAIN_VIEWS.filter(([v])=>p.some(x=>x.view===v)).map(([v])=>cePainSvg(p,v)).join("")+'</div><p class="muted">Numbers correspond to documented pain locations.</p></div>';
 }
 
+
+// ---- Detailed exam buttons placed on each body system (before "Not assessed") ----
+const CE_SYS=[
+ {re:/neuro/i,keys:["pNeuro"],groups:["sensory","motor","cn"],label:"Detailed neuro exam"},
+ {re:/sensory/i,keys:["pSens"],groups:["sensory"],label:"Detailed sensory exam"},
+ {re:/musculo/i,keys:["pMsk"],groups:["shoulder","elbow","wrist","hip","knee","ankle","cervical","lumbar"],label:"Detailed MSK / orthopedic exam"},
+ {re:/eye/i,keys:["pEye"],groups:["eyes"],label:"Detailed eye exam"},
+ {re:/^heent/i,keys:["pHeent"],groups:["eyes","ent"],label:"Detailed HEENT exam"},
+ {re:/^ent|ear/i,keys:["pEar","pNose","pMouth"],groups:["ent"],label:"Detailed ENT exam"},
+ {re:/cardi/i,keys:["pCv"],groups:["cv"],label:"Detailed cardiovascular exam"},
+ {re:/resp|lung|chest|pulm/i,keys:["pResp"],groups:["resp"],label:"Detailed respiratory exam"},
+ {re:/abdom/i,keys:["pAbd"],groups:["abd"],label:"Detailed abdominal exam"},
+ {re:/extremit[a-z]*\s*\/\s*msk|limbs?\s*\/\s*msk/i,keys:["pLim"],groups:["vascular","foot","shoulder","elbow","wrist","hip","knee","ankle","cervical","lumbar"],label:"Detailed extremity / MSK exam"},
+ {re:/extrem|limb|vascular/i,keys:["pExt"],groups:["vascular","foot"],label:"Detailed vascular / foot exam"}
+];
+function ceSysCount(groups){try{return Object.keys(CE.normalizeExam(noteDraft?.detailedExam)).filter(k=>groups.includes(k.split("|")[0])).length}catch{return 0}}
+function ceSysBtn(sys,groups){let c=ceSysCount(groups);return '<button type="button" class="wm-chip ce-sys-btn" data-ce-sys="'+groups.join(",")+'" data-ce-label="'+esc(sys.label)+'" title="Special tests and detailed findings for this system">'+esc(sys.label)+(c?" ("+c+")":"")+'…</button>'}
+function cePlaceSystemButtons(){let f=$("#noteForm");if(!f||!noteDraft)return;f.querySelectorAll(".ce-sys-btn").forEach(b=>b.remove());let used=new Set();
+ // template rows
+ for(let row of f.querySelectorAll(".psy-row")){let inp=row.querySelector('input[name^="psy_p"]');if(!inp)continue;let key=inp.name.slice(4),lab=(row.querySelector(".psy-lab")?.textContent||"").trim(),sys=CE_SYS.find(x=>x.re.test(lab))||CE_SYS.find(x=>x.keys.includes(key));if(!sys)continue;let groups=sys.groups.filter(g=>!used.has(g));if(!groups.length)continue;groups.forEach(g=>used.add(g));let na=[...row.querySelectorAll('.psy-opt input[value="Not assessed"]')].map(x=>x.closest(".psy-opt"))[0],anchor=na||row.querySelector(".psy-other");if(anchor)anchor.insertAdjacentHTML("beforebegin",ceSysBtn(sys,groups));else row.querySelector(".psy-opts")?.insertAdjacentHTML("beforeend",ceSysBtn(sys,groups))}
+ // standard physical exam groups
+ for(let d of f.querySelectorAll('details.assess-group[data-assess-key^="pe_group_"]')){let nm=(d.querySelector(":scope > summary")?.childNodes[0]?.textContent||"").trim(),sys=CE_SYS.find(x=>x.re.test(nm));if(!sys)continue;let groups=sys.groups.filter(g=>!used.has(g));if(!groups.length)continue;groups.forEach(g=>used.add(g));let anchor=d.querySelector(".assess-options > .assessment-other");anchor?anchor.insertAdjacentHTML("beforebegin",ceSysBtn(sys,groups)):d.querySelector(".assess-options")?.insertAdjacentHTML("beforeend",ceSysBtn(sys,groups))}
+ // anything without a matching system keeps the general button, limited to those sections
+ let rest=CE.groups.map(g=>g.id).filter(id=>!used.has(id)),trig=f.querySelector('[data-ce-trigger="exam"]');
+ if(trig){if(!rest.length)trig.style.display="none";else{trig.style.display="";let b=trig.querySelector("[data-ce-open]");if(b){b.removeAttribute("data-ce-open");b.dataset.ceSys=rest.join(",");b.dataset.ceLabel="Other detailed exams";let c=ceSysCount(rest);b.textContent="Other detailed exams"+(c?" ("+c+")":"")+"\u2026"}}}}
+function ceStartSystem(groups,label){ceStart("exam");if(!ceWork)return;ceWork.groups=groups;ceWork.group=groups[0];let h=document.querySelector("#modal-root .modal h2, #modal-root .modal-head h2, #modal-root h2");if(h)h.textContent=label;ceRender()}
+document.addEventListener("click",e=>{let b=e.target.closest?.("[data-ce-sys]");if(!b)return;e.preventDefault();e.stopPropagation();ceStartSystem(b.dataset.ceSys.split(",").filter(Boolean),b.dataset.ceLabel||"Detailed physical examination")},true);
+(function(){const base=enhanceComposer;enhanceComposer=function(){base();if(page==="composer")try{cePlaceSystemButtons()}catch(e){console.error(e)}}})();
 </script>
 </body>
 </html>
