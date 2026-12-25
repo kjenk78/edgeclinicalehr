@@ -524,6 +524,18 @@ details.ec-wrap .wl-meds{margin:12px 0}
 @media(min-width:901px){.chart-pin .chart-head{flex-wrap:wrap;row-gap:10px}.chart-pin .chart-head > .heading-actions{flex-basis:100%;order:3;justify-content:flex-start;margin-left:72px!important}}
 .chart-pin .chart-photo{border-radius:50%}
 .ros-pain-btn{margin-left:8px}
+.ec-h-hide{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ec-alt-title{font-size:17px;font-weight:700;color:var(--dark)}
+.ec-med-orders{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.ec-med-orders-head{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px}
+.ec-med-orders .plan-workflow{display:grid;gap:6px;margin:0}
+.ec-med-orders .plan-workflow-block{background:#fff!important;border:1px solid var(--line)!important;border-radius:8px!important;padding:0!important;margin:0!important;box-shadow:none!important;min-height:0!important}
+.ec-med-orders .plan-workflow-block > .composer-title{padding:9px 12px!important;margin:0!important;min-height:0!important;font-size:14px}
+.ec-med-orders .plan-workflow-block > .composer-title h3,.ec-med-orders .plan-workflow-block > .composer-title h2{font-size:14px!important;font-weight:600}
+.ec-med-orders .plan-workflow-block > .composer-title .sect-chev{width:24px;height:24px}
+.ec-med-orders .plan-workflow-block > .composer-title svg.icon{width:16px;height:16px}
+.ec-med-orders .plan-workflow-block:not(.sect-collapsed) > *:not(.composer-title){padding:0 12px 12px}
+#noteForm table select{min-width:120px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -4065,7 +4077,7 @@ document.addEventListener("click",e=>{let b=e.target.closest?.("[data-ce-sys]");
 (function(){const base=enhanceComposer;enhanceComposer=function(){base();if(page==="composer")try{cePlaceSystemButtons()}catch(e){console.error(e)}}})();
 
 // ---- Note fields in the demo style: short dropdowns become pill choices; labels sit left of inputs ----
-function ecPillify(){let f=$("#noteForm");if(!f)return;for(let sel of f.querySelectorAll("select:not([multiple])")){if(sel.dataset.ecPill||sel.closest(".composer-meta,.vc-top,.modal,.ce-trigger,.note-outline,.psy-tools")||sel.disabled)continue;let opts=[...sel.options].filter(o=>!o.disabled&&!o.hidden);if(opts.length<2||opts.length>6)continue;let texts=opts.map(o=>o.textContent.trim());if(texts.some(t=>!t||t.length>30)||texts.join("").length>110)continue;sel.dataset.ecPill="1";sel.classList.add("ec-pill-src");let g=document.createElement("div");g.className="ec-pills";g.setAttribute("role","radiogroup");let lab=sel.closest("label")?.querySelector(":scope > span")?.textContent;if(lab)g.setAttribute("aria-label",lab);g.innerHTML=opts.map(o=>'<button type="button" role="radio" class="ec-pill'+(o.selected?" on":"")+'" aria-checked="'+(o.selected?"true":"false")+'" data-ec-v="'+esc(o.value)+'">'+esc(o.textContent.trim())+'</button>').join("");sel.after(g)}}
+function ecPillify(){let f=$("#noteForm");if(!f)return;for(let sel of f.querySelectorAll("select:not([multiple])")){if(sel.dataset.ecPill||sel.closest(".composer-meta,.vc-top,.modal,.ce-trigger,.note-outline,.psy-tools,table")||sel.disabled)continue;let opts=[...sel.options].filter(o=>!o.disabled&&!o.hidden&&!(o.value===""&&/^(select|choose)\b/i.test(o.textContent.trim())));if(opts.length<2||opts.length>6)continue;let texts=opts.map(o=>o.textContent.trim());if(texts.some(t=>!t||t.length>30)||texts.join("").length>110)continue;sel.dataset.ecPill="1";sel.classList.add("ec-pill-src");let g=document.createElement("div");g.className="ec-pills";g.setAttribute("role","radiogroup");let lab=sel.closest("label")?.querySelector(":scope > span")?.textContent;if(lab)g.setAttribute("aria-label",lab);g.innerHTML=opts.map(o=>'<button type="button" role="radio" class="ec-pill'+(o.selected?" on":"")+'" aria-checked="'+(o.selected?"true":"false")+'" data-ec-v="'+esc(o.value)+'">'+esc(o.textContent.trim())+'</button>').join("");sel.after(g)}}
 function ecPillSync(sel){let g=sel.nextElementSibling;if(!g||!g.classList.contains("ec-pills"))return;for(let b of g.querySelectorAll(".ec-pill")){let on=b.dataset.ecV===sel.value;b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on))}}
 document.addEventListener("click",e=>{let b=e.target.closest?.(".ec-pill");if(!b)return;e.preventDefault();let sel=b.parentElement.previousElementSibling;if(!sel||sel.tagName!=="SELECT"||sel.disabled)return;if(sel.value===b.dataset.ecV)return;sel.value=b.dataset.ecV;ecPillSync(sel);sel.dispatchEvent(new Event("input",{bubbles:true}));sel.dispatchEvent(new Event("change",{bubbles:true}))});
 document.addEventListener("change",e=>{if(e.target?.classList?.contains("ec-pill-src"))ecPillSync(e.target)});
@@ -4073,7 +4085,7 @@ document.addEventListener("change",e=>{if(e.target?.classList?.contains("ec-pill
 
 // ---- Group loose blocks of each note section into titled, collapsible cards (demo layout) ----
 var ecWrapOpen={};
-function ecWrapTitle(sec,el){if(sec.classList.contains("wl-sect"))return "Weight-loss visit";if(el.querySelector("#noteDxSearch")&&el.querySelector("[name=a]"))return "Assessment & diagnoses";if(el.matches(".dx-panel")||el.querySelector("#noteDxSearch"))return "Diagnoses (ICD-10)";if(el.querySelector('[name=chief]'))return "Chief concern";if(el.querySelector('[name=a]')||el.matches('label.field')&&el.querySelector('[name=a]'))return "Clinical assessment";if(el.querySelector('[name=p]'))return "Plan narrative";if(el.matches(".problem-plan"))return "Problem-based plan";if(/Recorded measurements/.test(el.textContent.slice(0,200)))return "Recorded measurements";if(el.matches(".history-snapshot")||/^Chart history/.test((sec.querySelector(":scope > .composer-title h2")?.textContent||"")))return "Chart history & allergies";if(el.matches(".psy-coding"))return "Coding assistant";if(el.querySelector("#finalCpt,[name=cpt]"))return "Billing code (CPT)";return ""}
+function ecWrapTitle(sec,el){if(sec.classList.contains("wl-sect"))return "Weight-loss visit";if(el.querySelector("#noteDxSearch")&&el.querySelector("[name=a]"))return "Assessment & diagnoses";if(el.matches(".dx-panel")||el.querySelector("#noteDxSearch"))return "Diagnoses (ICD-10)";if(el.querySelector('[name=chief]'))return "Chief concern";if(el.querySelector('[name=a]')||el.matches('label.field')&&el.querySelector('[name=a]'))return "Clinical assessment";if(el.querySelector('[name=p]'))return "Plan narrative";if(el.matches(".problem-plan"))return "Problem-based plan";if(/Recorded measurements/.test(el.textContent.slice(0,200)))return "Recorded measurements";if(el.matches(".history-snapshot")||/^Chart history/.test((sec.querySelector(":scope > .composer-title h2")?.textContent||"")))return "Chart history & allergies";if(el.matches(".psy-coding"))return "Coding assistant";return ""}
 function ecWrapLoose(){let f=$("#noteForm");if(!f)return;let open=new Set();
  for(let sec of ecMajorSects(f)){let wl=sec.classList.contains("wl-sect"),kids=[...sec.children].filter(c=>!c.matches(".composer-title,details,.psy-part-wrap,.plan-workflow,.rm-section,.ce-trigger,.sect-bulk,script,.ec-wrap")&&(wl||!c.classList.contains("empty")));if(!kids.length)continue;
   let groups=[],cur=null;for(let el of kids){let t=ecWrapTitle(sec,el);if(!cur||t&&t!==cur.t&&!sec.classList.contains("wl-sect")){if(!t&&cur){cur.els.push(el);continue}cur={t:t||"Additional details",els:[el]};groups.push(cur)}else cur.els.push(el)}
@@ -4091,6 +4103,11 @@ function rosPainPlace(){let f=$("#noteForm");if(!f||!noteDraft)return;f.querySel
  let host=row.matches("tr")?row.lastElementChild:row.querySelector(".wm-ros-choice,.psy-opts")||row;host.insertAdjacentHTML("beforeend",html)}
 document.addEventListener("change",e=>{let el=e.target;if(!el?.closest?.("#noteForm")||!rosPainEndorsed(el))return;setTimeout(()=>{if(page==="composer"&&!$("#ceRoot"))ceStart("pain")},60)});
 (function(){const base=enhanceComposer;enhanceComposer=function(){base();if(page==="composer")try{rosPainPlace()}catch(e){console.error(e)}}})();
+
+// ---- Plan: orders sit inside the Medication management card; Coding section reads "Coding & compliance" ----
+function ecMedOrders(){let f=$("#noteForm");if(!f)return;let plan=ecMajorSects(f).find(s=>(s.querySelector(":scope > .composer-title h2")?.textContent||"").trim()==="Plan");if(!plan)return;let wf=plan.querySelector(".plan-workflow"),med=[...plan.querySelectorAll("details.psy-sec")].find(d=>/^Medication management/i.test((d.querySelector(":scope > summary")?.textContent||"").replace(/^\s+/,"")));if(!wf||!med||med.contains(wf))return;let body=med.querySelector(":scope > .psy-body")||med;let box=document.createElement("div");box.className="ec-med-orders";box.innerHTML='<div class="ec-med-orders-head">Orders this visit</div>';body.appendChild(box);box.appendChild(wf)}
+function ecCodingTitle(){let f=$("#noteForm");if(!f)return;for(let s of ecMajorSects(f)){let h=s.querySelector(":scope > .composer-title h2");if(!h||!/^Coding assistant$/.test(h.textContent.trim()))continue;if(!s.querySelector(":scope > .composer-title > .ec-alt-title")){h.classList.add("ec-h-hide");h.insertAdjacentHTML("afterend",'<span class="ec-alt-title">Coding &amp; compliance</span>')}}}
+(function(){const base=enhanceComposer;enhanceComposer=function(){if(page==="composer")try{ecMedOrders();ecCodingTitle()}catch(e){console.error(e)}base()}})();
 </script>
 </body>
 </html>
