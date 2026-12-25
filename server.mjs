@@ -4,6 +4,7 @@
 //   signed-in user on every request and scopes records by clinic and patient.
 // Google Cloud Run handles TLS.
 import http from "node:http";
+import { enavviApi, receiveWebhook } from "./lib/enavvi.mjs";
 import { readFileSync, existsSync } from "node:fs";
 import { telehealthLink, checkVisitLink, insuranceCardViaVisit, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
@@ -184,6 +185,7 @@ async function handleApi(req, path) {
   if (path === "/api/telehealth-settings") return telehealthSettingsApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/telehealth/")) return telehealthApi(me,req.method,path.slice("/api/telehealth/".length),req.method==="POST"?await readBody(req,2048):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/csmd-site/")) { const action=path.slice("/api/csmd-site/".length); return csmdSiteApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="certificate"?5600000:8192):null); }
+  if (path.startsWith("/api/enavvi/")) return enavviApi(me, req.method, path.slice("/api/enavvi/".length), req.method === "POST" ? await readBody(req, 2048) : null);
   if (path === "/api/insurance-billing/eligibility") return eligibilityApi(me,req.method,req.method==="POST"?await readBody(req,1024):null);
   if (path === "/api/insurance-billing/settings") return insuranceSettingsApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
   if (path === "/api/clinic-identifiers") return clinicIdentifiersApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
@@ -265,6 +267,17 @@ const server = http.createServer(async (request, response) => {
     } catch(e) {
       return send(e.status===403?403:500,Buffer.from(e.status===403?"Invalid callback":"Callback unavailable"));
     }
+  }
+  // eNavvi prescription updates: verified twice (HMAC + RS256 JWS) inside receiveWebhook, answered fast.
+  if (path === "/enavvi/prescription-updates") {
+    if (request.method !== "POST" || request.url !== path) return send(405, Buffer.alloc(0));
+    try {
+      let size = 0; const chunks = [];
+      for await (const chunk of request) { size += chunk.length; if (size > 16384) return send(401, Buffer.alloc(0)); chunks.push(chunk); }
+      const r = await receiveWebhook(request.headers, Buffer.concat(chunks));
+      if (r.status === 401) console.warn("enavvi webhook rejected:", r.why);
+      return send(r.status, Buffer.alloc(0));
+    } catch (e) { console.error("enavvi webhook", e?.message); return send(500, Buffer.alloc(0)); }
   }
   if (path.startsWith("/api/")) {
     try {
