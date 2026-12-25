@@ -3450,7 +3450,8 @@ function initializeAssignedLogin(){
   document.documentElement.classList.add("assigned-entry-preview");
   return true;
 }
-if(initializeAssignedLogin()){restoreView();try{render()}catch(e){console.error(e);try{sessionStorage.removeItem(VIEW_KEY)}catch{}page=assignedLogin?.kind==="patient"?"portal":"dashboard";noteDraft=null;render()}}
+// The first render runs at the end of this script, once every section below is defined.
+function edgeBoot(){if(initializeAssignedLogin()){restoreView();try{render()}catch(e){console.error(e);try{sessionStorage.removeItem(VIEW_KEY)}catch{}page=assignedLogin?.kind==="patient"?"portal":"dashboard";noteDraft=null;render()}}}
 
 
 // ---- 4-digit signing PIN (clinicians who sign SOAP notes) ----
@@ -4173,6 +4174,9 @@ function priorHeight(p){let log=(p?.vitalsLog||[]).filter(v=>Number(v?.values?.h
 
 // Once eNavvi is connected on the server, clinics without another e-prescribing vendor get it automatically.
 (function(){let tries=0;function go(){if(enavviServer!==undefined||tries++>20||!window.EdgeAuth?.api)return;EdgeAuth.api("/api/enavvi/config").then(c=>{enavviServer=c||null}).catch(()=>setTimeout(go,4000))}setTimeout(go,2500)})();
+
+// First render (after all definitions, so a refresh can reopen any page, including an encounter note).
+edgeBoot();
 </script>
 </body>
 </html>
