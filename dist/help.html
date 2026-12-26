@@ -426,6 +426,21 @@ mark{background:#fff1a8;padding:0}
     <li><b>Staff access &amp; permissions:</b> expand the tile, then click a clinic to see its staff and grant extra module or report access. Each area can be <b>Off</b>, <b>View only</b> or <b>Full access</b>. See <a href="#view-only">View-only access</a>.</li>
     <li><b>Records:</b> <b class="ui">Records &amp; migration</b> has exports and backups (<b class="ui">Download current full backup</b>).</li>
   </ul>
+  <h3 id="login-locations">Limit where staff can sign in</h3>
+  <p>Administrators can do this for any clinic. Subadministrators can do it for their own clinic.</p>
+  <ol>
+    <li>Administrators: choose <b class="ui">Manage site</b> for the clinic, then <b class="ui">Settings</b> next to <b>Login locations</b>. Subadministrators: open <b>Clinic &amp; team settings</b> and choose <b class="ui">Login locations</b> on the clinic card.</li>
+    <li>Choose <b class="ui">Add the network I'm on</b>, or type the clinic's public internet (IP) address and a name. Add each building separately.</li>
+    <li>Tick <b>Allow staff to use this clinic only from these locations</b> and save.</li>
+  </ol>
+  <p><b>For one person:</b> in the same window, under <b>Limits for specific staff</b>, choose the person and <b class="ui">Set limits</b>. Their own list is used instead of the clinic's list, even when clinic limits are off. Someone who works from home and at the clinic needs both addresses. Only the organization administrator can set limits for a subadministrator.</p>
+  <ul>
+    <li>Ask your internet provider whether your address stays the same. If it changes, staff are locked out until the list is updated.</li>
+    <li>Staff in other places lose access right away. Add the locations of anyone who works from home.</li>
+    <li>The organization administrator can always sign in. Patients, online booking and patient links aren't affected.</li>
+    <li>The activity log records changes and blocked sign-ins.</li>
+  </ul>
+  <details><summary>It says you can open this clinic only from approved locations</summary><p>The message shows your network address. Send it to your administrator or subadministrator and ask them to approve it. If you are at the clinic, check that you're on the clinic's Wi-Fi and not phone data or a VPN.</p></details>
   <h3 id="view-only">View-only access</h3>
   <p>View only lets a staff member read an area without changing anything in it. Use it, for example, to let front desk staff read encounter notes.</p>
   <ol>
