@@ -1,0 +1,33 @@
+name: Medication intelligence pilot
+on:
+  pull_request:
+    paths:
+      - 'dist/edge-medication-intelligence.*'
+      - 'lib/medication-intelligence.mjs'
+      - 'lib/medication-data/**'
+      - 'server.mjs'
+      - 'scripts/import-rxnorm.py'
+      - 'tests/medication-intelligence*'
+      - '.github/workflows/medication-intelligence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  medication-intelligence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      EDGE_STORE: memory
+      EDGE_AUTH: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check server.mjs && node --check dist/edge-medication-intelligence.js
+      - run: node --test tests/*.test.cjs tests/*.test.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/medication-intelligence-browser.cjs

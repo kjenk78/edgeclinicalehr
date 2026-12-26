@@ -1,0 +1,10 @@
+{
+  "version": "2026-12-25-draft.1",
+  "status": "draft-clinician-review-required",
+  "rules": [
+    {"id":"ddi-fluoxetine-tramadol","left":["fluoxetine"],"right":["tramadol"],"severity":"major","risk":"Potentially life-threatening serotonin syndrome.","review":"Review concurrent use and monitoring against the current prescribing information.","source":"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=5336ce59-7a6c-4db9-8512-299cc5e599c0","section":"5.2, 7"},
+    {"id":"ddi-warfarin-nsaid","left":["warfarin"],"right":["ibuprofen","naproxen","celecoxib","diclofenac","indomethacin","ketorolac","piroxicam","mefenamic acid","diflunisal","ketoprofen","oxaprozin","sulindac"],"severity":"major","risk":"Increased bleeding risk with concurrent NSAID use.","review":"Review need for concurrent therapy and bleeding monitoring with the current prescribing information.","source":"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=884cdbf6-0a52-4126-8e14-b0d7c9367e33","section":"7.2"},
+    {"id":"ddi-sildenafil-nitrate","left":["sildenafil"],"right":["nitroglycerin","isosorbide mononitrate","isosorbide dinitrate"],"severity":"contraindicated","risk":"Concurrent organic nitrates may produce marked hypotension.","review":"Review the labeled contraindication before proceeding.","source":"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=dc4430cc-8238-4d6d-99ff-bbb9d0b51bd1","section":"4.1, 7.1"},
+    {"id":"ddi-clarithromycin-statin","left":["clarithromycin"],"right":["simvastatin","lovastatin"],"severity":"contraindicated","risk":"Increased statin exposure and risk of rhabdomyolysis.","review":"Review the labeled contraindication before proceeding.","source":"https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3ba1da51-ba5b-323f-e063-6294a90a0333","section":"4.5, 5.4, 7"}
+  ]
+}
