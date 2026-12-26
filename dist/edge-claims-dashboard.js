@@ -54,6 +54,15 @@ function edgeOpenClearinghouse(clinic){
     (r.holds.length?'<div class="table-wrap"><table><thead><tr><th>Worksheet</th><th>Format</th><th>Vendor</th><th>Charge snapshot</th><th>Status</th></tr></thead><tbody>'+r.holds.map(x=>'<tr><td>'+esc(x.worksheet)+'</td><td>'+esc(x.format)+'</td><td>'+esc(x.vendor)+'</td><td>'+esc(money(x.chargeCents))+'</td><td>'+esc(x.status)+'</td></tr>').join("")+'</tbody></table></div>':'<p>No claims held locally.</p>')+(r.holdCount>100?'<small>Showing 100 most recent holds.</small>':'')+'</section>'+
     '<section class="settings-card"><h3>Fictional integration lab</h3><p class="muted">Simulates acknowledgments, denials, duplicate remittances, payment review and timeouts. Does not use patient data, call a vendor or change the ledger.</p>'+
     (vendor?'<form data-form-local="simulate" '+grid+'>'+label("Scenario",select("scenario",[["paid","Accepted & paid"],["rejected","Claim rejection"],["denied","Payer denial"],["duplicate","Duplicate remittance"],["timeout","Unknown submission status"],["adjustment","Adjustment review"]],"paid"))+'<button class="btn primary" type="submit">Run fictional test</button></form>':'<p>Choose a preferred clearinghouse to run fictional tests.</p>')+'<div data-simulation aria-live="polite"></div></section>';
+  if(r.availityDemo){
+   const a=r.availityDemo,section=document.createElement("section");
+   section.className="settings-card";section.style.marginTop="16px";
+   section.innerHTML='<h3>Availity external demo</h3><p class="muted">Uses only fixed synthetic requests against the approved Demo product. A response is accepted only if Availity confirms it is a mock. No patient data, claim submission, or ledger changes.</p>'+
+     '<p><strong>'+esc(a.available?"Server demo configuration present — connection not yet verified":a.enabled?"Server demo credentials missing":"Server demo disabled")+'</strong></p>'+
+     (a.canRun&&a.available?'<form data-form-local="availity-demo" '+grid+'>'+label("External demo scenario",select("scenario",a.scenarios.map(x=>[x.id,x.label]),"coverage-complete"))+'<button class="btn primary" type="submit">Run Availity demo test</button></form>':'<p class="muted">'+esc(a.canRun?"Configure the approved demo credentials on the staging server to enable testing.":"An organization administrator can run external demo tests.")+'</p>')+
+     '<div data-availity-result aria-live="polite"></div>';
+   content.append(section);
+  }
   const routeForm=content.querySelector('[data-form-local="route"]');
   if(routeForm){
    const update=()=>{
@@ -70,6 +79,7 @@ function edgeOpenClearinghouse(clinic){
   if(!action)return;e.preventDefault();if(busy)return;
   const payload=Object.fromEntries(new FormData(f));if(payload.patientStatus==="")delete payload.patientStatus;
   if(action==="preview")content.querySelector("[data-preview]").replaceChildren();
+  if(action==="availity-demo")content.querySelector("[data-availity-result]").replaceChildren();
   setBusy(true);alert("Working…");
   try{
    const r=await api(action,payload);
@@ -84,6 +94,13 @@ function edgeOpenClearinghouse(clinic){
      button.onclick=async()=>{if(busy)return;setBusy(true);alert("Holding locally…");try{await api("hold",payload);await reload();alert("Claim held locally. No transmission or payment posting occurred.");}catch(err){alert(err.message||"Unable to hold claim.");}finally{setBusy(false);}};
      box.append(button);
     }
+   }else if(action==="availity-demo"){
+    const summary=r.summary||{},box=content.querySelector("[data-availity-result]");
+    const metric=(name,v)=>v===undefined||v===null?"":'<li>'+esc(name)+': '+esc(String(v))+'</li>';
+    box.innerHTML='<h4>'+esc(r.passed?"Verified Availity mock response":"Demo test not passed")+'</h4><p>'+esc(r.message)+'</p><p>HTTP '+esc(String(r.httpStatus))+' · Mock confirmation: '+(r.mockConfirmed?"Yes":"No")+(r.documentedScenario?" · Documented scenario":" · Availability probe")+'</p>'+
+      '<ul>'+metric("Response status code",summary.statusCode)+metric("Synthetic plans",summary.planCount)+metric("Synthetic claim results",summary.claimCount)+metric("Synthetic payer results",summary.payerCount)+metric("Service lines",summary.serviceLineCount)+metric("Validation messages",summary.validationCount)+'</ul>'+
+      (summary.benefits?.length?'<div class="table-wrap"><table><thead><tr><th>Demo benefit</th><th>Network</th><th>Amount</th><th>Total</th><th>Remaining</th><th>Units</th></tr></thead><tbody>'+summary.benefits.map(b=>'<tr>'+[b.type,b.network,b.amount,b.total,b.remaining,b.units].map(v=>'<td>'+esc(v===null||v===undefined?"—":String(v))+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>':'')+
+      '<strong>Test data only. Live eligibility and billing remain disabled.</strong>';
    }else if(action==="simulate"){
     content.querySelector("[data-simulation]").innerHTML='<h4>Fictional result</h4><ol>'+r.events.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ol>'+(r.amounts?'<p>Test charge '+esc(money(r.amounts.chargeCents))+' · Test payment '+esc(money(r.amounts.paidCents))+' · Test patient amount '+esc(money(r.amounts.patientCents))+' · Test adjustment '+esc(money(r.amounts.adjustmentCents))+'</p>':'')+'<strong>No real claim transmitted or payment posted.</strong>';
    }else{await reload();}

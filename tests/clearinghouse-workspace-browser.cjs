@@ -1,5 +1,5 @@
 // Clearinghouse workspace browser smoke test; fictional data and in-memory API only.
-// Run: node tests/csmd-site-browser.cjs (requires Playwright and Chromium).
+// Run: node tests/clearinghouse-workspace-browser.cjs (requires Playwright and Chromium).
 const {chromium}=require("playwright");
 const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";
@@ -11,6 +11,16 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
   await saveRecords(me,{upserts:[{coll:"clinics",item:{...c,name:"Fictional Site",address:"123 Fake Street, Nashville, TN 37201",phone:"8663004213"}}]});
   await clinicIdentifiersApi(me,"POST",null,{clinic:id,npi:"0123456789",licenseNumber:"FICTIONAL-CLINIC-LICENSE",ein:"98-7654321"});
   const {clearinghouseWorkspaceApi}=await import("../lib/clearinghouse-workspace-api.mjs");
+  const {createAvailityDemoClient}=await import("../lib/availity-demo.mjs");
+  const env={};
+  const vendorCalls=[];
+  const demo=createAvailityDemoClient({env,fetchImpl:async(url,req)=>{
+    vendorCalls.push(url);
+    assert.equal(req.redirect,"error");
+    const body=url.endsWith("/token")?{access_token:"browser-mock-token",token_type:"bearer",expires_in:300,scope:"healthcare-hipaa-transactions-demo healthcare-hipaa-transactions-demo-demo"}:
+      {statusCode:"4",patient:{firstName:"SHOULD-NOT-RENDER"},plans:[{statusCode:"1",benefits:[{amounts:{coPayment:{inNetwork:[{amount:25,units:"USD"}]}}}]}]};
+    return new Response(JSON.stringify(body),{headers:{"Content-Type":"application/json","X-Api-Mock-Response":"true"}});
+  }});
   const addr={line1:"123 Fake Street",city:"Nashville",state:"TN",zip:"37201-0000"};
   const rec=(coll,item)=>({coll,id:coll+"__"+item.id,fields:{coll,clinic:item.clinic,patient:item.patient||"",data:JSON.stringify(item)}});
   // Store flat record documents directly; the normal API reads the same data.
@@ -37,7 +47,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
         if(u.pathname.startsWith("/api/")){
           let result;const b=req.method()==="POST"?req.postDataJSON():null;
           if(u.pathname==="/api/session")result={me:{...me,clinics:[{id,name:"Fictional Site"}]},db:await loadDb(me)};
-          else if(u.pathname.startsWith("/api/clearinghouse/"))result=await clearinghouseWorkspaceApi(me,req.method(),u.pathname.split("/").at(-1),u.searchParams,b);
+          else if(u.pathname.startsWith("/api/clearinghouse/"))result=await clearinghouseWorkspaceApi(me,req.method(),u.pathname.split("/").at(-1),u.searchParams,b,demo);
           else if(u.pathname==="/api/insurance-billing/settings")result=await (await import("../lib/insurance-settings.mjs")).insuranceSettingsApi(me,req.method(),u.searchParams,b);
           else if(u.pathname==="/api/records")result=await saveRecords(me,b);
           else if(u.pathname==="/api/clinic-identifiers")result=await clinicIdentifiersApi(me,req.method(),u.searchParams,b);
@@ -81,9 +91,22 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     await dialog.getByRole("cell",{name:"Held locally — not transmitted"}).waitFor();
     await dialog.getByRole("button",{name:"Check worksheet"}).click();
     await dialog.getByText("This encounter is already held locally.").waitFor();
-    await dialog.locator('[name="scenario"]').selectOption("duplicate");
+    await dialog.locator('[data-form-local="simulate"] [name="scenario"]').selectOption("duplicate");
     await dialog.getByRole("button",{name:"Run fictional test"}).click();
     await dialog.getByText("Duplicate — held for review").waitFor();
+    await dialog.getByText("Server demo disabled",{exact:true}).waitFor();
+    assert.equal(vendorCalls.length,0);
+    assert.equal(await dialog.getByRole("button",{name:"Run Availity demo test"}).count(),0);
+    Object.assign(env,{EDGE_AVAILITY_DEMO_ENABLED:"1",EDGE_AVAILITY_DEMO_CLIENT_ID:"fake-id",EDGE_AVAILITY_DEMO_CLIENT_SECRET:"fake-secret"});
+    await dialog.getByRole("button",{name:"Close",exact:true}).click();
+    await page.getByRole("button",{name:"Clearinghouse workspace",exact:true}).click();
+    await dialog.getByRole("heading",{name:"Availity external demo"}).waitFor();
+    await dialog.getByRole("button",{name:"Run Availity demo test"}).click();
+    await dialog.getByText("Verified Availity mock response",{exact:true}).waitFor();
+    await dialog.getByRole("cell",{name:"Copayment",exact:true}).waitFor();
+    assert.equal(await dialog.getByText("SHOULD-NOT-RENDER").count(),0);
+    assert.equal(vendorCalls.length,2);
+    await dialog.getByText("Test data only. Live eligibility and billing remain disabled.").waitFor();
     assert.equal((await store.query("clearinghouseLocalHolds",[])).length,1);
     await dialog.getByRole("button",{name:"Close",exact:true}).click();
     await page.evaluate(()=>nav("payments"));

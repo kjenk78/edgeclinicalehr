@@ -103,3 +103,110 @@ authenticated session. The setup form does not accept credentials or endpoints.
 `node --test tests/clearinghouse-workspace.test.mjs tests/claim-formats.test.mjs tests/clearinghouse-preflight.test.mjs tests/billing-automation-policy.test.mjs tests/eligibility-api.test.mjs`
 
 With Playwright Chromium installed: `node tests/clearinghouse-workspace-browser.cjs`.
+
+## Availity approved Demo product — credentialed sandbox connection
+
+The new **Availity external demo** panel in Billing → Claims management →
+Clearinghouse workspace uses the approved Healthcare HIPAA Transactions Demo
+product. It is separate from the earlier local fictional lab, the patient chart
+eligibility readiness check and the local claim hold queue. No clinic or patient
+identifiers, claim worksheets, billing records or user-supplied request parameters
+are sent to Availity. The vendor receives fixed fictional test inputs only.
+
+### Staging setup (not production)
+
+The registered demo app is **EdgeClinical EHR Sandbox**, portal application ID
+6190 (this is not the OAuth client ID). The approved product's client info
+specifies client credentials, secret-post authentication, and the two demo
+scope strings. The product reference specifies the `https://api.availity.com/v1`
+base, including `/token`. The adapter fixes these values and rejects redirects;
+it cannot accept production scope, endpoints, or patient data.
+
+1. In the **staging** Google Cloud project's Secret Manager, create separate
+   secrets for the approved demo API key and secret. Copy their actual values
+   directly from the portal's approved-access page; never paste them into chat,
+   Git, browser storage, app configuration records or shell history.
+2. Give the dedicated staging runtime service account Secret Accessor **only**
+   for those two secrets. In the staging Cloud Run service, reference these
+   secrets as environment variables `EDGE_AVAILITY_DEMO_CLIENT_ID` and
+   `EDGE_AVAILITY_DEMO_CLIENT_SECRET`. Set non-secret
+   `EDGE_AVAILITY_DEMO_ENABLED=1` on staging only. Keep the flag unset or
+   disabled in production; it defaults off. Do not use a production Availity
+   subscription or credentials.
+3. Deploy this branch to the staging service and sign in as an organization
+   Administrator. Choose Availity in the test clinic's clearinghouse preference.
+   Open the external demo panel, which will show whether the staging server
+   configuration exists. The panel correctly does **not** claim connectivity
+   until an actual request returns a confirmed vendor mock.
+4. Run the "Eligibility — completed", rejected subscriber/provider, pending,
+   retrying and validation-error scenarios. The supported professional cost
+   estimate is a read-only fetch of a documented canned response ID. Verify each
+   HTTP status and the vendor `X-Api-Mock-Response: true` response header.
+   Pending/error scenarios are intentional; matching HTTP status proves the
+   expected mock response, not a real insurance determination. No polling or
+   automatic retry takes place. A mock response without recognized success shape
+   or the expected HTTP status is not marked passed.
+5. Claim Statuses and Payer List are approved product entries, but no named
+   demo scenario IDs are published in the reference. Only fixed read/inquiry
+   availability probes are available; they must return confirmed mock data and
+   the documented successful response structure to pass. If a probe does not
+   return the confirmation header, its body is discarded. Contact Availity for
+   supported scenario IDs instead of guessing them.
+6. The application exposes only the synthetic aggregate response and safe
+   benefit amount fields, never raw JSON, names, member IDs, token, secret or
+   upstream error text. Test intent and result status are recorded in
+   the clinic's existing local audit collection. All existing billing and
+   patient eligibility behavior remains disabled for external transmission.
+
+Secret Manager / Cloud Run setup:
+https://docs.cloud.google.com/run/docs/configuring/services/secrets
+
+### Test harness
+
+Local automated tests (transport is mocked; no vendor credentials needed):
+
+`node --test tests/availity-demo.test.mjs tests/clearinghouse-workspace.test.mjs tests/eligibility-api.test.mjs`
+
+The existing Playwright workspace test runs a mock transport through the server
+API and checks that the UI displays only allowed test values. CI also runs the
+existing full unit and billing browser regressions.
+
+To test the real approved demo service, execute the credentialed smoke harness
+from an isolated operator environment with the same secret-backed variables
+already injected. It does not read or write any EHR database.
+
+`node tests/availity-demo-smoke.mjs` (all explicitly documented scenarios)
+
+`node tests/availity-demo-smoke.mjs --all` (also includes the two availability probes)
+
+`node tests/availity-demo-smoke.mjs coverage-complete` (one scenario)
+
+Exit 0 means all selected requests returned confirmed mock responses with the
+expected protocol/status/shape. Exit 1 means one or more tests failed or was
+unconfirmed. Exit 2 means no request was performed because configuration or
+scenario selection was missing. A successful unit test with an injected HTTP
+fixture is not the same as a credentialed vendor test.
+
+The adapter allows one concurrent request and caps requests to 100 scenarios
+per UTC day per process with at least 1.5 seconds between runs on that process.
+These are not distributed quotas; use one staging instance and observe the
+approved plan's 500 requests/day and 5/sec. Token caching is bounded to the
+documented five-minute lifetime. Authentication errors do not log credentials,
+bearer tokens or vendor response bodies. No secret is stored by EdgeClinical's
+EHR records API.
+
+### Official references
+
+- Product reference (approved Demo):
+  https://developer.availity.com/portal/catalogue-products/healthcare-hipaa-transactions-demo-1
+- Getting started and mock-response instructions:
+  https://developer.availity.com/partner/gettingstarted
+- Coverages, Claim Statuses, Payer List and Professional cost-estimate docs:
+  https://developer.availity.com/blog/2025/3/25/hipaa-transactions
+- API guide:
+  https://developer.availity.com/blog/2025/3/25/availity-api-guide
+
+The Demo plan is canned data, not a certification or end-to-end payer test.
+Professional claim submission (837P), institutional claim submission (837I),
+835 ingestion and payment posting, and production eligibility still require
+separate approved access, implementation and validation.
