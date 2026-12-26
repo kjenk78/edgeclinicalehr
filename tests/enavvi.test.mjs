@@ -70,6 +70,14 @@ test("patient is built from the chart, upserted, and linked for prescription upd
   assert.equal((await store.get("enavviPatients","4821-AAAABBBBCCCCDDDD")).patient,"p1");
 });
 
+test("hand-off reads one-line addresses, keeps suffixes, and names what is missing",()=>{
+  const pp=E.patientPayload({name:"John Q Smith Jr",dob:"1980-02-02",email:"j@example.com",phone:"1-615-555-0100",sex:"Male",address:"1 Main St, Apt 2, Nashville, TN 37000"});
+  assert.deepEqual([pp.firstName,pp.middleName,pp.lastName,pp.phoneNumber],["John","Q","Smith Jr","6155550100"]);
+  assert.deepEqual([pp.address,pp.apt,pp.city,pp.stateShortName,pp.zipCode],["1 Main St","Apt 2","Nashville","TN","37000"]);
+  assert.deepEqual(E.notSent(pp),[]);
+  assert.equal(E.patientPayload({name:"A B",address:"1 Main St, Nashville, TN 37000"}).city,"Nashville");
+  assert.deepEqual(E.notSent(E.patientPayload({name:"A B",dob:"1980-02-02",email:"a@example.com",phone:"555"})),["phone number","complete address","sex"]);
+});
 test("webhook HMAC matches the Standard Webhooks reference vector",()=>{
   assert.equal(E.webhookSignatureOk("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw","msg_p5jXN8AQM9LWM0D4loKWxJek","1614265330",Buffer.from('{"test": 2432232314}'),"v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="),true);
   assert.equal(E.webhookSignatureOk("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw","msg_p5jXN8AQM9LWM0D4loKWxJek","1614265330",Buffer.from('{"test": 2432232315}'),"v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="),false);

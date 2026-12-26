@@ -6,6 +6,9 @@ on:
       - 'lib/medication-intelligence.mjs'
       - 'lib/medication-data/**'
       - 'dist/edge-pharmacy.*'
+      - 'dist/edge-rx-defaults.*'
+      - 'tests/rx-defaults*'
+      - 'lib/enavvi.mjs'
       - 'lib/pharmacy-directory.mjs'
       - 'tests/pharmacy-directory*'
       - 'dist/workspace.html'
@@ -31,9 +34,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --check server.mjs && node --check dist/edge-medication-intelligence.js && node --check dist/edge-pharmacy.js
+      - run: node --check server.mjs && node --check dist/edge-medication-intelligence.js && node --check dist/edge-pharmacy.js && node --check dist/edge-rx-defaults.js
       - run: node --test tests/*.test.cjs tests/*.test.mjs
       - run: npm install --no-save --ignore-scripts playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/medication-intelligence-browser.cjs
       - run: node tests/pharmacy-directory-browser.cjs
+      - run: node tests/rx-defaults-browser.cjs
