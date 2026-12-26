@@ -15,6 +15,7 @@ import { isMock } from "./lib/identity.mjs";
 import { signalwireInbound, signalwireDelivery } from "./lib/sms.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
+import { patientLettersApi } from "./lib/patient-letters.mjs";
 import { clientAddress, clinicNetworkApi, networkAllows, requireNetwork } from "./lib/clinic-network.mjs";
 import { faxApi, faxMedia, faxStatusCallback, faxClinics } from "./lib/fax.mjs";
 import { approvedScanInstaller, scanInstallerReadiness } from "./lib/scan-installer.mjs";
@@ -56,7 +57,7 @@ if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"><link rel="stylesheet" href="/edge-pharmacy.css"><link rel="stylesheet" href="/edge-rx-defaults.css"></head>') +
-  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace(/(function recentDispenseTable\(\)[\s\S]*?return ds\.length\?'<div class=")table-wrap"/,'$1table-wrap recent-dispense-table"').replace(/<small>'\+esc\(c\.scope==="all"\?"All lots":"Lots with stock"\)\+\(c\.blind\?"[^"]*blind count":""\)\+'<\/small>/,'').replace('btn("Adjust","stockadjust:"+l.id,"note","small")','btn("Add / remove / adjust","stockadjust:"+l.id,"note","small")').replace('btn("Lots","stockdetail:"+i.id,"file","small"))','btn("Lots","stockdetail:"+i.id,"file","small"))+(stockAdjusters()?btn("Adjust inventory","stockdetail:"+i.id,"note","small"):"")').replace('["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],','["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],["inventoryAdjust","Adjust inventory","Add or remove existing lot stock with documented reason"],').replace('else p.add(k)}if(extraReportTypes()','else if(k==="inventoryAdjust")p.add("inventory");else p.add(k)}if(extraReportTypes()').replace('const stockView=()=>stockManagers()||role==="Nurse";','const stockView=()=>stockManagers()||role==="Nurse"||hasGrant("inventoryAdjust");').replace('const stockAdjusters=()=>!sessionBlocked()&&','const stockAdjusters=()=>!sessionBlocked()&&(hasGrant("inventoryAdjust")||').replace('window.EDGE_REAL.me.clinic===clinicId);\nconst canDispense','window.EDGE_REAL.me.clinic===clinicId));\nconst canDispense').replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
 
@@ -85,6 +86,7 @@ const assets = new Map([
   ["/edge-medication-intelligence.css", asset("edge-medication-intelligence.css", "text/css; charset=utf-8")],
   ["/edge-app.js", asset("edge-app.js", JS)],
   ["/edge-scan.js", {body:scanScript,contentType:JS,private:true}],
+  ["/edge-patient-letters.js", {...asset("edge-patient-letters.js",JS),private:true}],
   ["/edge-fax.js", {...asset("edge-fax.js",JS),private:true}],
   ["/edge-clinic-network.js", {...asset("edge-clinic-network.js",JS),private:true}],
   ["/edge-csmd.js", asset("edge-csmd.js", JS)],
@@ -229,6 +231,7 @@ async function handleApi(req, path) {
   if (path.startsWith("/api/csmd-query/")) return csmdQueryApi(me,req.method,path.slice("/api/csmd-query/".length),req.method==="POST"?await readBody(req,2048):null);
   if (path.startsWith("/api/csmd/") && ["GET","POST"].includes(req.method)) return csmdApi(me,req.method,path.slice("/api/csmd/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
   if (path.startsWith("/api/fax/") && ["GET","POST"].includes(req.method)) { const action=path.slice("/api/fax/".length); return faxApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="preview"?4000000:2048):null); }
+  if (path.startsWith("/api/patient-letters/") && ["GET","POST"].includes(req.method)) return patientLettersApi(me,req.method,path.slice("/api/patient-letters/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
   if (path.startsWith("/api/scans/") && ["GET","POST"].includes(req.method)) return scanApi(me,req.method,path.slice("/api/scans/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,850000):null);
   if (path === "/api/session" && req.method === "GET") {
     // Staff sign-ins also run the hourly new-patient form reminder sweep (no scheduler needed).

@@ -59,7 +59,8 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   assert.ok(await page.locator("#edge-scan-pick").isDisabled());
   assert.ok(!(await page.locator("#edge-scan-connect").isVisible()));
   const categories=await page.locator("#edge-scan-category option").allTextContents();
-  assert.equal(categories.length,10);assert.ok(categories.includes("Referral Document"));
+  // The existing scanner category list includes eleven document types and the placeholder.
+  assert.deepEqual(categories,["Select document type","Consents & signed forms","Intake & health history","Identification","Insurance Card","Social Security Card","Test Results","Referral Document","Medical Records","Wound Photo","Patient Photo","Miscellaneous"]);
   await page.locator("#edge-scan-category").selectOption("Referral Document");
   assert.equal(await page.locator("#edge-scan-pick").isDisabled(),false);
   await page.locator("#edge-scan-input").setInputFiles({name:"fictional.png",mimeType:"image/png",buffer:png});
@@ -73,7 +74,8 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   await page.getByText(/Referral Document scan/).waitFor();
   const list=await (await fetch(base+"/api/scans/list?"+new URLSearchParams({clinic,patient:"scan-patient"}),{headers:auth})).json();
   assert.equal(list.docs[0].category,"Referral Document");
-  await page.getByRole("button",{name:"Scan ID",exact:true}).click();
+  // Use the Documents action; the chart also has a separate registration scan shortcut.
+  await page.locator('[data-action="scanid:scan-patient"]').click();
   assert.equal(await page.locator("#edge-scan-category").inputValue(),"Identification");
   assert.ok(await page.locator("#edge-scan-category").isDisabled());
   // Use actual chart commands and the v2 request/manifest protocol for an ID batch.
@@ -116,7 +118,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   const downloaded=await (await fetch(base+"/api/scans/file?"+new URLSearchParams({clinic,patient:"scan-patient",id:saved.id}),{headers:auth})).json();
   assert.match(Buffer.from(downloaded.data,"base64").toString("latin1"),/\/Count 2\b/);
   // A canceled or incomplete batch never saves to a chart and cleans only job files.
-  await page.getByRole("button",{name:"Scan insurance card",exact:true}).click();
+  await page.locator('[data-action="scaninsurance:scan-patient"]').click();
   assert.equal(await page.locator("#edge-scan-category").inputValue(),"Insurance Card");
   assert.ok(await page.locator("#edge-scan-category").isDisabled());
   await page.waitForFunction(()=>!document.getElementById("edge-scan-start").disabled);
