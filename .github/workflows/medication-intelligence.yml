@@ -11,6 +11,7 @@ on:
       - 'tests/med-refill*'
       - 'tests/rx-queue*'
       - 'tests/rx-ndc*'
+      - 'tests/medication-delete*'
       - 'lib/rx-ndc.mjs'
       - 'lib/enavvi.mjs'
       - 'lib/pharmacy-directory.mjs'
@@ -47,3 +48,4 @@ jobs:
       - run: node tests/rx-defaults-browser.cjs
       - run: node tests/med-refill-browser.cjs
       - run: node tests/rx-queue-browser.cjs
+      - run: node tests/medication-delete-browser.cjs
