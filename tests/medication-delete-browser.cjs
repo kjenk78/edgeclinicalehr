@@ -21,9 +21,9 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
  let s=await state();assert.equal(s.p.medications.length,0);assert.equal(s.p.removedRecords.length,3);assert.deepEqual(s.rx.map(r=>r.id),["sent"]);assert.ok(s.audit.some(a=>/Deleted medication .currentdrug.*reason: Test entry/.test(a.msg)));
  await page.getByRole("button",{name:"Deleted (3)"}).click();if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+"-deleted.png"});await page.locator(".rxq-item",{hasText:"currentdrug"}).getByRole("button",{name:"Restore"}).click();
  s=await state();assert.deepEqual(s.p.medications.map(m=>m.id),["m1"]);assert.equal(s.p.removedRecords.length,2);
- // Dispensed stock keeps its record; a clinician view has no Delete.
+ // Dispensed stock keeps its record; clinician and subadministrator views have no Delete.
  assert.equal(await page.evaluate(()=>rxDeleteButton({id:"z",patient:"d",name:"z",fulfillment:"stock",dispenseId:"q",status:"Draft"})),"");
- await page.evaluate(()=>{role="Clinician";render()});assert.equal(await page.locator('[data-action^="meddelete:"],[data-action^="rxdelete:"],[data-action^="recordsremoved:"]').count(),0);await page.evaluate(()=>{role="Administrator";render()});
+ for(const r of ["Clinician","Subadministrator"]){await page.evaluate(r=>{role=r;render()},r);assert.equal(await page.locator('[data-action^="meddelete:"],[data-action^="rxdelete:"],[data-action^="recordsremoved:"]').count(),0,r)}await page.evaluate(()=>{role="Administrator";render()});
  // Wrong site address: nothing is asked of eNavvi, and the main address is offered.
  await page.evaluate(()=>{db.rxOrders.push({...clone(db.rxOrders[0]),id:"dr",status:"Draft",signedAt:""});enavviServer={enabled:true,origin:"https://uat.enavvi.test",embedKey:"k",embedOrigin:"https://edgeclinicalehr.com",environment:"uat"};window.calls=0;enavviPost=async()=>{calls++;return {}};enavviModal("dr")});
  await page.getByText("Open EdgeClinical at its main address").waitFor();assert.equal(await page.getByRole("link",{name:"Go to edgeclinicalehr.com"}).getAttribute("href"),"https://edgeclinicalehr.com/app");assert.deepEqual(await page.evaluate(()=>[calls,getRx("dr").chartPrompt]),[0,undefined]);
