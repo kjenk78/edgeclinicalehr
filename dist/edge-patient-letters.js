@@ -56,23 +56,24 @@ window.EdgePatientLetters = (() => {
       const s=await EdgeAuth.api(origin+"status?"+q(ctx));
       if(!active())return;
       form.innerHTML='<div class="settings-card" style="margin-bottom:14px"><strong>'+h(s.patient)+'</strong><div class="muted">Patient from the selected chart · '+h(ctx.clinicName)+'</div></div>'+
-        '<h3>Prescription Medication Verification – Phentermine</h3><p class="muted" style="margin:7px 0 15px">This letter uses the practice-approved signature block of Keth Jenkins, DNP, PMHNP-BC, FNP-C, AGNP-C. It is filed in this patient’s Documents and records your identity as the issuer.</p>'+
+        '<h3>Prescription Medication Verification – Phentermine</h3><p class="muted" style="margin:7px 0 15px">The letter is filed in this patient’s Documents and records your identity as the issuer.</p>'+
         '<fieldset style="border:1px solid var(--line);border-radius:8px;padding:12px"><legend style="font-weight:700">Required prescription verification</legend><p style="margin:0 0 10px">Have you verified that this patient has been prescribed phentermine within the past three months ('+h(readable(s.start))+' through '+h(readable(s.today))+')?</p><label class="check"><input type="radio" name="edge-letter-verification" value="yes"> Yes — I verified the prescription.</label><label class="check"><input type="radio" name="edge-letter-verification" value="no"> No / unable to verify.</label><label class="field" style="margin-top:12px"><span>Verified prescription date (optional)</span><input id="edge-letter-date" type="date" min="'+h(s.start)+'" max="'+h(s.today)+'"></label></fieldset>'+
+        '<label class="field" style="margin-top:14px"><span>Provider signature on the letter</span><select class="input" id="edge-letter-signer">'+(s.providers.length===1?"":'<option value="">Choose a provider</option>')+s.providers.map(n=>'<option value="'+h(n)+'">'+h(n)+'</option>').join("")+'</select></label><p class="muted" style="margin:6px 0 0">'+(s.providers.length?"Choose the provider who prescribed the phentermine and allows staff to issue this letter for them.":"This clinic has no active providers. An administrator can add one in Clinic & team settings.")+'</p>'+
         (s.portalEnabled?'<label class="check" style="margin-top:14px"><input type="checkbox" id="edge-letter-release"> Also release this letter to the patient’s portal at their request.</label>':"")+
         '<p id="edge-letter-message" role="status" class="muted" style="margin-top:12px">Select Yes only after checking the prescription record. If you cannot verify it, do not issue the letter.</p><button type="button" class="btn primary" id="edge-letter-generate" disabled style="margin-top:13px">Generate letter (PDF)</button>';
-      const b=$("edge-letter-generate"),date=$("edge-letter-date"),release=$("edge-letter-release"),message=$("edge-letter-message");
+      const b=$("edge-letter-generate"),date=$("edge-letter-date"),release=$("edge-letter-release"),signer=$("edge-letter-signer"),message=$("edge-letter-message");
       const confirmed=()=>form.querySelector('input[name="edge-letter-verification"]:checked')?.value==="yes";
       let busy=false;
-      const check=()=>{b.disabled=busy||!confirmed()||!date.validity.valid;message.textContent=confirmed()?"Confirm the selected patient and generate the PDF.":"The letter cannot be generated until the prescription is verified."};
-      form.querySelectorAll('input[name="edge-letter-verification"]').forEach(r=>r.onchange=check);date.oninput=check;
+      const check=()=>{b.disabled=busy||!confirmed()||!signer.value||!date.validity.valid;message.textContent=!confirmed()?"The letter cannot be generated until the prescription is verified.":!signer.value?"Choose the provider signature.":"Confirm the patient and provider, then generate the PDF."};
+      form.querySelectorAll('input[name="edge-letter-verification"]').forEach(r=>r.onchange=check);date.oninput=check;signer.onchange=check;
       b.onclick=async()=>{
-        if(!active()||busy||!confirmed()||!date.validity.valid)return;
+        if(!active()||busy||!confirmed()||!signer.value||!date.validity.valid)return;
         busy=true;b.disabled=true; message.textContent="Generating and saving the letter…";
         try{
-          const r=await EdgeAuth.api(origin+"generate",{method:"POST",body:JSON.stringify({id:requestId,clinic:ctx.clinic,patient:ctx.patient,verified:true,rangeStart:s.start,rangeEnd:s.today,prescriptionDate:date.value,release:!!release?.checked})});
+          const r=await EdgeAuth.api(origin+"generate",{method:"POST",body:JSON.stringify({id:requestId,clinic:ctx.clinic,patient:ctx.patient,verified:true,signer:signer.value,rangeStart:s.start,rangeEnd:s.today,prescriptionDate:date.value,release:!!release?.checked})});
           if(!active())return;
           ctx.refresh();renderFile(ctx,r);ctx.toast("Verification letter saved.");
-        }catch(e){if(active()){busy=false;b.disabled=!confirmed()||!date.validity.valid;message.textContent=e.message||"Unable to save the letter. Retry before printing."}}
+        }catch(e){if(active()){busy=false;b.disabled=!confirmed()||!signer.value||!date.validity.valid;message.textContent=e.message||"Unable to save the letter. Retry before printing."}}
       };
     }catch(e){if(active())form.textContent=e.message||"Unable to load the verification form."}
   }

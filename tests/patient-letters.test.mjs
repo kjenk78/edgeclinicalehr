@@ -4,19 +4,20 @@ import crypto from "node:crypto";
 import {createRequire} from "node:module";
 process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";
 const {store}=await import("../lib/store.mjs");
-const {patientLettersApi,verificationRange,LETTER_SIGNER,LETTER_SOURCE}=await import("../lib/patient-letters.mjs");
+const {patientLettersApi,verificationRange,letterProviders,LETTER_SOURCE}=await import("../lib/patient-letters.mjs");
 const {scanApi}=await import("../lib/scan.mjs");
 const {loadDb,deletePatient}=await import("../lib/api.mjs");
 const {PDFDocument}=createRequire(import.meta.url)("../lib/vendor/pdf-lib.min.cjs");
 const record=(coll,item)=>({coll:"records",id:coll+"__"+item.id,fields:{coll,rid:item.id,clinic:coll==="clinics"?item.id:item.clinic,patient:coll==="patients"?item.id:"",data:JSON.stringify(item)}});
-const clinic={id:"mw",name:"MedWoRx Prescription Weight Loss",address:"1 Example Street, TN",phone:"555-0100",scheduling:{timezone:"America/Chicago"}};
+const clinic={id:"mw",name:"MedWoRx Prescription Weight Loss",address:"1 Example Street, TN",phone:"555-0100",scheduling:{timezone:"America/Chicago",providers:[{name:"Avery Example, DNP, FNP-C",active:true},{name:"Old Provider, NP",active:false},{name:"Gone Provider, NP",active:true}]}};
+const SIGNER="Avery Example, DNP, FNP-C";
 const patient={id:"p1",clinic:"mw",name:"Fictional Patient",portalAccess:{status:"Enabled"},medications:[],docs:[]};
 const admin={uid:"owner",kind:"admin",role:"Administrator",email:"admin@example.invalid"};
 const front={uid:"desk",kind:"staff",role:"Front desk",name:"Fictional Desk",clinic:"mw",recordId:"desk-staff"};
 const portal={uid:"patient",kind:"patient",role:"Patient",clinic:"mw",recordId:"p1"};
 const now=new Date("2026-05-31T15:00:00Z");
 const q=(fields={})=>new URLSearchParams({clinic:"mw",patient:"p1",...fields});
-const body=(fields={})=>({id:crypto.randomUUID(),clinic:"mw",patient:"p1",verified:true,rangeStart:"2026-02-28",rangeEnd:"2026-05-31",...fields});
+const body=(fields={})=>({id:crypto.randomUUID(),clinic:"mw",patient:"p1",verified:true,signer:SIGNER,rangeStart:"2026-02-28",rangeEnd:"2026-05-31",...fields});
 const run=(who,action,b=null,query=q())=>patientLettersApi(who,b?"POST":"GET",action,query,b,now);
 await store.commit([record("clinics",clinic),record("clinics",{id:"other",name:"Other Practice"}),record("clinics",{id:"mw2",name:"Medworx Second Clinic"}),record("clinics",{id:"mws",name:"Medworx Suspended",access:{status:"Suspended"}}),record("patients",patient),record("patients",{...patient,id:"p2",name:"Other patient"}),record("patients",{...patient,id:"p3",clinic:"other"}),record("patients",{...patient,id:"p4",clinic:"mw2"}),record("patients",{...patient,id:"p5",clinic:"mws"}),record("patients",{...patient,id:"p6",portalAccess:{status:"Disabled"}}),record("staff",{id:"desk-staff",clinic:"mw",role:"Front desk",access:{status:"Active",viewGrants:["clinicalchart"]}})]);
 test("calendar-month confirmation is inclusive, month-end clamped and clinic-local",()=>{
@@ -29,14 +30,14 @@ test("yes is mandatory, stale ranges and dates outside three months fail without
     assert.equal(await store.get("scanIndex",b.id),null);assert.equal(await store.get("scanFiles",b.id),null);
   }
 });
-test("front desk can issue with auto-populated official chart name, fixed signer, immutable PDF and issuer audit",async()=>{
-  const b=body({prescriptionDate:"2026-02-28",name:"Injected Patient",signer:"Injected clinician"});
+test("front desk can issue with auto-populated official chart name, chosen signer, immutable PDF and issuer audit",async()=>{
+  const b=body({prescriptionDate:"2026-02-28",name:"Injected Patient"});
   const before=await store.get("records","patients__p1");
   const r=await run(front,"generate",b), pdf=Buffer.from(r.data,"base64");
   assert.equal(r.doc.by,"Fictional Desk");assert.equal(r.doc.released,false);
   assert.equal((await PDFDocument.load(pdf)).getPageCount(),1);
   const row=await store.get("scanIndex",b.id),audit=JSON.parse((await store.get("records","audit__letter-"+b.id)).data);
-  assert.equal(row.source,LETTER_SOURCE);assert.equal(row.signer,LETTER_SIGNER);assert.equal(row.actor,front.uid);
+  assert.equal(row.source,LETTER_SOURCE);assert.equal(row.signer,SIGNER);assert.equal(row.actor,front.uid);
   assert.equal(row.patient,"p1");assert.equal(audit.issuer,"Fictional Desk");assert.equal(audit.actor,front.uid);
   assert.deepEqual(audit.verification,{attested:true,start:"2026-02-28",end:"2026-05-31",prescriptionDate:"2026-02-28"});
   assert.deepEqual(await store.get("records","patients__p1"),before);
@@ -84,4 +85,13 @@ test("practice backup includes the PDF, restores it as a letter without auto-rel
   await deletePatient(admin,{patientId:"p2",confirmName:"Other patient",reason:"Fictional test chart"});
   assert.equal(await store.get("scanIndex",b.id),null);assert.equal(await store.get("scanFiles",b.id),null);
   assert.equal(await store.get("scanIndex",restoreId),null);
+});
+test("the signature is chosen from the clinic's active providers only",async()=>{
+  const st=(id,name,role,x={})=>record("staff",{id,clinic:"mw",name,role,access:{status:"Active"},...x});
+  await store.commit([st("d1","Blake Sample, MD","Supervisor"),st("d2","avery example, DNP, FNP-C","Clinician"),st("d3","Gone Provider, NP","Clinician",{access:{status:"Suspended"}}),st("d4","Desk Person","Front desk"),st("d5","Sub Provider, NP","Subadministrator",{isProvider:true}),st("d6","Sub Manager","Subadministrator")]);
+  assert.deepEqual(await letterProviders(clinic),[SIGNER,"Blake Sample, MD","Sub Provider, NP"]);assert.deepEqual((await run(front,"status")).providers.length,3);
+  for(const signer of [undefined,"","Injected clinician","Old Provider, NP","Gone Provider, NP","Desk Person","Sub Manager",["Blake Sample, MD"]]){const b=body({signer});await assert.rejects(run(front,"generate",b),{status:400});assert.equal(await store.get("scanIndex",b.id),null)}
+  const b=body({signer:"Blake Sample, MD"});await run(front,"generate",b);assert.equal((await store.get("scanIndex",b.id)).signer,"Blake Sample, MD");
+  const log=JSON.parse((await store.get("records","audit__letter-"+b.id)).data);assert.equal(log.signer,"Blake Sample, MD");assert.equal(log.issuer,"Fictional Desk");assert.match(log.msg,/signature of Blake Sample, MD/);
+  await assert.rejects(run(front,"generate",{...b,signer:SIGNER}),{status:409},"a saved letter can't change provider");
 });

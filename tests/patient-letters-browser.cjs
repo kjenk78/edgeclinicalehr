@@ -21,6 +21,7 @@ let browser;
   record("clinics",{...c,id:other,name:"Other Medical Clinic"}),
   patients("letter-patient","Fictional Letter Patient",{email:patientAccount,portalAccess:{status:"Enabled",history:[]}}),
   patients("letter-other-patient","Second Fictional Patient",{clinic:other}),
+  staff("letter-np","Avery Example, DNP, FNP-C","Clinician","np@example.invalid"),staff("letter-md","Blake Sample, MD","Supervisor","md@example.invalid"),
   staff("letter-desk","Fictional Front Desk","Front desk",desk),staff("letter-billing","Fictional Billing Staff","Billing",billing)
  ],deletes:[]});
  for(const [email,id,kind] of [[desk,"letter-desk","staff"],[billing,"letter-billing","staff"],[patientAccount,"letter-patient","patient"]])await api("/api/invite",{kind,email,recordId:id});
@@ -43,7 +44,8 @@ let browser;
  const issue=dialog.getByRole("button",{name:"Generate letter (PDF)"});
  await issue.waitFor();assert.equal(await issue.isDisabled(),true);
  await dialog.getByLabel("No / unable to verify.").check();assert.equal(await issue.isDisabled(),true);
- await dialog.getByLabel("Yes — I verified the prescription.").check();assert.equal(await issue.isDisabled(),false);
+ await dialog.getByLabel("Yes — I verified the prescription.").check();assert.equal(await issue.isDisabled(),true,"a provider must be chosen");
+ const signer=dialog.getByLabel("Provider signature on the letter");assert.ok((await signer.locator("option").allInnerTexts()).includes("Avery Example, DNP, FNP-C"));await signer.selectOption("Blake Sample, MD");assert.equal(await issue.isDisabled(),false);if(process.env.SHOTS)await front.screenshot({path:process.env.SHOTS+"/letter-form.png"});
  await dialog.getByLabel("Also release this letter to the patient’s portal at their request.").check();
  await issue.click();
  await front.getByRole("dialog",{name:"Prescription Medication Verification - Phentermine"}).waitFor();
