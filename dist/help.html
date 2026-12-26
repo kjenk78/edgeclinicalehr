@@ -421,8 +421,22 @@ mark{background:#fff1a8;padding:0}
   <ul>
     <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), reminder texts, CSMD tools, State CSMD reporting and clinic access.</li>
     <li><b>New clinic billing:</b> after you create a clinic, edit it and choose <b class="ui">Billing connection setup</b>. The name, address, phone and identifiers you already entered are filled in for you.</li>
-    <li><b>Staff access &amp; permissions:</b> expand the tile, then click a clinic to see its staff and grant extra module or report access.</li>
+    <li><b>Staff access &amp; permissions:</b> expand the tile, then click a clinic to see its staff and grant extra module or report access. Each area can be <b>Off</b>, <b>View only</b> or <b>Full access</b>. See <a href="#view-only">View-only access</a>.</li>
     <li><b>Records:</b> <b class="ui">Records &amp; migration</b> has exports and backups (<b class="ui">Download current full backup</b>).</li>
+  </ul>
+  <h3 id="view-only">View-only access</h3>
+  <p>View only lets a staff member read an area without changing anything in it. Use it, for example, to let front desk staff read encounter notes.</p>
+  <ol>
+    <li>In the <b>Administrator console</b>, open <b>Staff access &amp; permissions</b>, find the person and choose <b class="ui">Manage</b>. In <b>Clinic &amp; team settings</b>, use the access button on the person's row.</li>
+    <li>Beside each area choose <b>Off</b>, <b>View only</b> or <b>Full access</b>. Areas that come with the person's role say <b>Included with role</b>.</li>
+    <li>Enter a reason and save. The person sees the change after they reload the EHR.</li>
+  </ol>
+  <ul>
+    <li><b>Encounter notes</b> shows signed notes and nurse injection notes. Drafts and hidden notes stay out of view, and each signed note opened this way is recorded in the activity log.</li>
+    <li><b>Clinical chart &amp; results</b> shows diagnoses, medications, vitals, history, screening results, orders and results.</li>
+    <li>View-only areas are marked at the top. Buttons that add, edit, print, fax or export are removed there.</li>
+    <li>View only adds to a person's role. It does not take away anything the role already allows.</li>
+    <li>Report viewing and exporting are set separately under <b>Report access</b>.</li>
   </ul>
 </section>
 
