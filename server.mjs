@@ -4,6 +4,8 @@
 //   signed-in user on every request and scopes records by clinic and patient.
 // Google Cloud Run handles TLS.
 import http from "node:http";
+import {createPharmacyDirectory, PharmacyDirectoryError} from "./lib/pharmacy-directory.mjs";
+import {pharmacyPreferenceApi} from "./lib/api.mjs";
 import { medicationIntelligenceApi, MedicationRequestError } from "./lib/medication-intelligence.mjs";
 import { enavviApi, receiveWebhook } from "./lib/enavvi.mjs";
 import { readFileSync, existsSync } from "node:fs";
@@ -28,6 +30,7 @@ import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
 
+const pharmacyDirectory=createPharmacyDirectory({mock:isMock});
 const port = Number(process.env.PORT || "8080");
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be a valid TCP port");
@@ -48,8 +51,8 @@ if (mainStart < 0) throw new Error("workspace.html has no inline script");
 // Extend the existing billing page without changing its ledger or claim worksheet handlers.
 const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
-  workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"></head>') +
-  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-scan.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"><link rel="stylesheet" href="/edge-pharmacy.css"></head>') +
+  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-scan.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace(/(function recentDispenseTable\(\)[\s\S]*?return ds\.length\?'<div class=")table-wrap"/,'$1table-wrap recent-dispense-table"').replace(/<small>'\+esc\(c\.scope==="all"\?"All lots":"Lots with stock"\)\+\(c\.blind\?"[^"]*blind count":""\)\+'<\/small>/,'').replace('btn("Adjust","stockadjust:"+l.id,"note","small")','btn("Add / remove / adjust","stockadjust:"+l.id,"note","small")').replace('btn("Lots","stockdetail:"+i.id,"file","small"))','btn("Lots","stockdetail:"+i.id,"file","small"))+(stockAdjusters()?btn("Adjust inventory","stockdetail:"+i.id,"note","small"):"")').replace('["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],','["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],["inventoryAdjust","Adjust inventory","Add or remove existing lot stock with documented reason"],').replace('else p.add(k)}if(extraReportTypes()','else if(k==="inventoryAdjust")p.add("inventory");else p.add(k)}if(extraReportTypes()').replace('const stockView=()=>stockManagers()||role==="Nurse";','const stockView=()=>stockManagers()||role==="Nurse"||hasGrant("inventoryAdjust");').replace('const stockAdjusters=()=>!sessionBlocked()&&','const stockAdjusters=()=>!sessionBlocked()&&(hasGrant("inventoryAdjust")||').replace('window.EDGE_REAL.me.clinic===clinicId);\nconst canDispense','window.EDGE_REAL.me.clinic===clinicId));\nconst canDispense').replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
 
@@ -70,6 +73,8 @@ const assets = new Map([
   ["/style.css", asset("style.css", "text/css; charset=utf-8")],
   ["/app.js", asset("app.js", JS)],
   ["/edge-auth.js", asset("edge-auth.js", JS)],
+  ["/edge-pharmacy.js", asset("edge-pharmacy.js", JS)],
+  ["/edge-pharmacy.css", asset("edge-pharmacy.css", "text/css; charset=utf-8")],
   ["/edge-medication-intelligence.js", asset("edge-medication-intelligence.js", JS)],
   ["/edge-medication-intelligence.css", asset("edge-medication-intelligence.css", "text/css; charset=utf-8")],
   ["/edge-app.js", asset("edge-app.js", JS)],
@@ -183,6 +188,10 @@ async function handleApi(req, path) {
   }
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const me = await session(req);
+  if(path.startsWith("/api/pharmacy/")&&req.method==="POST"){
+    const action=path.slice("/api/pharmacy/".length),body=await readBody(req,4096);
+    try{return action==="search"?await pharmacyDirectory.search(me,body):await pharmacyPreferenceApi(me,action,body)}catch(e){if(e instanceof PharmacyDirectoryError)throw new HttpError(e.status,e.message);throw e}
+  }
   if (path.startsWith("/api/medication-intelligence/")) {
     try { return medicationIntelligenceApi(me, req.method, path.slice("/api/medication-intelligence/".length), req.method === "POST" ? await readBody(req, 65536) : null, {pilot: isMock || process.env.EDGE_MEDICATION_SAFETY_PILOT === "true"}); }
     catch (e) { if (e instanceof MedicationRequestError) throw new HttpError(e.status,e.message); throw e; }

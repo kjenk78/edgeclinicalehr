@@ -54,7 +54,7 @@ window.EdgeSync = (() => {
       try {
         const result=await EdgeAuth.api("/api/records", { method: "POST", body: JSON.stringify(body) });
         baseline = next; failed = false;
-        for(const {coll,item} of [...(result.inventoryRecords||[]),...(result.screeningRecords||[])]){
+        for(const {coll,item} of [...(result.inventoryRecords||[]),...(result.screeningRecords||[]),...(result.pharmacyRecords||[])]){
           const old=next.colls[coll]?.get(item.id), current=db[coll]?.find(x=>x.id===item.id);
           if(current&&JSON.stringify(current)===old)accept(coll,item);
         }

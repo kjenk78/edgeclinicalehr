@@ -1,0 +1,13 @@
+.ep-directory{display:grid;gap:7px;margin-top:-4px;min-width:0}
+.ep-filter{display:grid;gap:4px;font-size:12px;color:var(--muted,#526576);font-weight:600}
+.ep-location{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line,#cfd9e0);border-radius:6px;background:var(--surface,#fff);color:inherit;font:inherit}
+.ep-status,.ep-note,.ep-meta{font-size:12px;line-height:1.45;color:var(--muted,#536575)}
+.ep-results{display:grid;max-height:240px;overflow:auto;border:1px solid var(--line,#cfd9e0);border-radius:7px}
+.ep-results[hidden]{display:none}
+.ep-result{display:grid;text-align:left;gap:4px;padding:9px 12px;background:var(--surface,#fff);color:inherit;border:0;border-bottom:1px solid var(--line,#e2e8ed);cursor:pointer;font:inherit}
+.ep-result:last-child{border-bottom:0}
+.ep-result:hover,.ep-result[aria-selected=true],.ep-result:focus-visible{background:#edf5fb;outline:2px solid #447da5;outline-offset:-2px}
+.ep-result span,.ep-result small{font-size:12px;color:#415568;overflow-wrap:anywhere}
+.ep-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ep-button{font:inherit;color:#1d5e85;background:transparent;border:1px solid #b8cedd;border-radius:5px;padding:5px 8px;cursor:pointer}
+.ep-preference{margin:3px 0}
