@@ -17,6 +17,7 @@ import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
 import { patientLettersApi } from "./lib/patient-letters.mjs";
 import { clientAddress, clinicNetworkApi, networkAllows, requireNetwork } from "./lib/clinic-network.mjs";
+import { mayView, noteActivity, noteBlocked, noteFailure, noteSignIn, noteSuspended, requireCountry, runDaily, securityApi } from "./lib/security-monitor.mjs";
 import { faxApi, faxMedia, faxStatusCallback, faxClinics } from "./lib/fax.mjs";
 import { approvedScanInstaller, scanInstallerReadiness } from "./lib/scan-installer.mjs";
 import { migrationSourceApi } from "./lib/migration-source.mjs";
@@ -57,7 +58,7 @@ if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"><link rel="stylesheet" href="/edge-pharmacy.css"><link rel="stylesheet" href="/edge-rx-defaults.css"></head>') +
-  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace(/(function recentDispenseTable\(\)[\s\S]*?return ds\.length\?'<div class=")table-wrap"/,'$1table-wrap recent-dispense-table"').replace(/<small>'\+esc\(c\.scope==="all"\?"All lots":"Lots with stock"\)\+\(c\.blind\?"[^"]*blind count":""\)\+'<\/small>/,'').replace('btn("Adjust","stockadjust:"+l.id,"note","small")','btn("Add / remove / adjust","stockadjust:"+l.id,"note","small")').replace('btn("Lots","stockdetail:"+i.id,"file","small"))','btn("Lots","stockdetail:"+i.id,"file","small"))+(stockAdjusters()?btn("Adjust inventory","stockdetail:"+i.id,"note","small"):"")').replace('["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],','["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],["inventoryAdjust","Adjust inventory","Add or remove existing lot stock with documented reason"],').replace('else p.add(k)}if(extraReportTypes()','else if(k==="inventoryAdjust")p.add("inventory");else p.add(k)}if(extraReportTypes()').replace('const stockView=()=>stockManagers()||role==="Nurse";','const stockView=()=>stockManagers()||role==="Nurse"||hasGrant("inventoryAdjust");').replace('const stockAdjusters=()=>!sessionBlocked()&&','const stockAdjusters=()=>!sessionBlocked()&&(hasGrant("inventoryAdjust")||').replace('window.EDGE_REAL.me.clinic===clinicId);\nconst canDispense','window.EDGE_REAL.me.clinic===clinicId));\nconst canDispense').replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
 
@@ -88,6 +89,7 @@ const assets = new Map([
   ["/edge-scan.js", {body:scanScript,contentType:JS,private:true}],
   ["/edge-patient-letters.js", {...asset("edge-patient-letters.js",JS),private:true}],
   ["/edge-fax.js", {...asset("edge-fax.js",JS),private:true}],
+  ["/edge-security.js", {...asset("edge-security.js",JS),private:true}],
   ["/edge-clinic-network.js", {...asset("edge-clinic-network.js",JS),private:true}],
   ["/edge-csmd.js", asset("edge-csmd.js", JS)],
   ["/edge-bulk.js", asset("edge-bulk.js", JS)],
@@ -162,11 +164,13 @@ async function handleApi(req, path) {
     const key = process.env.PACKET_CRON_KEY || "";
     if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
     const packets = await runPacketReminders(true);
+    await runDaily(true).catch(e => console.error("daily security check", e.message));
     return { ...packets, texts: await runSmsReminders(true).catch(e => ({ error: e.message })) };
   }
   if (path === "/api/telehealth/reminders/run" && req.method === "POST") {
     const key = process.env.PACKET_CRON_KEY || "";
     if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
+    await runDaily(true).catch(e => console.error("daily security check", e.message));
     return runTelehealthReminders(automaticTelehealthOptions());
   }
   if (path === "/api/csmd-report/run" && req.method === "POST") {
@@ -177,6 +181,7 @@ async function handleApi(req, path) {
   if (path === "/api/sms/reminders/run" && req.method === "POST") {
     const key = process.env.PACKET_CRON_KEY || "";
     if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
+    await runDaily(true).catch(e => console.error("daily security check", e.message));
     return runSmsReminders(true);
   }
   if (path === "/api/public-sign/followup" && req.method === "POST") return followupViaLink(await readBody(req, 16384), clientIp);
@@ -200,8 +205,13 @@ async function handleApi(req, path) {
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   // The caller's own public address, as the network check sees it.
   if (path === "/api/my-address" && req.method === "GET") return { address: clientAddress(req) };
-  const address = clientAddress(req), me = await session(req, (clinic, staff) => networkAllows(clinic, address, staff));
-  await requireNetwork(me, address, path === "/api/session");
+  const address = clientAddress(req), opening = path === "/api/session", quiet = p => p.catch(e => console.error("security monitor", e.message));
+  if (path === "/api/signin-failed" && req.method === "POST") { await quiet(noteFailure(await readBody(req, 1024), address)); return { ok: true }; }
+  let me; try { me = await session(req, (clinic, staff) => networkAllows(clinic, address, staff)); } catch (e) { if (opening && e.suspended) await quiet(noteSuspended(e.suspended, address)); throw e; }
+  // The monitor never stops someone from working if it has a problem of its own.
+  if (opening) await quiet(noteSignIn(me, address));
+  try { await requireNetwork(me, address, opening); await requireCountry(me, address); } catch (e) { if (opening && e.status === 403) await quiet(noteBlocked(me, address, "location")); throw e; }
+  if (path.startsWith("/api/security/") && ["GET","POST"].includes(req.method)) return securityApi(me, req.method, path.slice("/api/security/".length), new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 65536) : null, address);
   if (path === "/api/clinic-network" && ["GET","POST"].includes(req.method)) return clinicNetworkApi(me, req.method, new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 16384) : null, address);
   if(path.startsWith("/api/pharmacy/")&&req.method==="POST"){
     const action=path.slice("/api/pharmacy/".length),body=await readBody(req,4096);
@@ -211,8 +221,8 @@ async function handleApi(req, path) {
     try { return await medicationIntelligenceApi(me, req.method, path.slice("/api/medication-intelligence/".length), req.method === "POST" ? await readBody(req, 65536) : null, {pilot: isMock || process.env.EDGE_MEDICATION_SAFETY_PILOT === "true", ...(isMock ? {fetchImpl: mockNdcFetch} : {})}); }
     catch (e) { if (e instanceof MedicationRequestError) throw new HttpError(e.status,e.message); throw e; }
   }
-  if (path === "/api/admin/clinic-status" && req.method === "POST") return setClinicStatus(me, await readBody(req, 8192));
-  if (path === "/api/admin/delete-patient" && req.method === "POST") return deletePatient(me, await readBody(req, 4096));
+  if (path === "/api/admin/clinic-status" && req.method === "POST") { const b = await readBody(req, 8192), out = await setClinicStatus(me, b); await quiet(noteActivity(me, b?.clinic, b?.status === "Suspended" ? "Clinic suspended" : "Clinic restored", address)); return out; }
+  if (path === "/api/admin/delete-patient" && req.method === "POST") { const out = await deletePatient(me, await readBody(req, 4096)); await quiet(noteActivity(me, "", "Patient chart deleted", address)); return out; }
   if (path === "/api/default-clinic" && req.method === "POST") return setDefaultClinic(me, await readBody(req, 1024));
   if (path === "/api/clinic-access" && ["GET","POST"].includes(req.method)) { try { return await clinicAccessApi(me, req.method, req.method === "POST" ? await readBody(req, 4096) : null, (ups, who) => saveRecords(who, { upserts: ups })); } catch (e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); } }
   if (path === "/api/telehealth-settings") return telehealthSettingsApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null,{sdkAvailable:videoSdkAvailable && !isMock});
@@ -230,19 +240,20 @@ async function handleApi(req, path) {
   if (path.startsWith("/api/sign-pin/") && ["GET","POST"].includes(req.method)) { try { return await signPinApi(me,req.method,path.slice("/api/sign-pin/".length),req.method==="POST"?await readBody(req,1024):null,new URL(req.url,"http://x").searchParams); } catch (e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); } }
   if (path.startsWith("/api/csmd-query/")) return csmdQueryApi(me,req.method,path.slice("/api/csmd-query/".length),req.method==="POST"?await readBody(req,2048):null);
   if (path.startsWith("/api/csmd/") && ["GET","POST"].includes(req.method)) return csmdApi(me,req.method,path.slice("/api/csmd/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
-  if (path.startsWith("/api/fax/") && ["GET","POST"].includes(req.method)) { const action=path.slice("/api/fax/".length); return faxApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="preview"?4000000:2048):null); }
+  if (path.startsWith("/api/fax/") && ["GET","POST"].includes(req.method)) { const action=path.slice("/api/fax/".length); const fb=req.method==="POST"?await readBody(req,action==="preview"?4000000:2048):null,out=await faxApi(me,req.method,action,new URL(req.url,"http://x").searchParams,fb); if(action==="send"||action==="site"&&req.method==="POST")await quiet(noteActivity(me,fb.clinic,action==="send"?"Faxed patient records":"Outbound fax turned "+(out.enabled?"on":"off"),address)); return out; }
   if (path.startsWith("/api/patient-letters/") && ["GET","POST"].includes(req.method)) return patientLettersApi(me,req.method,path.slice("/api/patient-letters/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
   if (path.startsWith("/api/scans/") && ["GET","POST"].includes(req.method)) return scanApi(me,req.method,path.slice("/api/scans/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,850000):null);
   if (path === "/api/session" && req.method === "GET") {
     // Staff sign-ins also run the hourly new-patient form reminder sweep (no scheduler needed).
     if (me.kind !== "patient") runPacketReminders(false).catch(e => console.error("packet sweep", e.message));
+    if (me.kind !== "patient") runDaily().catch(e => console.error("daily security check", e.message));
     if (me.kind !== "patient") runSmsReminders(false).catch(e => console.error("sms sweep", e.message));
     const vc=pilotConfig(process.env,videoSdkAvailable && !isMock);
     const telehealthPilot=(me.kind==="staff"||me.kind==="patient")&&await clinicVideoAvailability(vc,me.clinic,me.kind==="patient"?me.recordId:null);
     const telehealthClinics=await adminVideoClinics(me,vc);
     const clinics = await clinicChoices(me);
     const defaultClinic = me.kind === "staff" && !clinics.some(c => c.id === me.defaultClinic) ? clinics[0]?.id || "" : me.defaultClinic;
-    return { me: { ...me, clinics, defaultClinic }, db: await loadDb(me), telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me) };
+    return { me: { ...me, clinics, defaultClinic }, db: await loadDb(me), telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me), securityView: await mayView(me).catch(() => false) };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));
@@ -254,7 +265,11 @@ async function handleApi(req, path) {
   if (path === "/api/sms/followup-link" && req.method === "POST") return smsFollowupLink(me, await readBody(req, 4096));
   if (path === "/api/telehealth-link" && req.method === "POST") return telehealthLink(me, await readBody(req, 2048));
   if (path === "/api/migration/source" && ["GET","POST"].includes(req.method)) return migrationSourceApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,6*1024*1024):null);
-  if (path === "/api/records" && req.method === "POST") return saveRecords(me, await readBody(req), automaticTelehealthOptions());
+  if (path === "/api/records" && req.method === "POST") {
+    const body = await readBody(req), out = await saveRecords(me, body, automaticTelehealthOptions());
+    for (const u of (Array.isArray(body?.upserts) ? body.upserts : []).filter(u => u?.coll === "audit").slice(0, 50)) await quiet(noteActivity(me, u.item?.clinic, u.item?.msg, address, u.item?.id));
+    return out;
+  }
   if (path === "/api/invite" && req.method === "POST") return invite(me, await readBody(req));
   if (path === "/api/sign" && req.method === "POST") return signForm(me, await readBody(req, 600000), { ip: String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), userAgent: req.headers["user-agent"] || "" });
   if (path === "/api/sign-links" && req.method === "POST") return createSignLink(me, await readBody(req, 4096));

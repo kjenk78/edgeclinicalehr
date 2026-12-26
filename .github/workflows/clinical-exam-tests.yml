@@ -6,6 +6,9 @@ on:
       - 'dist/edge-migration-export.js'
       - 'tests/migration-export*'
       - 'tests/clinic-network*'
+      - 'tests/security-monitor*'
+      - 'lib/security-monitor.mjs'
+      - 'dist/edge-security.js'
       - 'lib/clinic-network.mjs'
       - 'dist/edge-clinic-network.js'
       - 'dist/clinical-exam.js'
@@ -44,6 +47,8 @@ jobs:
       - run: node tests/view-only-browser.cjs
       - run: node tests/migration-export-browser.cjs
       - run: node tests/clinic-network-browser.cjs
+      - run: node tests/security-monitor-browser.cjs
+      - run: node --test tests/security-monitor.test.mjs
       - run: node --test tests/clinic-network.test.mjs
       - run: node tests/staff-read-access-browser.cjs
       - run: node --test tests/view-only-access.test.mjs

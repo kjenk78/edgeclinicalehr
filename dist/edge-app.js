@@ -138,8 +138,8 @@ window.EdgeSync = (() => {
   };
   if (!EdgeAuth.isSignedIn()) { location.replace("/#staff-login"); return; }
   try {
-    const { me, db, telehealthPilot, telehealthClinics, faxClinics } = await EdgeAuth.api("/api/session");
-    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], clinics: Array.isArray(me.clinics) ? me.clinics : [] };
+    const { me, db, telehealthPilot, telehealthClinics, faxClinics, securityView } = await EdgeAuth.api("/api/session");
+    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], securityView: securityView === true, clinics: Array.isArray(me.clinics) ? me.clinics : [] };
   } catch (e) {
     // A clinic chosen earlier is no longer available to this login: fall back to the home clinic.
     if (e.status === 403 && sessionStorage.getItem("edge-clinic")) { sessionStorage.removeItem("edge-clinic"); location.reload(); return; }
@@ -153,7 +153,7 @@ window.EdgeSync = (() => {
   }
 
   const s = document.createElement("script");
-  s.textContent = main.textContent + "\nwindow.db_ref=()=>db;EdgeSync.schedule();";
+  s.textContent = main.textContent + "\nwindow.db_ref=()=>db;window.edgePage=()=>page;EdgeSync.schedule();";
   document.body.append(s);
 
 

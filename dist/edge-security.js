@@ -1,0 +1,71 @@
+// Security monitor page and the record of which charts were opened. The server decides who may see what.
+window.EdgeSecurity=(()=>{
+"use strict";
+const opened=new Set();let scope="",data=null,problem="",ticket=0;
+const real=()=>!!window.EDGE_REAL&&["admin","staff"].includes(window.EDGE_REAL.me?.kind)&&!external;
+const can=()=>real()&&(orgAdmin()||role==="Subadministrator"&&window.EDGE_REAL.securityView===true&&window.EDGE_REAL.me.clinic===clinicId);
+const api=(action,body,q="")=>EdgeAuth.api("/api/security/"+action+q,body?{method:"POST",body:JSON.stringify(body)}:undefined);
+// One entry per person, chart and day.
+function chart(pid){if(!pid||!real())return;const k=pid+"|"+today();if(opened.has(k))return;opened.add(k);api("chart",{patient:pid}).catch(()=>opened.delete(k))}
+const clinicName=id=>db.clinics.find(c=>c.id===id)?.name||"",when=v=>stamp(v);
+const pill=(t,c)=>'<span style="display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:'+c[0]+';color:'+c[1]+'">'+esc(t)+'</span>',URGENT=["#fbe3e1","#8f1d14"],REVIEW=["#fdf0d5","#7a4b00"],DONE=["#e4f2ea","#1c5b3a"];
+const sel=(attr,opts,v)=>'<select class="input" '+attr+'>'+opts.map(([k,l])=>'<option value="'+esc(k)+'"'+(String(k)===String(v)?" selected":"")+'>'+esc(l)+'</option>').join("")+'</select>';
+function page(){
+  if(!can())return empty("The security monitor opens for the administrator, and for subadministrators the administrator has approved.");
+  if(!scope||!orgAdmin())scope=orgAdmin()?scope||"all":clinicId;
+  if(!data&&!problem)queueMicrotask(load);
+  const admin=orgAdmin(),pick=admin?'<label class="field" style="margin:0;min-width:230px"><span>View</span>'+sel("data-sec-scope",[["all","Whole system"],...db.clinics.map(c=>[c.id,c.name])],scope)+'</label>':"";
+  return head("Security monitor",(admin&&scope==="all"?"Sign-ins, chart access and records leaving the EHR, across every clinic.":"Sign-ins, chart access and records leaving the EHR at "+clinicName(scope)+"."),pick+(admin&&data?'<button type="button" class="btn" data-sec-settings>'+icon("settings","tiny")+'Settings</button>':""),"ADMINISTRATION")+'<div data-sec-body>'+(problem?callout(problem,"warn"):data?body():'<p role="status">Loading\u2026</p>')+'</div>';
+}
+async function load(){const t=++ticket,want=scope;try{const r=await api("status",null,"?clinic="+encodeURIComponent(want));if(t!==ticket||want!==scope)return;data=r;problem=""}catch(e){if(t!==ticket)return;problem=e.message||"Couldn\u2019t load the security monitor."}if(page_()==="security")render()}
+const page_=()=>typeof window.edgePage==="function"?window.edgePage():"";
+function flagRow(f){
+  const where=scope==="all"?f.clinics.map(clinicName).filter(Boolean).join(", "):"",open=f.status==="open";
+  return '<div class="site-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>'+pill(open?(f.level==="urgent"?"Urgent":"Check"):"Reviewed",open?(f.level==="urgent"?URGENT:REVIEW):DONE)+' '+esc(f.title)+'</strong><p style="margin:5px 0 3px">'+esc(f.detail)+'</p><small>'+esc([when(f.at),where,open?"":"Reviewed by "+f.by+" "+when(f.reviewedAt)+(f.note?": "+f.note:"")].filter(Boolean).join(" \u00b7 "))+'</small></div><div class="site-row-act">'+(f.patient&&db.patients.some(p=>p.id===f.patient&&p.clinic===clinicId)?btn("Open chart","openchart:"+f.patient,"people","small"):"")+(data.admin?'<button type="button" class="btn small" data-sec-review="'+esc(f.id)+'">'+(open?"Mark reviewed":"Reopen")+'</button>':"")+'</div></div>';
+}
+function body(){
+  const open=data.flags.filter(f=>f.status==="open"),done=data.flags.filter(f=>f.status!=="open"),old=data.listDate&&(Date.now()-Date.parse(data.listDate))/864e5>90;
+  const counts='<div class="table-wrap"><table><thead><tr><th>Activity</th><th>Today</th><th>Last 7 days</th></tr></thead><tbody>'+data.today.map(([l,n],i)=>'<tr><td>'+esc(l)+'</td><td>'+n+'</td><td>'+data.week[i][1]+'</td></tr>').join("")+'</tbody></table></div>';
+  const signins=data.signins.length?'<div class="table-wrap"><table><thead><tr><th>Time</th><th>Person</th><th>Address and country</th></tr></thead><tbody>'+data.signins.map(s=>'<tr><td>'+esc(when(s.at))+'</td><td>'+esc(s.who)+'<br><small>'+esc([s.role,scope==="all"&&clinicName(s.clinic)].filter(Boolean).join(" \u00b7 "))+(s.blocked?" \u00b7 Blocked":"")+'</small></td><td>'+esc(s.ip||"Unknown")+'<br>'+(s.foreign?pill(s.country,URGENT):'<small>'+esc(s.country)+'</small>')+'</td></tr>').join("")+'</tbody></table></div>':empty("No sign-ins recorded yet.");
+  return (old?callout("The country list is from "+fmtDate(data.listDate)+". Ask for it to be updated.","warn"):"")+
+    panel("To review",open.length?data.open+" open item"+(data.open===1?"":"s")+". These are things to check, not proof of a breach.":"Nothing is waiting for review.","",'<div class="panel-body">'+(open.length?open.map(flagRow).join(""):empty("Nothing unusual found."))+'</div>')+'<div style="height:18px"></div><div class="section-grid">'+panel("Activity","Counts for this view.","",counts)+panel("Recent sign-ins","Newest first, last 7 days.","",signins)+'</div>'+
+    (done.length?'<div style="height:18px"></div>'+panel("Reviewed","Most recent","",'<div class="panel-body">'+done.map(flagRow).join("")+'</div>'):"")+
+    (data.reports?.length?'<div style="height:18px"></div>'+panel("Daily reports","Sent each morning after 7 Central.","",'<div class="table-wrap"><table><thead><tr><th>Day</th><th>Items</th><th>Status</th></tr></thead><tbody>'+data.reports.map(r=>'<tr><td>'+esc(fmtDate(r.day))+'</td><td>'+esc(r.flags)+'</td><td>'+(r.status==="sent"?"Emailed to "+esc(r.sent)+(r.sent==="1"?" address":" addresses"):r.status==="failed"?"Not sent. It will be tried again.":"In progress")+'</td></tr>').join("")+'</tbody></table></div>'):"");
+}
+const num=(k,l,v,lo,hi,ph="")=>'<label class="field"><span>'+l+'</span><input class="input" type="number" data-sec-rule="'+k+'" min="'+lo+'" max="'+hi+'" value="'+esc(v??"")+'" placeholder="'+esc(ph)+'"></label>';
+const hours=Array.from({length:25},(_,i)=>[i,i===0||i===24?"12 a.m."+(i?" (midnight)":""):i===12?"12 p.m.":(i%12)+(i<12?" a.m.":" p.m.")]);
+const person=(r={email:"",name:"",scope:"all",urgent:true})=>'<div data-sec-person style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto auto;gap:8px;align-items:center;margin:6px 0"><input class="input" name="email" type="email" aria-label="Email" placeholder="name@clinic.com" value="'+esc(r.email)+'"><input class="input" name="name" aria-label="Name" placeholder="Name" value="'+esc(r.name)+'">'+sel('name="scope" aria-label="Report"',[["all","Whole system"],...db.clinics.map(c=>[c.id,c.name])],r.scope)+'<label class="check" style="margin:0"><input type="checkbox" name="urgent"'+(r.urgent?" checked":"")+'> <span>Urgent alerts</span></label><button type="button" class="btn small" data-sec-remove>Remove</button></div>';
+const trip=(t={staff:"",from:"",to:""})=>'<div data-sec-trip style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin:6px 0">'+sel('name="staff" aria-label="Staff member"',[["","Choose a staff member"],...db.staff.filter(u=>u.access?.status!=="Suspended").sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(u=>[u.id,u.name+(clinicName(u.clinic)?" \u00b7 "+clinicName(u.clinic):"")])],t.staff)+'<input class="input" type="date" name="from" aria-label="First day" value="'+esc(t.from)+'"><input class="input" type="date" name="to" aria-label="Last day" value="'+esc(t.to)+'"><button type="button" class="btn small" data-sec-remove>Remove</button></div>';
+function settingsForm(note=""){
+  if(!orgAdmin()||!data?.settings)return;const s=data.settings,all=scope==="all",own=s.clinics[scope]?.rules||{},v=all?s.system:own,ph=k=>all?"":"Same as system ("+s.system[k]+")",subs=all?[]:db.staff.filter(u=>u.clinic===scope&&u.role==="Subadministrator"&&u.access?.status!=="Suspended"),ok=s.clinics[scope]?.viewers||[],h=k=>sel('data-sec-rule="'+k+'"',[...(all?[]:[["","Same as system"]]),...hours.filter(([n])=>k==="hoursStart"?n<24:n>0)],v[k]??""),sect=t=>'<h3 style="font-size:15px;margin:20px 0 6px">'+t+'</h3>';
+  modal("Security monitor settings \u2014 "+(all?"whole system":clinicName(scope)),'<form data-sec-form novalidate>'+(all?"":'<p class="muted" style="margin-top:0">Leave a box empty to use the system setting.</p>'+sect("Who can see this clinic\u2019s monitor")+'<p class="muted" style="margin:0 0 6px">Only you can, until you approve a subadministrator here. They can view it but not change it, and items about themselves are shown only to you.</p>'+(subs.length?subs.map(u=>'<label class="check"><input type="checkbox" name="viewer" value="'+esc(u.id)+'"'+(ok.includes(u.id)?" checked":"")+'> <span>'+esc(u.name)+'</span></label>').join(""):'<p>This clinic has no subadministrators.</p>'))+
+    sect("When to flag activity")+'<div class="form-grid">'+num("failedLimit","Failed sign-ins from one address",v.failedLimit,3,50,ph("failedLimit"))+num("failedMinutes","Within this many minutes",v.failedMinutes,1,60,ph("failedMinutes"))+'<label class="field"><span>Usual hours start</span>'+h("hoursStart")+'</label><label class="field"><span>Usual hours end</span>'+h("hoursEnd")+'</label>'+num("chartLimit","Charts opened by one person in a day",v.chartLimit,10,1000,ph("chartLimit"))+num("exportLimit","Prints, faxes and downloads by one person in a day",v.exportLimit,3,1000,ph("exportLimit"))+'</div>'+
+    '<label class="field" style="margin-top:10px"><span>Staff sign-in from outside the US</span>'+sel('data-sec-rule="blockForeign"',[...(all?[]:[["","Same as system ("+(s.system.blockForeign?"flag and block":"flag only")+")"]]),["false","Flag it"],["true","Flag and block it"]],v.blockForeign===undefined?"":String(v.blockForeign))+'</label><p class="muted" style="margin:4px 0 0">Your administrator sign-in is flagged but never blocked. Patients aren\u2019t affected.</p>'+
+    (all?sect("Who gets the reports")+'<p class="muted" style="margin:0 0 6px">'+(data.owner?esc(data.owner)+" always gets the whole-system report and urgent alerts. ":"")+'Reports name staff and network addresses, never patients. Give people only the clinic they\u2019re responsible for.</p><div data-sec-people>'+s.recipients.map(person).join("")+'</div><button type="button" class="btn small" data-sec-add="person">Add person</button> <button type="button" class="btn small" data-sec-sample>Send me a sample</button>'+
+      sect("Approved travel outside the US")+'<p class="muted" style="margin:0 0 6px">These people aren\u2019t flagged or blocked for being abroad on these dates.</p><div data-sec-trips>'+s.travel.map(trip).join("")+'</div><button type="button" class="btn small" data-sec-add="trip">Add trip</button>':"")+
+    '<p role="status" aria-live="polite" style="margin:16px 0 8px">'+esc(note)+'</p><button type="submit" class="btn primary">Save settings</button></form>',"","Close",true);
+}
+document.addEventListener("change",e=>{if(e.target.matches?.("[data-sec-scope]")){scope=e.target.value;data=null;problem="";ticket++;render()}});
+document.addEventListener("click",async e=>{
+  const t=e.target.closest?.("[data-sec-settings],[data-sec-review],[data-sec-add],[data-sec-remove],[data-sec-sample]");if(!t)return;
+  if(t.matches("[data-sec-settings]"))return settingsForm();
+  if(t.matches("[data-sec-remove]"))return t.parentElement.remove();
+  if(t.matches("[data-sec-add]")){const p=t.dataset.secAdd==="person",box=t.closest("form").querySelector(p?"[data-sec-people]":"[data-sec-trips]");box.insertAdjacentHTML("beforeend",p?person():trip());box.lastElementChild.querySelector("input,select").focus();return}
+  if(t.matches("[data-sec-sample]")){const out=t.closest("form").querySelector("[role=status]");t.disabled=true;out.textContent="Sending\u2026";try{const r=await api("sample",{clinic:"all"});out.textContent="A sample was sent to "+r.to+"."}catch(x){out.textContent=x.message||"The sample wasn\u2019t sent."}t.disabled=false;return}
+  const f=data?.flags.find(x=>x.id===t.dataset.secReview);if(!f)return;
+  if(f.status==="open"){modal("Mark reviewed",'<form data-sec-done="'+esc(f.id)+'"><p style="margin-top:0"><strong>'+esc(f.title)+'</strong><br>'+esc(f.detail)+'</p><label class="field"><span>What did you find? (optional)</span><textarea class="input" name="note" rows="3" maxlength="500"></textarea></label><p role="status" aria-live="polite"></p><button type="submit" class="btn primary">Mark reviewed</button></form>',"","Close");return}
+  t.disabled=true;try{await api("review",{clinic:scope,id:f.id,status:"open"});load()}catch(x){toast(x.message||"Not saved.");t.disabled=false}
+});
+document.addEventListener("submit",async e=>{
+  const f=e.target.closest?.("[data-sec-form],[data-sec-done]");if(!f)return;e.preventDefault();e.stopImmediatePropagation();const b=f.querySelector('[type="submit"]'),out=f.querySelector("[role=status]");if(b.disabled)return;b.disabled=true;out.textContent="Saving\u2026";
+  try{
+    if(f.dataset.secDone){await api("review",{clinic:scope,id:f.dataset.secDone,status:"reviewed",note:f.elements.note.value});close();return load()}
+    const rules={};for(const i of f.querySelectorAll("[data-sec-rule]"))if(i.value!=="")rules[i.dataset.secRule]=i.dataset.secRule==="blockForeign"?i.value==="true":Number(i.value);
+    const val=(r,n)=>r.querySelector('[name="'+n+'"]'),out2={clinic:scope,expected:data.settings.updatedAt,rules};
+    if(scope==="all"){out2.recipients=[...f.querySelectorAll("[data-sec-person]")].map(r=>({email:val(r,"email").value.trim(),name:val(r,"name").value.trim(),scope:val(r,"scope").value,urgent:val(r,"urgent").checked})).filter(r=>r.email||r.name);out2.travel=[...f.querySelectorAll("[data-sec-trip]")].map(r=>({staff:val(r,"staff").value,from:val(r,"from").value,to:val(r,"to").value})).filter(r=>r.staff||r.from||r.to)}
+    else out2.viewers=[...f.querySelectorAll('[name="viewer"]:checked')].map(x=>x.value);
+    await api("settings",out2);await load();if(f.isConnected)settingsForm("Settings saved.");
+  }catch(x){out.textContent=x.message||"Not saved.";b.disabled=false}
+},true);
+return {page,chart,can,reset:()=>{data=null;problem="";ticket++}};
+})();
