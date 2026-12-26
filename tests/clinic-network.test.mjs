@@ -35,7 +35,20 @@ test("ordinary saves can't change the list, and a second clinic opens when home 
   await store.commit([{coll:"users",id:"mock-x",fields:{}}]).catch(()=>{});
   const req=(h={})=>({headers:{authorization:"Bearer mock:two@example.invalid",...h}});
   await store.commit([{coll:"invites",id:encodeURIComponent("two@example.invalid"),fields:{kind:"staff",role:"Nurse",clinic:"n1",recordId:"s1"}},{coll:"clinicAccess",id:"x1",fields:{email:"two@example.invalid",clinic:"n2",recordId:"s2",status:"Active"}}]);
-  const allow=ip=>c=>networkAllows(c,ip);
+  const allow=ip=>(c,s)=>networkAllows(c,ip,s);
   assert.equal((await api.session(req(),allow(OFFICE))).clinic,"n1");assert.equal((await api.session(req(),allow(HOME))).clinic,"n2");
   const asked=await api.session(req({"x-edge-clinic":"n1"}),allow(HOME));assert.equal(asked.clinic,"n1");await assert.rejects(requireNetwork(asked,HOME),{status:403});
+});
+test("one person can have their own list, which replaces the clinic's",async()=>{
+  const CAFE="192.0.2.44",me={...nurse,recordId:"s1"},other={...nurse,recordId:"s9",uid:"o9"},exp=async()=>(await clinicNetworkApi(owner,"GET",new URLSearchParams({clinic:"n1",staff:"s1"}),null,OFFICE)).updatedAt;
+  const set=async(who,x)=>clinicNetworkApi(who,"POST",null,{clinic:"n1",staff:"s1",expected:await exp(),...x},OFFICE);
+  await assert.rejects(clinicNetworkApi(owner,"GET",new URLSearchParams({clinic:"n1",staff:"s2"}),null,OFFICE),{status:404},"staff of another clinic");await assert.rejects(set(nurse,{enabled:false,rules:[]}),{status:403});
+  await store.commit([row("staff",{id:"sb",clinic:"n1",name:"Other Sub",role:"Subadministrator",access:{status:"Active"}})]);await assert.rejects(clinicNetworkApi(sub,"GET",new URLSearchParams({clinic:"n1",staff:"sb"}),null,OFFICE),{status:403});
+  assert.equal((await set(sub,{enabled:true,rules:[{address:HOME,label:"Home"}]})).staff,"s1");
+  await requireNetwork(me,HOME);await assert.rejects(requireNetwork(me,OFFICE),{status:403},"the clinic's list no longer applies to this person");await requireNetwork(other,OFFICE);await assert.rejects(requireNetwork(other,HOME),{status:403});
+  assert.deepEqual((await get(owner)).people,[{staff:"s1",count:1}]);
+  // Still limited after the clinic turns its own limits off; back to the clinic's rule when removed.
+  await post(owner,{enabled:false,rules:[]});await requireNetwork(other,CAFE);await assert.rejects(requireNetwork(me,CAFE),{status:403});await requireNetwork(me,HOME);
+  await set(owner,{enabled:false,rules:[]});await requireNetwork(me,CAFE);assert.deepEqual((await get(owner)).people,[]);
+  assert.ok((await store.query("records",[["coll","audit"]])).some(x=>/limits for Fictional Nurse on/.test(x.data)));
 });

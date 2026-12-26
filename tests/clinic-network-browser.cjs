@@ -21,11 +21,18 @@ const base="http://127.0.0.1:18977",OFFICE="203.0.113.25",HOME="198.51.100.7";
   await sub.locator("[data-net-remove]").click();await sub.getByRole("button",{name:"Add the network I\u2019m on",exact:false}).click();assert.equal(await sub.locator('[name="address"]').inputValue(),OFFICE);await sub.locator('[name="label"]').fill("Front office");await shot(sub,"net-form");
   await sub.getByRole("button",{name:"Save locations"}).click();await sub.getByText("Saved. Staff access is limited",{exact:false}).waitFor();await shot(sub,"net-saved");
   // The nurse's open session elsewhere stops working, and a new sign-in explains why.
-  assert.equal(await nurse.evaluate(()=>EdgeAuth.api("/api/session").then(()=>200,e=>e.status)),403);await nurse.reload();await nurse.getByText("can be opened only from approved locations",{exact:false}).waitFor();assert.match(await nurse.locator("body").innerText(),new RegExp(HOME.replace(/\./g,"\\.")));await shot(nurse,"net-blocked");
+  assert.equal(await nurse.evaluate(()=>EdgeAuth.api("/api/session").then(()=>200,e=>e.status)),403);await nurse.reload();await nurse.getByText("only from approved locations",{exact:false}).waitFor();assert.match(await nurse.locator("body").innerText(),new RegExp(HOME.replace(/\./g,"\\.")));await shot(nurse,"net-blocked");
   const inside=await as("nurse1@example.invalid",OFFICE);await inside.ready();
   // The organization administrator is never blocked and can recover the clinic from anywhere.
   const admin=await as("net-owner@example.invalid",HOME);await admin.ready();await openForm(admin);assert.equal(await admin.locator('[name="label"]').inputValue(),"Front office");await admin.locator('[name="enabled"]').uncheck();await admin.getByRole("button",{name:"Save locations"}).click();await admin.getByText("open from any location.",{exact:false}).last().waitFor();
   await nurse.reload();await nurse.ready();
+  // One person can be limited while the clinic stays open to everyone else.
+  await sub.reload();await sub.ready();await sub.evaluate(()=>nav("settings"));await sub.getByRole("button",{name:"Login locations"}).click();await sub.locator("[data-net-form]").waitFor();
+  assert.deepEqual((await sub.locator("[data-net-pick] option").allInnerTexts()).slice(1),["Fictional Nurse \u00b7 Nurse"]);await sub.getByRole("button",{name:"Set limits"}).click();await sub.getByText("Choose a staff member first.").waitFor();await shot(sub,"net-people");
+  await sub.locator("[data-net-pick]").selectOption("nurse1");await sub.getByRole("button",{name:"Set limits"}).click();await sub.getByText("Allow Fictional Nurse to use",{exact:false}).waitFor();
+  await sub.locator('[name="enabled"]').check();await sub.locator('[name="address"]').fill(OFFICE);await sub.getByRole("button",{name:"Save locations"}).click();await sub.getByText("Saved. This person can sign in only",{exact:false}).waitFor();await shot(sub,"net-person");
+  await nurse.reload();await nurse.getByText("only from approved locations",{exact:false}).waitFor();await inside.reload();await inside.ready();
+  await sub.getByRole("button",{name:"Back to clinic locations"}).click();await sub.locator(".site-row",{hasText:"Fictional Nurse"}).getByText("1 location",{exact:false}).waitFor();
   assert.deepEqual(errors,[]);console.log("Login location browser test passed");
  }finally{await browser.close()}
  process.exit(process.exitCode||0);

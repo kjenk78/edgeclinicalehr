@@ -198,7 +198,7 @@ async function handleApi(req, path) {
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   // The caller's own public address, as the network check sees it.
   if (path === "/api/my-address" && req.method === "GET") return { address: clientAddress(req) };
-  const address = clientAddress(req), me = await session(req, clinic => networkAllows(clinic, address));
+  const address = clientAddress(req), me = await session(req, (clinic, staff) => networkAllows(clinic, address, staff));
   await requireNetwork(me, address, path === "/api/session");
   if (path === "/api/clinic-network" && ["GET","POST"].includes(req.method)) return clinicNetworkApi(me, req.method, new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 16384) : null, address);
   if(path.startsWith("/api/pharmacy/")&&req.method==="POST"){
