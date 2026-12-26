@@ -29,3 +29,9 @@ Quantity is passed only for tablets and capsules. Additional notes are not passe
 Whether eNavvi accepts several items, or a representative NDC, has not been confirmed with eNavvi. "Reopen with patient details only" is the fallback.
 
 If a medication was added or updated on the list but not sent, the results screen, the list, the order and the cancel form offer to undo it. An updated entry returns to its earlier version; a new entry is marked "Entered in error". Undo is refused if the entry was edited, supplied from stock or reported by eNavvi in the meantime.
+
+## Deleting a medication or prescription record
+Only the organization administrator can delete an entry from the medication list, history or prescriptions, with a reason. The entry leaves the chart but is kept, with who, when and why, under **Deleted** for administrators to view or restore. Signed notes are unchanged. Prescriptions tied to dispensed stock can't be deleted; void the dispense. Deleting a sent prescription does not cancel it in eNavvi. The server keeps medications that a non-administrator's save leaves out, and ignores deleted ones that a stale chart sends back.
+
+## eNavvi address
+eNavvi loads only inside the address registered with it (`ENAVVI_EMBED_ORIGIN`, default `https://edgeclinicalehr.com`). At any other address the app stops before sending patient details.
