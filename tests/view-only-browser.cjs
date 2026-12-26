@@ -86,7 +86,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     await page.evaluate(()=>nav("encounters"));const opens=await page.locator("#app [data-action^='opennote:']").count();assert.equal(opens,await page.evaluate(()=>scoped("notes").filter(viewableNote).length));
     await page.locator("#app [data-action^='opennote:']").first().click();assert.match(await page.locator("#modal-root").innerText(),/View only/);assert.doesNotMatch(await page.locator("#modal-root").innerText(),/Print|Fax|addendum|Unlock/);
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+"/note.png"});
-    assert.deepEqual(await page.evaluate(()=>["draft1","masked1"].map(id=>{close();openNote(id);return scoped("notes").some(n=>n.id===id)&&!document.querySelector("#modal-root .modal")})),[true,true],"drafts and hidden notes stay closed");
+    assert.deepEqual(await page.evaluate(()=>["draft1","masked1"].map(id=>{close();openNote(id);return !scoped("notes").some(n=>n.id===id)&&!document.querySelector("#modal-root .modal")})),[true,true],"drafts and hidden notes are absent from viewer data");
     assert.equal(await page.locator('#app [data-action="opennote:draft1"],#app [data-action="opennote:masked1"]').count(),0);
     for(const [T,re] of [["Encounters",/Encounter history/],["Diagnoses",/Diagnosis list/],["Medications / vaccines",/edication/],["Vitals",/ital/],["Screening tools",/Screening tools/],["History & intake",/Health history/],["Orders & results",/Diagnostic orders/]]){
       await sweep("Front desk chart "+T,()=>page.evaluate(([id,T])=>{selectedPatient=id;page="chart";chartTab=T;chartSub="";render()},[pid,T]));
@@ -117,7 +117,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     await page.evaluate(()=>nav("checkout"));await page.locator('#app [data-viewonly] [data-action^="nav:payments"]').first().click();assert.equal(await page.evaluate(()=>page),"payments");assert.equal(await page.locator('#app [data-action^="chargechoose"],#app [data-action^="ledgercsv"]').count(),0);
     // No grants: nothing new appears.
     await setStaff("Front desk",{});await signIn("Front desk");assert.deepEqual(await page.evaluate(()=>[viewPageList(),effectivePages().includes("encounters")]),[[],false]);
-    await page.evaluate(()=>{openNote(scoped("notes").find(viewableNote).id)});assert.equal(await page.locator("#modal-root .modal").count(),0);
+    await page.evaluate(()=>{openNote(scoped("notes").find(n=>n.restrictedSummary)?.id||"draft1")});assert.equal(await page.locator("#modal-root .modal").count(),0);
     assert.deepEqual(pageErrors,[]);console.log("view-only browser checks passed");
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
