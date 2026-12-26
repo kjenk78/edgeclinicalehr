@@ -24,7 +24,7 @@ window.EdgeAuth = (() => {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(friendly(j.error?.message));
+    if (!res.ok) throw Object.assign(new Error(friendly(j.error?.message)), { code: String(j.error?.message || "").split(" ")[0] });
     return j;
   }
 
@@ -37,7 +37,13 @@ window.EdgeAuth = (() => {
   async function signIn(email, password) {
     const c = await config();
     if (c.mock) { clearWorkspaceSelection(); write({ idToken: "mock:" + email.trim().toLowerCase(), refreshToken: "", exp: Date.now() + 3600e3 }); return; }
-    const j = await identity("accounts:signInWithPassword", { email: email.trim(), password, returnSecureToken: true });
+    let j;
+    try { j = await identity("accounts:signInWithPassword", { email: email.trim(), password, returnSecureToken: true }); }
+    catch (e) {
+      // Lets the security monitor notice repeated guessing. Only the email is sent, never the password.
+      if (/^(INVALID_|EMAIL_NOT_FOUND|TOO_MANY|USER_DISABLED)/.test(e.code || "")) fetch("/api/signin-failed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim() }), keepalive: true }).catch(() => {});
+      throw e;
+    }
     clearWorkspaceSelection();
     write({ idToken: j.idToken, refreshToken: j.refreshToken, exp: Date.now() + Number(j.expiresIn) * 1000 });
   }
