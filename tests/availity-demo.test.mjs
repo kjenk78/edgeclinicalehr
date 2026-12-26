@@ -137,3 +137,23 @@ test("workspace authorizes org admin, selected Availity clinic, strict fields; a
  assert.ok(audits.every(a=>!JSON.stringify(a).includes("FAKE_SECRET")));
  assert.equal((await get()).liveActivationAvailable,false);
 });
+test("eligibility replies arrive in a coverages list; only one well-formed entry passes and identifiers stay out",async()=>{
+ // Field layout observed from the approved Demo product on 2026-12-26; all values here are invented.
+ const list=(...coverages)=>({totalCount:coverages.length,count:coverages.length,offset:0,limit:50,links:{self:{href:"PRIVATE_LINK"}},coverages});
+ const entry=(statusCode,extra={})=>({id:"PRIVATE_ID",customerId:"PRIVATE_CUSTOMER",controlNumber:"PRIVATE_CONTROL",status:"PRIVATE_STATUS",statusCode,validationMessages:[],subscriber:{memberId:"PRIVATE_MEMBER"},patient:{firstName:"PRIVATE_NAME",birthDate:"PRIVATE_DOB"},payer:{name:"PRIVATE_PAYER"},...extra});
+ let h=harness(()=>json(list(entry("4",{plans:[{status:"PRIVATE",statusCode:"1"}]}))));
+ let r=await h.client.run("coverage-complete");
+ assert.equal(r.passed,true);assert.equal(r.summary.statusCode,"4");assert.equal(r.summary.planCount,1);assert.deepEqual(r.summary.planStatusCodes,["1"]);
+ assert.equal(JSON.stringify(r).includes("PRIVATE"),false);
+ for(const scenario of ["coverage-provider-error","coverage-member-error"]){
+  h=harness(()=>json(list(entry("19",{validationMessages:[{code:"43",errorMessage:"PRIVATE_ERROR"}]}))));
+  r=await h.client.run(scenario);
+  assert.equal(r.passed,true);assert.equal(r.summary.validationCount,1);assert.equal(r.summary.planCount,0);assert.equal(JSON.stringify(r).includes("PRIVATE"),false);
+ }
+ for(const body of [list(),list(entry("4"),entry("4")),{coverages:"text"},{coverages:[null]},list({unrelated:true})]){
+  h=harness(()=>json(body));assert.equal((await h.client.run("coverage-complete")).passed,false);
+ }
+ // A 200 is still not the documented 202 for the retry scenario, and an unconfirmed reply never passes.
+ h=harness(()=>json(list(entry("R1"))));r=await h.client.run("coverage-retry");assert.equal(r.passed,false);assert.equal(r.summary.statusCode,"R1");
+ h=harness(()=>json(list(entry("4")),200,false));assert.equal((await h.client.run("coverage-complete")).passed,false);
+});
