@@ -156,7 +156,9 @@ window.EdgeSync = (() => {
       dialog.innerHTML='<h2>Insurance billing setup</h2><p>Insurance billing is disabled. Configure a preferred clearinghouse for future activation.</p><label>Clinic <select id="ins-clinic"></select></label><p><label>Clearinghouse <select id="ins-vendor"><option value="">None</option><option value="availity">Availity</option><option value="inovalon">Inovalon</option></select></label></p><p role="status" id="ins-status"></p><button type="button" id="ins-save" disabled>Save preference</button> <button type="button" id="ins-close">Close</button>';
       document.body.append(dialog);
       const clinic=dialog.querySelector("#ins-clinic"),vendor=dialog.querySelector("#ins-vendor"),status=dialog.querySelector("#ins-status"),save=dialog.querySelector("#ins-save");
-      for(const c of window.EDGE_REAL.clinics){const o=document.createElement("option");o.value=c.id;o.textContent=c.name||c.id;clinic.append(o);}
+      // Organization administrators have no me.clinics memberships; list the clinics loaded in the workspace.
+      const current=typeof clinicId==="string"?clinicId:"";
+      for(const c of (window.db_ref?.().clinics||window.EDGE_REAL.db?.clinics||[])){const o=document.createElement("option");o.value=c.id;o.textContent=c.name||c.id;if(c.id===current)o.selected=true;clinic.append(o);}
       let generation=0;
       async function load(){const g=++generation;save.disabled=true;vendor.disabled=true;status.textContent="Loading…";try{const r=await EdgeAuth.api("/api/insurance-billing/settings?clinic="+encodeURIComponent(clinic.value));if(g!==generation)return;vendor.value=r.vendor||"";status.textContent="Live activation unavailable.";save.disabled=false;vendor.disabled=false;}catch(e){if(g===generation)status.textContent=e.message;}}
       clinic.addEventListener("change",load);
