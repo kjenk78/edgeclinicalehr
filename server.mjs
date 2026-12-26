@@ -93,6 +93,7 @@ const assets = new Map([
   ["/psych-intake.js", asset("psych-intake.js", JS)],
   ["/psych-note.js", asset("psych-note.js", JS)],
   ["/clinical-exam.js", asset("clinical-exam.js", JS)],
+  ["/edge-migration-export.js", asset("edge-migration-export.js", JS)],
   ["/note-scrub.js", asset("note-scrub.js", JS)],
   ["/pc-intake.js", asset("pc-intake.js", JS)],
   ["/forms/Primary_Care_New_Patient_Intake.docx", asset("forms/Primary_Care_New_Patient_Intake.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")],

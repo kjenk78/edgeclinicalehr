@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'dist/workspace.html'
+      - 'dist/edge-migration-export.js'
+      - 'tests/migration-export*'
       - 'dist/clinical-exam.js'
       - 'dist/psych-note.js'
       - 'server.mjs'
@@ -37,5 +39,6 @@ jobs:
       - run: node tests/clinical-exam-browser.cjs
       - run: node tests/chart-permissions-browser.cjs
       - run: node tests/view-only-browser.cjs
+      - run: node tests/migration-export-browser.cjs
       - run: node tests/staff-read-access-browser.cjs
       - run: node --test tests/view-only-access.test.mjs
