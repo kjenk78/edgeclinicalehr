@@ -18,7 +18,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     vendorCalls.push(url);
     assert.equal(req.redirect,"error");
     const body=url.endsWith("/token")?{access_token:"browser-mock-token",token_type:"bearer",expires_in:300,scope:"healthcare-hipaa-transactions-demo healthcare-hipaa-transactions-demo-demo"}:
-      {statusCode:"4",patient:{firstName:"SHOULD-NOT-RENDER"},plans:[{statusCode:"1",benefits:[{amounts:{coPayment:{inNetwork:[{amount:25,units:"USD"}]}}}]}]};
+      {totalCount:1,coverages:[{statusCode:"4",patient:{firstName:"SHOULD-NOT-RENDER"},plans:[{statusCode:"1",benefits:[{amounts:{coPayment:{inNetwork:[{amount:25,units:"USD"}]}}}]}]}]};
     return new Response(JSON.stringify(body),{headers:{"Content-Type":"application/json","X-Api-Mock-Response":"true"}});
   }});
   const addr={line1:"123 Fake Street",city:"Nashville",state:"TN",zip:"37201-0000"};
