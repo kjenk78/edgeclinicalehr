@@ -129,3 +129,6 @@ dialog::backdrop{background:#0b2437a0;backdrop-filter:blur(4px)}
 @media(max-width:980px){.feature-grid{grid-template-columns:repeat(2,1fr)}#inventory .inventory-panel{grid-template-columns:1fr;padding:26px}}
 @media(max-width:650px){.feature-grid{grid-template-columns:1fr;gap:10px}.feature-grid article{padding:19px;display:grid;grid-template-columns:43px 1fr;column-gap:13px;align-items:start}.feature-grid h3{margin:0 0 7px;align-self:center}.feature-grid p{grid-column:2}.feature-grid .specialty-icon{grid-row:1/3;margin:0}#inventory .inventory-panel{padding:20px 17px}}
 @media(min-width:981px) and (max-width:1100px){.nav-shell{gap:12px}#top-navigation{gap:10px}#top-navigation a{font-size:13px}.brand small{display:none}.header-actions .quiet-button{font-size:12px;padding-inline:6px}.header-actions .button{padding-inline:12px;font-size:13px}.footer-top nav{flex-wrap:wrap}}
+
+.coming-next{max-width:720px;margin:34px auto 0;padding:26px 30px;border:1px solid #d9e4ec;border-radius:16px;background:#f7fafc}
+.coming-next .plain-list{margin:14px 0 0;padding-left:20px;color:#33505f;line-height:1.9}
