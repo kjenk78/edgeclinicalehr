@@ -11,3 +11,9 @@ All values are starting points and stay editable.
 
 ## eNavvi
 Name, date of birth, phone, email, address and sex go from the chart. The panel lists what was sent and what was missing. The integration has a diagnosis field only on a medication item, which needs an 11-digit NDC. Orders normally have no NDC, so the panel tells the prescriber to enter the diagnosis. Confirm with eNavvi whether a diagnosis can be sent without an NDC.
+
+## Refill
+Active medications show **Refill** on the chart summary, the Medications tab, medication details, the visit's chart panel and visit medication rows. Only a clinician, a subadministrator marked as a provider, or an administrator linked to a clinician record sees it. The form fills from the medication entry and its last outside prescription. Refills start at 0.
+
+## Medication list prompt before eNavvi
+Asked once per order. **Yes** adds or updates the entry immediately, marked "sending not confirmed" until it is recorded as sent or eNavvi reports it. **No** leaves the list alone. When eNavvi reports a prescription with details, it is linked to that answer only on one clear match (same first drug word and strength, within two days). Without a clear match the clinic's normal eNavvi setting applies, so a combination product named differently by eNavvi may need review.

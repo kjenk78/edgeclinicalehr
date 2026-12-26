@@ -78,6 +78,15 @@ test("hand-off reads one-line addresses, keeps suffixes, and names what is missi
   assert.equal(E.patientPayload({name:"A B",address:"1 Main St, Nashville, TN 37000"}).city,"Nashville");
   assert.deepEqual(E.notSent(E.patientPayload({name:"A B",dob:"1980-02-02",email:"a@example.com",phone:"555"})),["phone number","complete address","sex"]);
 });
+test("the prescriber's medication-list answer links or suppresses the returned prescription",()=>{
+  const at="2026-12-24T14:50:00Z",rx=()=>({prescriptionId:"rx_c",state:"pending",sentAt:"2026-12-24T14:59:00Z",statusLabel:"Sent to pharmacy",med:{name:"Phentermine 37.5 mg oral tablet",strength:"37.5 mg"}});
+  const choice=x=>({orderId:"o1",name:"phentermine hydrochloride 37.5 MG Oral Tablet",strength:"37.5 MG Oral Tablet",add:true,medicationId:"m1",at,...x});
+  let p={medications:[{id:"m1",name:"phentermine"}],erxChoices:[choice()]},r=rx();
+  assert.equal(E.applyChartChoice(p,r),true);assert.equal(r.state,"added");assert.equal(p.medications.length,1);assert.equal(p.medications[0].erxPrescriptionId,"rx_c");
+  assert.equal(E.applyChartChoice(p,rx()),false,"one answer covers one prescription");
+  p={medications:[],erxChoices:[choice({add:false,medicationId:""})]};r=rx();E.applyChartChoice(p,r);assert.equal(r.state,"not tracked");assert.equal(p.medications.length,0);
+  for(const erxChoices of [[choice({name:"phentermine 15 MG Oral Capsule",strength:"15 MG"})],[choice({at:"2026-12-20T00:00:00Z"})],[choice(),choice({orderId:"o2"})],undefined]){r=rx();assert.equal(E.applyChartChoice({medications:[{id:"m1"}],erxChoices},r),false);assert.equal(r.state,"pending")}
+});
 test("webhook HMAC matches the Standard Webhooks reference vector",()=>{
   assert.equal(E.webhookSignatureOk("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw","msg_p5jXN8AQM9LWM0D4loKWxJek","1614265330",Buffer.from('{"test": 2432232314}'),"v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="),true);
   assert.equal(E.webhookSignatureOk("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw","msg_p5jXN8AQM9LWM0D4loKWxJek","1614265330",Buffer.from('{"test": 2432232315}'),"v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="),false);

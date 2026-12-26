@@ -15,7 +15,8 @@ window.EdgePharmacy=(()=>{
     input.dataset.pharmacyReady="1";input.autocomplete="off";input.maxLength=500;
     const type=form.dataset.form,scope=clinicId,portal=type==="portalmessage"||type==="pharmacy-preferred",pid=form.elements.patient?.value||(type==="patient"?form.elements.id?.value:""),orderId=(type==="rxorder"||type==="enavvirecord")?form.elements.id?.value:"";
     const order=orderId?getRx(orderId):null,patient=pid?P(pid):order?P(order.patient):null;
-    let selected=order?.pharmacyDirectory||(!order?patient?.preferredPharmacy:null);
+    const refillOf=form.elements.refillOf?.value,refilled=refillOf&&patient?.medications?.find(m=>m.id===refillOf),prior=refilled&&typeof refillSource==="function"?refillSource(patient,refilled).pharmacyDirectory:null;
+    let selected=order?.pharmacyDirectory||(!order?(prior&&label(prior)===input.value?prior:patient?.preferredPharmacy):null);
     if(selected?.source!=="NPPES"||label(selected)!==input.value)selected=null;
     const hidden=el("input");hidden.type="hidden";hidden.name="pharmacyDirectory";hidden.value=selected?JSON.stringify(selected):"";form.append(hidden);
     const section=el("div","ep-directory span"),loc=el("input","ep-location"),filter=el("label","ep-filter"),status=el("div","ep-status"),results=el("div","ep-results"),meta=el("div","ep-meta"),fav=el("div","ep-favorites");
