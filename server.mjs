@@ -15,7 +15,7 @@ import { isMock } from "./lib/identity.mjs";
 import { signalwireInbound, signalwireDelivery } from "./lib/sms.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
-import { faxApi, faxMedia, faxStatusCallback } from "./lib/fax.mjs";
+import { faxApi, faxMedia, faxStatusCallback, faxClinics } from "./lib/fax.mjs";
 import { approvedScanInstaller, scanInstallerReadiness } from "./lib/scan-installer.mjs";
 import { migrationSourceApi } from "./lib/migration-source.mjs";
 import { csmdApi } from "./lib/csmd.mjs";
@@ -232,7 +232,7 @@ async function handleApi(req, path) {
     const telehealthClinics=await adminVideoClinics(me,vc);
     const clinics = await clinicChoices(me);
     const defaultClinic = me.kind === "staff" && !clinics.some(c => c.id === me.defaultClinic) ? clinics[0]?.id || "" : me.defaultClinic;
-    return { me: { ...me, clinics, defaultClinic }, db: await loadDb(me), telehealthPilot, telehealthClinics };
+    return { me: { ...me, clinics, defaultClinic }, db: await loadDb(me), telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me) };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));

@@ -138,8 +138,8 @@ window.EdgeSync = (() => {
   };
   if (!EdgeAuth.isSignedIn()) { location.replace("/#staff-login"); return; }
   try {
-    const { me, db, telehealthPilot, telehealthClinics } = await EdgeAuth.api("/api/session");
-    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], clinics: Array.isArray(me.clinics) ? me.clinics : [] };
+    const { me, db, telehealthPilot, telehealthClinics, faxClinics } = await EdgeAuth.api("/api/session");
+    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], clinics: Array.isArray(me.clinics) ? me.clinics : [] };
   } catch (e) {
     // A clinic chosen earlier is no longer available to this login: fall back to the home clinic.
     if (e.status === 403 && sessionStorage.getItem("edge-clinic")) { sessionStorage.removeItem("edge-clinic"); location.reload(); return; }

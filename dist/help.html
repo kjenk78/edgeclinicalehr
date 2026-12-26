@@ -181,7 +181,7 @@ mark{background:#fff1a8;padding:0}
   <h3>Upload a file</h3>
   <p>Choose <b class="ui">Upload file</b> or <b class="ui">Add scanned file</b> in the chart's Documents tile and pick a PDF or image.</p>
   <h3 id="fax">Fax records</h3>
-  <p>Clinicians, supervising physicians, subadministrators who are also providers, and the organization administrator can fax records. The clinic's fax number only sends; it can't receive faxes.</p>
+  <p>Clinicians, supervising physicians, subadministrators who are also providers, and the organization administrator can fax records at clinics where faxing is turned on. The fax number only sends; it can't receive faxes.</p>
   <ol>
     <li>Open the chart and choose <b class="ui">Fax records</b> from the <b class="ui">⋯</b> menu or from <b>Print &amp; share records</b>. To fax several notes, choose <b class="ui">Encounters…</b> there, select them and choose <b class="ui">Fax selected</b>. In a signed note, choose <b class="ui">Fax note</b>.</li>
     <li>Enter the recipient and type the fax number twice. If the patient's primary care fax is on file, you can fill it in with one click.</li>
@@ -191,7 +191,9 @@ mark{background:#fff1a8;padding:0}
   </ol>
   <p><b>Fax history</b> in the same window shows whether each fax was delivered, busy, unanswered or failed.</p>
   <details><summary>It says "Check SignalWire"</summary><p>The fax service didn't confirm the request, so the fax may or may not have gone out. Check with the recipient or your administrator before sending it again.</p></details>
-  <details><summary>It says faxing isn't turned on</summary><p>Your administrator has to finish the clinic's fax setup first. Until then you can print or save records as a PDF.</p></details>
+  <details><summary>I don't see the fax buttons, or it says faxing is turned off</summary><p>The organization administrator turns faxing on for each clinic. Ask them, then reload the EHR. Until then you can print or save records as a PDF.</p></details>
+  <h3 id="fax-switch">Turn faxing on or off for a clinic</h3>
+  <p>Only the organization administrator can do this. Open <b>Administrator console</b>, choose <b class="ui">Manage site</b> for the clinic, then <b class="ui">Settings</b> next to <b>Outbound fax</b>. Each clinic starts off. Turning it off hides the fax buttons and stops new faxes; past fax records are kept. The activity log records each change.</p>
   <details><summary>I sent a fax to the wrong number</summary><p>Tell your clinic's privacy contact right away. Call the number if you can and ask them to destroy the pages.</p></details>
   <h3>View documents</h3>
   <p>Open the chart's documents and choose <b class="ui">View</b> to see a scan in the EHR without downloading it. Use <b class="ui">Download</b> only when you need a copy.</p>
@@ -419,7 +421,7 @@ mark{background:#fff1a8;padding:0}
   <h2>Administrator console</h2>
   <p>For the organization administrator (and subadministrators where granted).</p>
   <ul>
-    <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), reminder texts, CSMD tools, State CSMD reporting and clinic access.</li>
+    <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), reminder texts, outbound fax, CSMD tools, State CSMD reporting and clinic access.</li>
     <li><b>New clinic billing:</b> after you create a clinic, edit it and choose <b class="ui">Billing connection setup</b>. The name, address, phone and identifiers you already entered are filled in for you.</li>
     <li><b>Staff access &amp; permissions:</b> expand the tile, then click a clinic to see its staff and grant extra module or report access. Each area can be <b>Off</b>, <b>View only</b> or <b>Full access</b>. See <a href="#view-only">View-only access</a>.</li>
     <li><b>Records:</b> <b class="ui">Records &amp; migration</b> has exports and backups (<b class="ui">Download current full backup</b>).</li>
