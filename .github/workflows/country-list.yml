@@ -1,0 +1,38 @@
+name: Country list update
+# Refreshes the address-to-country list used by the security monitor. On main it opens a pull request; nothing goes live by itself.
+on:
+  schedule:
+    - cron: '17 9 3 * *'
+  workflow_dispatch:
+  push:
+    branches: ['security-monitor']
+    paths: ['scripts/update-country-data.mjs']
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/update-country-data.mjs
+      - name: Save the new list
+        run: |
+          git add lib/data/country.bin
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$GITHUB_REF_NAME" = main ]; then git checkout -B country-list-update; fi
+          git commit -m "Update country list"
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            git push -f origin country-list-update
+            gh pr create --head country-list-update --base main --title "Update country list" --body "Monthly refresh of the address-to-country list used by the security monitor." || true
+          else
+            git push origin HEAD:"$GITHUB_REF_NAME"
+          fi
