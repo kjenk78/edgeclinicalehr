@@ -68,7 +68,7 @@ window.EdgeScan = (() => {
       try{
         const r=await EdgeAuth.api(origin+"list?"+q(ctx));
         if($(containerId)!==box||!ctx.valid())return;
-        const docs=r.docs.filter(d=>filter==="All documents"||d.category===filter);
+        const docs=r.docs.filter(d=>(d.source!=="Generated phentermine letter"||!ctx.hideGeneratedLetters)&&(filter==="All documents"||d.category===filter));
         box.innerHTML=docs.map(d=>'<div class="file-row"><span aria-hidden="true">▤</span><div style="flex:1"><strong>'+h(d.name)+'</strong><div class="muted">'+h(d.category)+(d.ref?" · Ref "+h(d.ref):"")+" · "+h(d.date)+" · "+Math.ceil(d.size/1024)+' KB · '+h(d.source)+(ctx.inventory?" · "+h(d.by||""):"")+'</div>'+(ctx.rowExtra?ctx.rowExtra(d):"")+'</div>'+(ctx.canDelete?'<button type="button" class="btn small danger" data-scan-delete="'+h(d.id)+'" data-scan-name="'+h(d.name)+'">Delete</button>':'')+'<button type="button" class="btn small" data-scan-view="'+h(d.id)+'">View</button><button type="button" class="subtle-link" data-scan-download="'+h(d.id)+'">Download</button></div>').join("");
         box.querySelectorAll("[data-scan-view]").forEach(b=>b.onclick=async()=>{
           if(!ctx.valid())return;
