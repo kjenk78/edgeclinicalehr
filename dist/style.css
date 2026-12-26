@@ -132,3 +132,4 @@ dialog::backdrop{background:#0b2437a0;backdrop-filter:blur(4px)}
 
 .coming-next{max-width:720px;margin:34px auto 0;padding:26px 30px;border:1px solid #d9e4ec;border-radius:16px;background:#f7fafc}
 .coming-next .plain-list{margin:14px 0 0;padding-left:20px;color:#33505f;line-height:1.9}
+.size-cta{text-align:center;margin-top:30px}
