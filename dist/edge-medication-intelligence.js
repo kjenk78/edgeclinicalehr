@@ -86,7 +86,7 @@
         if(!r.enabled)return;
         for(const a of r.alerts){
           const item=element("div",null,"edge-med-alert");item.dataset.severity=a.severity;
-          item.append(element("strong",(a.severity==="contraindicated"?"Labeled contraindication":a.severity==="major"?"Major risk":"Possible duplicate ingredient")+" · "+a.medications.join(" + ")));
+          item.append(element("strong",(a.severity==="contraindicated"?"Labeled contraindication":a.severity==="major"?"Major risk":a.severity==="monitor"?"Dose or monitoring review":a.kind==="class-overlap"?"Same medication class":"Possible duplicate ingredient")+" · "+a.medications.join(" + ")));
           item.append(element("p",a.risk),element("p",a.review));
           if(a.source){const link=element("a","DailyMed prescribing information (§ "+a.section+")");link.href=a.source;link.target="_blank";link.rel="noopener noreferrer";item.append(link)}
           p.result.append(item);

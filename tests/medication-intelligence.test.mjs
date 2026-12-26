@@ -46,3 +46,25 @@ test("same-origin API is staff gated, capped, and screening is disabled by defau
   assert.throws(()=>call(admin,"search",{query:"a".repeat(181)}),{status:400});
   assert.throws(()=>call(admin,"screen",{medications:Array(101).fill(med("metformin"))},{pilot:true}),{status:400});
 });
+test("every draft rule and class maps to the catalog, cites DailyMed and fires in both directions",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const set=JSON.parse(readFileSync(new URL("../lib/medication-data/rules.json",import.meta.url),"utf8"));
+  assert.equal(set.status,"draft-clinician-review-required");
+  assert.equal(new Set(set.rules.map(r=>r.id)).size,set.rules.length);
+  for(const r of set.rules){
+    assert.match(r.source,/^https:\/\/dailymed\.nlm\.nih\.gov\/dailymed\/(drugInfo|lookup)\.cfm\?setid=[0-9a-f-]{36}$/);
+    assert.ok(["contraindicated","major","monitor"].includes(r.severity)&&r.section&&r.risk&&r.review,r.id);
+    for(const a of r.left)for(const b of r.right)for(const pair of [[a,b],[b,a]])
+      assert.equal(engine.screen(pair.map(n=>med(n))).alerts.filter(x=>x.id===r.id).length,1,r.id+": "+pair.join(" + "));
+  }
+  for(const c of set.classes)assert.ok(engine.screen([med(c.members[0]),med(c.members[1])]).alerts.some(x=>x.id==="class-"+c.id),c.id);
+});
+test("behavioral health and weight-management rules match brands and salts without unrelated alerts",()=>{
+  const ids=(...names)=>engine.screen(names.map(n=>med(n))).alerts.map(a=>a.id);
+  for(const [a,b,id] of [["Zoloft","Nardil","ddi-maoi-ssri"],["Effexor","linezolid","ddi-maoi-snri"],["Adderall","Parnate","ddi-maoi-amphetamine"],["Xanax","Percocet","ddi-benzodiazepine-opioid"],["Lithobid","hydrochlorothiazide","ddi-lithium-diuretic"],["lithium carbonate","lisinopril","ddi-lithium-raas"],["lithium carbonate 300 MG Oral Capsule","ibuprofen","ddi-lithium-nsaid"],["Lamictal","Depakote","ddi-lamotrigine-valproate"],["Contrave","Suboxone","ddi-naltrexone-opioid"],["Wegovy","glipizide","ddi-glp1-insulin-secretagogue"]])
+    assert.ok(ids(a,b).includes(id),a+" + "+b+" => "+ids(a,b));
+  assert.deepEqual(ids("sertraline","escitalopram"),["class-ssri-snri"]);
+  assert.deepEqual(ids("Zoloft","sertraline"),["ingredient-overlap"]);
+  assert.deepEqual(ids("sertraline","metformin"),[]);
+  assert.deepEqual(ids("lamotrigine","lithium carbonate"),[]);
+});
