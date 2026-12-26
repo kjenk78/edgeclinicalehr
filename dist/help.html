@@ -37,6 +37,8 @@ details summary{cursor:pointer;font-weight:600}
 details[open] summary{margin-bottom:6px}
 .intro{color:var(--muted)}
 .none{display:none;padding:30px;text-align:center;color:var(--muted)}
+.cta{display:inline-block;background:var(--navy);color:#fff;text-decoration:none;font-weight:600;border-radius:8px;padding:10px 18px}
+.cta:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;color:var(--muted);font-size:13px}
 mark{background:#fff1a8;padding:0}
 @media (max-width:860px){.wrap{grid-template-columns:1fr}nav.toc{position:static;max-height:none}header{flex-wrap:wrap}header input{order:3;max-width:none;flex-basis:100%;margin:0}}
@@ -76,7 +78,7 @@ mark{background:#fff1a8;padding:0}
   <a href="#admin">Administrator console</a>
   <div class="h">Help</div>
   <a href="#trouble">Troubleshooting</a>
-  <a href="#contact">Contact support</a>
+  <a href="#contact">Contact us</a>
 </nav>
 <main>
 <section id="top" data-keep>
@@ -113,6 +115,15 @@ mark{background:#fff1a8;padding:0}
   </ol>
   <h3>Open a chart</h3>
   <p>Search from the top bar, or open <b class="ui">Patients</b> and choose <b class="ui">Open chart</b>. The chart is organized in tabs (summary, visits, medications, documents and more). The <b>Visits</b> tab lists appointments first, then encounter history.</p>
+  <h3 id="chart-banner">Allergy and diagnosis banner</h3>
+  <p>A colored banner under the patient's name shows the allergy record and primary diagnosis. All staff can see it.</p>
+  <ul>
+    <li><b>Bar on the left:</b> red means allergies are on file, blue means no known allergies, and amber means nothing is documented yet.</li>
+    <li><b>Diagnoses:</b> only clinicians, subadministrators who are also providers, and the organization administrator can change them. If a patient has more than one, <b class="ui">Change</b> picks the primary one.</li>
+    <li><b>Allergies:</b> the same people plus nurses and supervising physicians can update them. Nurses use <b class="ui">Update allergies</b> on the banner.</li>
+    <li><b>"Patient also reported":</b> the patient's intake lists an allergy that isn't in the chart. Review it and update the record.</li>
+    <li><b>"Concern (no diagnosis yet)":</b> this is the reason the patient gave at intake, not a diagnosis.</li>
+  </ul>
   <h3>Update details</h3>
   <ul>
     <li><b class="ui">Edit contact</b>, <b class="ui">Edit coverage</b>, <b class="ui">Edit guarantor</b> and <b class="ui">Edit identification</b> update the face sheet.</li>
@@ -137,6 +148,7 @@ mark{background:#fff1a8;padding:0}
   <p>Printed notes and chart prints show the patient's name, date of birth and record ID at the top of every page, and the clinic name with <b>Page X of Y</b> at the bottom (Chrome and Edge). Section headings stay with their text, and the wound map, signature block and coding box are never split across pages.</p>
   <h3>Pain in the review of systems</h3>
   <p>Every note template's review of systems now has <b>Pain</b> right after Constitutional, with the same choices as the other systems (for example Not reviewed / Denies / Endorses). Choosing <b>Endorses</b> (or <b>Pain present</b> / <b>Positive</b>, depending on the template) opens the detailed <b>Pain assessment</b> pop-up (body map, severity, quality, radiation and so on). A <b>Pain assessment…</b> button stays next to the Pain row to reopen it. The separate Pain assessment button under Subjective is no longer shown when the template has a Pain row.</p>
+  <p>If you mark a pain location, its picture appears right under the <b>Pain assessment</b> heading in the preview, the signed note and the printed note. Notes signed earlier show it there too; their saved text doesn't change.</p>
   <h3>Detailed exams by body system</h3>
   <p>In the encounter note's physical exam, each body system has its own highlighted button just before <b>Not assessed</b>: <b>Detailed neuro exam</b> (sensory, motor, reflexes, coordination and cranial nerves), <b>Detailed MSK / orthopedic exam</b>, <b>Detailed eye exam</b>, <b>Detailed ENT exam</b>, <b>Detailed cardiovascular exam</b>, <b>Detailed respiratory exam</b>, <b>Detailed abdominal exam</b> and <b>Detailed vascular / foot exam</b>. Each opens a pop-up with only that system's special tests. The button shows how many results are documented. Only tests you record appear on the signed note.</p>
   <h3>Telehealth visit prep reminder</h3>
@@ -154,7 +166,7 @@ mark{background:#fff1a8;padding:0}
   <h3>Workspace layout</h3>
   <ul>
     <li><b>Menu:</b> the left menu starts collapsed to icons. Select the <b class="ui">menu</b> button at the top left to expand or collapse it. Each computer remembers your choice.</li>
-    <li><b>Patient chart:</b> the patient banner (name, age, DOB, allergies, primary diagnosis) stays pinned while you scroll. <b class="ui">Edit details</b> and <b class="ui">Delete patient</b> are under the <b class="ui">⋯</b> button. The allergy banner is red only when real allergies are recorded.</li>
+    <li><b>Patient chart:</b> the patient banner (name, age, DOB, allergies, primary diagnosis) stays pinned while you scroll. <b class="ui">Edit details</b> and <b class="ui">Delete patient</b> are under the <b class="ui">⋯</b> button. See <a href="#chart-banner">Allergy and diagnosis banner</a> for what the colors mean and who can make changes.</li>
     <li><b>My day</b> (formerly Overview) shows today's date with a one-line count of patients, arrivals, rooms and notes to sign, then <b>Today's patients</b>, the <b>Work inbox</b> and <b>Notes to sign</b>. Register patient, Kiosk check-in, New encounter and New appointment are at the top.</li>
     <li><b>Encounter note:</b> on wide screens the <b>note outline</b> on the left lists every section with a status dot (green done, amber started, red ring needed). The section you are working in is ringed. Select any line to jump there; collapsed sections open automatically. Each major section (Subjective, Objective, Assessment, Plan and the others) can be collapsed, and shows a one-line summary when closed. Use <b class="ui">Expand all</b> or <b class="ui">Collapse all</b> at the top.</li>
     <li>The note opens as a full-height workspace: outline on the left, the note in the middle, the Chart / Last note / Intake / Preview panel on the right, and a bottom bar that stays on screen. The visit card at the top holds the template choice (Initial evaluation, Follow-up, Off), Autopopulate from record, Copy prior note and Visit template. Each part of the note is a card with a status dot and a one-line summary of what is documented.</li>
@@ -348,12 +360,27 @@ mark{background:#fff1a8;padding:0}
 <section id="billing">
   <h2>Billing &amp; payments</h2>
   <ul>
-    <li><b>Insurance setup:</b> payers and claim settings are under <b class="ui">Insurance setup</b> and <b class="ui">Billing identifiers</b> (billing NPI, tax ID, taxonomy, CLIA, PTAN).</li>
+    <li><b>Insurance payers:</b> add payers under <b>Insurance payers &amp; claim setup</b>. <b class="ui">Billing identifiers</b> holds extra claim details such as CLIA, PTAN and the pay-to address.</li>
     <li><b>Charges:</b> <b class="ui">New charge</b> or <b class="ui">Create superbill</b> from the visit. <b class="ui">Check eligibility</b> verifies coverage.</li>
     <li><b>Claims:</b> <b class="ui">Claims &amp; billing</b> lists claims by status. <b class="ui">CMS-1500 data</b> shows claim details.</li>
     <li><b>Patient payments:</b> <b class="ui">Post payment</b>, <b class="ui">Apply credit</b>, <b class="ui">Receipt</b> and <b class="ui">Open ledger</b> under <b class="ui">Patient payments</b>.</li>
     <li><b>Mistakes:</b> use <b class="ui">Void charge</b> or <b class="ui">Reverse entry</b>; entries are never deleted.</li>
   </ul>
+  <h3 id="billing-connection">Billing connection setup</h3>
+  <p>This one screen collects what a clinic needs to register with a clearinghouse such as Availity and enroll with payers. Billing staff, subadministrators and the organization administrator can open it.</p>
+  <ol>
+    <li>Go to <b class="ui">Claims &amp; billing</b> and choose <b class="ui">Billing connection setup</b>. Administrators can also open it from <b>Integrations</b> or when editing a clinic.</li>
+    <li>Check the details already filled in. Green notes show what came from clinic settings; they count once you choose <b class="ui">Save</b>.</li>
+    <li>Fill in what the <b>To do</b> list asks for, such as the billing NPI, tax ID, taxonomy code, ZIP+4, billing contact and authorized person. You can save and finish later.</li>
+    <li>Use <b class="ui">Add payer</b> for each insurance company the clinic bills. Provider names and NPIs come from <b>Provider credentialing</b>.</li>
+    <li>When steps 1 to 4 are complete, choose <b class="ui">Copy enrollment details</b> and use them on the clearinghouse and payer enrollment forms. The copy includes the tax ID, so paste it only there.</li>
+    <li>Add the customer, submitter and receiver IDs when the clearinghouse gives them to you.</li>
+    <li>As each payer approves the clinic, edit that payer and set its enrollment to <b>Approved</b>, then save the setup screen again.</li>
+  </ol>
+  <div class="warn"><b>Electronic billing isn't live yet.</b> Completing this setup gets the clinic ready. It doesn't send claims or check coverage with payers. Never enter a clearinghouse password, API key or secret in the EHR.</div>
+  <details><summary>It says my NPI isn't valid</summary><p>Every NPI has a built-in check digit, so one wrong or swapped digit is caught. Compare it with the NPPES registry. A provider's NPI is corrected in <b>Provider credentialing</b>.</p></details>
+  <details><summary>I can't choose the clearinghouse</summary><p>Only the organization administrator can choose or change it. Other billing staff can complete the rest.</p></details>
+  <details><summary>It says someone else updated the setup</summary><p>Another person saved changes while you had it open. Close it, open it again and re-enter your changes.</p></details>
 </section>
 
 <section id="portal">
@@ -380,6 +407,7 @@ mark{background:#fff1a8;padding:0}
   <p>For the organization administrator (and subadministrators where granted).</p>
   <ul>
     <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), reminder texts, CSMD tools, State CSMD reporting and clinic access.</li>
+    <li><b>New clinic billing:</b> after you create a clinic, edit it and choose <b class="ui">Billing connection setup</b>. The name, address, phone and identifiers you already entered are filled in for you.</li>
     <li><b>Staff access &amp; permissions:</b> expand the tile, then click a clinic to see its staff and grant extra module or report access.</li>
     <li><b>Records:</b> <b class="ui">Records &amp; migration</b> has exports and backups (<b class="ui">Download current full backup</b>).</li>
   </ul>
@@ -402,10 +430,12 @@ mark{background:#fff1a8;padding:0}
 </section>
 
 <section id="contact" data-keep>
-  <h2>Contact support</h2>
-  <p>Email <a href="mailto:support@edgeclinicalehr.com">support@edgeclinicalehr.com</a> with your clinic name, what you were doing, the time, and any message on screen. Don't put patient names or other patient details in email; describe the problem instead.</p>
+  <h2>Couldn't find what you were looking for?</h2>
+  <p>Contact us and we'll help. Send a support request to <a href="mailto:support@edgeclinicalehr.com">support@edgeclinicalehr.com</a>.</p>
+  <p><a class="cta" href="mailto:support@edgeclinicalehr.com?subject=EdgeClinical%20EHR%20support%20request&amp;body=Clinic%20name%3A%0AYour%20name%20and%20phone%3A%0AWhat%20I%20was%20trying%20to%20do%3A%0AWhat%20happened%20(include%20any%20message%20on%20screen)%3A%0ADate%20and%20time%3A%0A%0APlease%20do%20not%20include%20patient%20names%20or%20other%20patient%20details.">Email support</a></p>
+  <p>Include your clinic name, what you were doing, the time, and any message on screen. Don't put patient names or other patient details in email; describe the problem instead.</p>
 </section>
-<div class="none" id="none">No help topics match your search. Try another word, or contact support.</div>
+<div class="none" id="none">No help topics match your search. Try another word, or email <a href="mailto:support@edgeclinicalehr.com">support@edgeclinicalehr.com</a>.</div>
 </main>
 </div>
 <footer>EdgeClinical EHR · Help center</footer>

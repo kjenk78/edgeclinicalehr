@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/claim-formats.test.mjs tests/clearinghouse-preflight.test.mjs tests/billing-automation-policy.test.mjs tests/clearinghouse-workspace.test.mjs tests/eligibility-api.test.mjs tests/availity-demo.test.mjs
+      - run: node --test tests/claim-formats.test.mjs tests/clearinghouse-preflight.test.mjs tests/billing-automation-policy.test.mjs tests/clearinghouse-workspace.test.mjs tests/eligibility-api.test.mjs tests/availity-demo.test.mjs tests/clearinghouse-setup.test.mjs
   billing-browser-regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -57,3 +57,4 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/clearinghouse-workspace-browser.cjs
+      - run: node tests/billing-setup-browser.cjs

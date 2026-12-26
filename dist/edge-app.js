@@ -147,26 +147,9 @@ window.EdgeSync = (() => {
     return fail(e.message || "Unable to open your workspace.");
   }
   const main = document.getElementById("edge-main");
-  // Dormant insurance setup: organization administrator only, no claim or ledger writes.
-  // Opened from Settings › Integrations and the Billing page's Clearinghouse setup button.
+  // Settings › Integrations opens the same guided billing setup as the Billing page.
   if (window.EDGE_REAL.me.kind === "admin" && window.EDGE_REAL.me.role === "Administrator") {
-    window.EdgeInsuranceSetup = { open: () => {
-      const dialog=document.createElement("dialog");
-      dialog.style.cssText="max-width:480px;width:90%;border:1px solid #c9d6dd;border-radius:12px;padding:24px;color:#193241";
-      dialog.innerHTML='<h2>Insurance billing setup</h2><p>Insurance billing is disabled. Configure a preferred clearinghouse for future activation.</p><label>Clinic <select id="ins-clinic"></select></label><p><label>Clearinghouse <select id="ins-vendor"><option value="">None</option><option value="availity">Availity</option><option value="inovalon">Inovalon</option></select></label></p><p role="status" id="ins-status"></p><button type="button" id="ins-save" disabled>Save preference</button> <button type="button" id="ins-close">Close</button>';
-      document.body.append(dialog);
-      const clinic=dialog.querySelector("#ins-clinic"),vendor=dialog.querySelector("#ins-vendor"),status=dialog.querySelector("#ins-status"),save=dialog.querySelector("#ins-save");
-      // Organization administrators have no me.clinics memberships; list the clinics loaded in the workspace.
-      const current=typeof clinicId==="string"?clinicId:"";
-      for(const c of (window.db_ref?.().clinics||window.EDGE_REAL.db?.clinics||[])){const o=document.createElement("option");o.value=c.id;o.textContent=c.name||c.id;if(c.id===current)o.selected=true;clinic.append(o);}
-      let generation=0;
-      async function load(){const g=++generation;save.disabled=true;vendor.disabled=true;status.textContent="Loading…";try{const r=await EdgeAuth.api("/api/insurance-billing/settings?clinic="+encodeURIComponent(clinic.value));if(g!==generation)return;vendor.value=r.vendor||"";status.textContent="Live activation unavailable.";save.disabled=false;vendor.disabled=false;}catch(e){if(g===generation)status.textContent=e.message;}}
-      clinic.addEventListener("change",load);
-      save.addEventListener("click",async()=>{save.disabled=true;clinic.disabled=true;vendor.disabled=true;try{await EdgeAuth.api("/api/insurance-billing/settings",{method:"POST",body:JSON.stringify({clinic:clinic.value,vendor:vendor.value||null})});status.textContent="Preference saved. Insurance billing remains disabled.";}catch(e){status.textContent=e.message;}finally{save.disabled=false;clinic.disabled=false;vendor.disabled=false;}});
-      dialog.querySelector("#ins-close").onclick=()=>dialog.close();
-      dialog.addEventListener("close",()=>dialog.remove(),{once:true});
-      dialog.showModal();if(clinic.value)load();else status.textContent="No clinics available.";
-    } };
+    window.EdgeInsuranceSetup = { open: () => window.edgeOpenBillingSetup?.(clinicId) };
   }
 
   const s = document.createElement("script");

@@ -9,7 +9,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
   const me={kind:"admin",role:"Administrator",uid:"owner",email:"admin@example.invalid",clinic:"",recordId:""};
   const initial=await loadDb(me),c=initial.clinics[0];const id=c.id;
   await saveRecords(me,{upserts:[{coll:"clinics",item:{...c,name:"Fictional Site",address:"123 Fake Street, Nashville, TN 37201",phone:"8663004213"}}]});
-  await clinicIdentifiersApi(me,"POST",null,{clinic:id,npi:"0123456789",licenseNumber:"FICTIONAL-CLINIC-LICENSE",ein:"98-7654321"});
+  await clinicIdentifiersApi(me,"POST",null,{clinic:id,npi:"1234567893",licenseNumber:"FICTIONAL-CLINIC-LICENSE",ein:"98-7654321"});
   const {clearinghouseWorkspaceApi}=await import("../lib/clearinghouse-workspace-api.mjs");
   const {createAvailityDemoClient}=await import("../lib/availity-demo.mjs");
   const env={};
@@ -28,8 +28,8 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     rec("patients",{id:"test-p",clinic:id,name:"Test Patient",firstName:"Test",lastName:"Patient",addr,dob:"1980-01-01",sexAtBirth:"Female",ins:"Test Payer",registration:{primary:{coverage:"Insurance",payer:"Test Payer",member:"TEST-MEMBER",relationship:"Self"}},dx:[],meds:[]}),
     rec("notes",{id:"test-n",clinic:id,patient:"test-p",date:"2026-01-01",provider:"Test Provider",status:"Signed",providerSignature:{name:"Test Provider",at:"2026-01-01T12:00:00Z"},signedBody:{date:"2026-01-01",provider:"Test Provider",dx:[["F41.1","Test"]],cpt:"99213"},dx:[["F41.1","Test"]],cpt:"99213",addenda:[]}),
     rec("payers",{id:"test-payer",clinic:id,name:"Test Payer",active:true,payerIdP:"TEST",filing:"CI",edi:"Approved"}),
-    rec("providerCredentials",{id:"test-provider",clinic:id,provider:"Test Provider",npi:"0123456789",active:true}),
-    rec("billingProfiles",{id:"test-bp",clinic:id,legalName:"Test Clinic",npi:"0123456789",taxId:"12-3456789",taxIdType:"EIN",taxonomy:"363LF0000X",addr,submitterId:"TEST-S",receiverId:"TEST-R",entity:"Organization",providers:{"test-provider":{taxonomy:"363LF0000X"}}}),
+    rec("providerCredentials",{id:"test-provider",clinic:id,provider:"Test Provider",npi:"1234567893",active:true}),
+    rec("billingProfiles",{id:"test-bp",clinic:id,legalName:"Test Clinic",npi:"1234567893",taxId:"12-3456789",taxIdType:"EIN",taxonomy:"363LF0000X",addr,submitterId:"TEST-S",receiverId:"TEST-R",entity:"Organization",providers:{"test-provider":{taxonomy:"363LF0000X"}}}),
     rec("claims",{id:"test-w",clinic:id,patient:"test-p",note:"test-n",date:"2026-01-01",provider:"Test Provider",cpt:"99213",dx:"F41.1",pos:"11",charge:100,units:1,status:"Ready",ins:"Test Payer",member:"TEST-MEMBER",payerRef:"test-payer",payerId:"TEST"})
   ];
   await store.commit(fictional.map(x=>({...x,coll:"records"})));
@@ -67,12 +67,13 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     await page.getByRole("heading",{name:"Claims management",exact:true}).waitFor();
     await page.getByText("Insurance transmission and posting are disabled.",{exact:false}).first().waitFor();
     assert.equal(await page.evaluate(()=>[...document.querySelectorAll("body > button")].some(b=>b.textContent==="Insurance setup")),false,"no floating button");
-    await page.getByRole("button",{name:"Clearinghouse setup",exact:true}).click();
-    await page.waitForFunction(()=>!document.querySelector("#ins-save").disabled);
-    await page.locator("#ins-vendor").selectOption("availity");
-    await page.locator("#ins-save").click();
-    await page.getByText("Preference saved. Insurance billing remains disabled.").waitFor();
-    await page.locator("#ins-close").click();
+    await page.getByRole("button",{name:"Billing connection setup",exact:true}).click();
+    const setup=page.locator("#billing-setup");await setup.locator('[name="vendor"]').waitFor();
+    assert.equal(await setup.locator('[name="legalName"]').inputValue(),"Test Clinic");
+    await setup.locator('[name="vendor"]').selectOption("availity");
+    await setup.getByRole("button",{name:"Save",exact:true}).click();
+    await setup.getByText(/^Saved\./).waitFor();
+    await setup.getByRole("button",{name:"Close",exact:true}).click();
     await page.getByRole("button",{name:"Clearinghouse workspace",exact:true}).click();
     const dialog=page.locator("#clearinghouse-workspace");
     await dialog.getByRole("heading",{name:"Fictional Site · Availity"}).waitFor();
@@ -83,7 +84,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     await dialog.locator('[name="externalPayerId"]').fill("TEST");
     await dialog.locator('[name="enrollment"]').selectOption("Approved");
     await dialog.getByRole("button",{name:"Save payer route"}).click();
-    await dialog.getByRole("cell",{name:"TEST",exact:true}).waitFor();
+    await dialog.getByRole("cell",{name:"TEST",exact:true}).first().waitFor();
     await dialog.getByRole("button",{name:"Check worksheet"}).click();
     await dialog.getByText("Local data checks passed.",{exact:false}).waitFor();
     await dialog.getByRole("button",{name:"Hold locally (no transmission)"}).click();
