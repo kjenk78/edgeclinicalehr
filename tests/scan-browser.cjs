@@ -59,7 +59,8 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   assert.ok(await page.locator("#edge-scan-pick").isDisabled());
   assert.ok(!(await page.locator("#edge-scan-connect").isVisible()));
   const categories=await page.locator("#edge-scan-category option").allTextContents();
-  assert.equal(categories.length,10);assert.ok(categories.includes("Referral Document"));
+  // The existing scanner category list includes eleven document types and the placeholder.
+  assert.deepEqual(categories,["Select document type","Consents & signed forms","Intake & health history","Identification","Insurance Card","Social Security Card","Test Results","Referral Document","Medical Records","Wound Photo","Patient Photo","Miscellaneous"]);
   await page.locator("#edge-scan-category").selectOption("Referral Document");
   assert.equal(await page.locator("#edge-scan-pick").isDisabled(),false);
   await page.locator("#edge-scan-input").setInputFiles({name:"fictional.png",mimeType:"image/png",buffer:png});
