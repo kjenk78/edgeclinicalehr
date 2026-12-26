@@ -9,6 +9,8 @@ on:
       - 'tests/clinical-exam*'
       - 'tests/chart-permissions*'
       - 'tests/view-only*'
+      - 'tests/staff-read-access*'
+      - 'lib/staff-read-access.mjs'
       - 'lib/api.mjs'
       - '.github/workflows/clinical-exam-tests.yml'
   workflow_dispatch:
@@ -35,4 +37,5 @@ jobs:
       - run: node tests/clinical-exam-browser.cjs
       - run: node tests/chart-permissions-browser.cjs
       - run: node tests/view-only-browser.cjs
+      - run: node tests/staff-read-access-browser.cjs
       - run: node --test tests/view-only-access.test.mjs
