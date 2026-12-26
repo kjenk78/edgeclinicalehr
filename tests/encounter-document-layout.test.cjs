@@ -98,3 +98,18 @@ test("structured print uses the frozen management rows in Plan and does not repe
     assert.equal(JSON.stringify(note),original);
   }
 });
+
+test("pain image sits under its generated heading; older text without it keeps the image at the section end",()=>{
+  const h=runtime();h.cePainDoc=()=>'<div class="ce-pain-doc">$& image</div>';
+  const note=text=>({status:"Signed",providerSignature:{name:"Fictional clinician"},signedBody:{body:"SUBJECTIVE\n"+text+"\n\nPLAN\nExample",painAssessment:[{}],identity:{clinic:"Test clinic",patient:"Fictional patient",patientId:"test"},date:"2026-12-20",provider:"Fictional clinician",id:"fictional",type:"Follow-up",specialty:"Primary care",dx:[],cpt:""}});
+  const n=note("Pain assessment:\nTyped comment\n\nPain assessment:\nPain #1: Lower back; Severity 3/10\n\nChart history and allergies:\nClinician-documented allergies: None"),saved=JSON.stringify(n);
+  for(const print of [false,true]){
+    const html=h.noteDocument(n,print);
+    assert.ok(html.includes('Pain assessment</h3><div class="ce-pain-doc">$& image</div><p class="doc-narrative">Pain #1'));
+    assert.equal(html.split("ce-pain-doc").length,2);
+    assert.ok(html.indexOf("ce-pain-doc")<html.indexOf("Chart history and allergies"));
+    const old=h.noteDocument(note("Chief concern: Test"),print);
+    assert.match(old,/doc-nested-blocks"><div class="ce-pain-doc">/);assert.equal(old.split("ce-pain-doc").length,2);
+  }
+  assert.equal(JSON.stringify(n),saved);
+});
