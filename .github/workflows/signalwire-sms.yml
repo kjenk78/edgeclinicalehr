@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'lib/sms.mjs'
+      - 'lib/fax*.mjs'
+      - 'dist/edge-fax.js'
+      - 'tests/fax*'
       - 'lib/api.mjs'
       - 'server.mjs'
       - 'dist/workspace.html'
@@ -27,3 +30,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Fictional-data browser smoke test
         run: node tests/signalwire-browser.cjs
+      - name: Outbound fax browser test
+        run: |
+          sudo apt-get install -y poppler-utils
+          node tests/fax-browser.cjs
