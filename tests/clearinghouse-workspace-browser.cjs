@@ -46,7 +46,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
         if(u.pathname==="/app")return route.fulfill({contentType:"text/html",body:workspace});
         if(u.pathname.startsWith("/api/")){
           let result;const b=req.method()==="POST"?req.postDataJSON():null;
-          if(u.pathname==="/api/session")result={me:{...me,clinics:[{id,name:"Fictional Site"}]},db:await loadDb(me)};
+          if(u.pathname==="/api/session")result={me,db:await loadDb(me)};
           else if(u.pathname.startsWith("/api/clearinghouse/"))result=await clearinghouseWorkspaceApi(me,req.method(),u.pathname.split("/").at(-1),u.searchParams,b,demo);
           else if(u.pathname==="/api/insurance-billing/settings")result=await (await import("../lib/insurance-settings.mjs")).insuranceSettingsApi(me,req.method(),u.searchParams,b);
           else if(u.pathname==="/api/records")result=await saveRecords(me,b);
