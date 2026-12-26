@@ -39,6 +39,23 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
  await rec.getByRole("button",{name:"Save results"}).click();await q.waitFor();assert.equal(await q.locator(".rxq-item").count(),2);await page.evaluate(()=>EdgeSync.flushConfirmed());
  db=await state();assert.equal(db.rxOrders.find(r=>r.name===phen).status,"Sent via eNavvi");assert.equal(db.rxOrders.find(r=>r.name===sert).status,"Draft");
  const p=db.patients.find(x=>x.id==="q");assert.equal(p.medications.length,1);assert.equal(p.medications[0].lastPrescription.status,"Sent via eNavvi");assert.match(p.medications[0].source,/^Prescribed via eNavvi/);
+ // Undo: a new entry is withdrawn, an updated entry is restored, and an entry edited since is left alone.
+ const undo=await page.evaluate(()=>{const p=P("q"),now=()=>new Date().toISOString(),mk=(id,x)=>{const r={id,clinic:clinicId,patient:"q",encounter:"",name:"undodrug",strength:"5 mg",dose:"1 tablet",route:"by mouth",frequency:"once daily",quantity:"30",refills:0,indication:"T",pharmacy:"M",provider:"Ada Prescriber",date:today(),status:"Draft",createdAt:now(),events:[],...x};db.rxOrders.push(r);return r};
+  let out={},r=mk("u1");applyChartAnswer("u1",true,now());let m=p.medications.at(-1);out.added=m.status;out.ok=undoChartAnswer(r,now());out.error=m.status;out.reset=[r.chartPrompt,r.chartMedication,p.erxChoices.some(c=>c.orderId==="u1")];
+  p.medications.push({id:"keep",name:"olddrug",strength:"5 mg",dose:"2 tablets",route:"by mouth",frequency:"at bedtime",indication:"T",status:"Active",source:"Clinician recorded",history:[]});
+  r=mk("u2",{name:"olddrug"});applyChartAnswer("u2",true,now());m=p.medications.find(x=>x.id==="keep");out.updated=m.dose;undoChartAnswer(r,now());out.restored=[m.dose,m.source,m.status,m.history.length,m.prescriptionHistory];
+  applyChartAnswer("u2",true,now());m.dose="9 tablets";out.edited=undoChartAnswer(r,now());out.left=m.dose;m.dose=r.dose;
+  close();enavviBatchModal(["u1","u2"]);return out});
+ assert.deepEqual(undo,{added:"Active",ok:true,error:"Entered in error",reset:[undefined,undefined,false],updated:"1 tablet",restored:["2 tablets","Clinician recorded","Active",1,undefined],edited:false,left:"9 tablets"});
+ // The same choice on the results screen.
+ await page.evaluate(()=>{for(const id of ["u1","u2"])getRx(id).chartPrompt??="declined";close();enavviBatchModal(["u1","u2"])});await rec.waitFor();assert.equal(await rec.locator('select[name="result_u1"] option[value="undo"]').count(),0);
+ await rec.locator('select[name="result_u1"]').selectOption("draft");await rec.locator('select[name="result_u2"]').selectOption("undo");await rec.locator('[name="confirmed"]').check();await rec.getByRole("button",{name:"Save results"}).click();await q.waitFor();
+ assert.deepEqual(await page.evaluate(()=>[P("q").medications.find(x=>x.id==="keep").dose,getRx("u2").status]),["2 tablets","Draft"]);
+ await page.evaluate(()=>{db.rxOrders=db.rxOrders.filter(r=>!["u1","u2"].includes(r.id));close()});
+ // Editing an entry the form's lists don't cover keeps its status and source.
+ const errId=await page.evaluate(()=>P("q").medications.find(m=>m.status==="Entered in error").id);await page.evaluate(id=>medForm("q",id),errId);const mf=page.locator('form[data-form="medication"]');await mf.waitFor();
+ assert.deepEqual([await mf.locator('[name="status"]').inputValue(),await mf.locator('[name="source"]').inputValue()],["Entered in error","Prescribed in eNavvi (sending not confirmed)"]);
+ await mf.locator('[name="notes"]').fill("Checked");await mf.getByRole("button",{name:"Save medication"}).click();await mf.waitFor({state:"detached"});assert.deepEqual(await page.evaluate(id=>{const m=P("q").medications.find(x=>x.id===id);return [m.status,m.notes]},errId),["Entered in error","Checked"]);
  // Embedded eNavvi: the page posts every matched order, and only after eNavvi's own window asks to sign in.
  await page.route("https://uat.enavvi.test/**",r=>r.fulfill({contentType:"text/html",body:'<script>window.got=[];addEventListener("message",e=>{got.push(e.data);document.title=JSON.stringify(got)});parent.postMessage({type:"enavvi-embed-ready",codeChallenge:"x".repeat(43)},"*")</script>'}));
  await page.evaluate(()=>{enavviServer={enabled:true,origin:"https://uat.enavvi.test",embedKey:"ek",environment:"uat"};window.sentOrders=[];enavviPost=async(action,b)=>action==="status"?{onRoster:true}:action==="sign-in-code"?{code:"C"}:(sentOrders.push(b.orders),{patient:{firstName:"F",lastName:"P",email:"f@example.invalid"},notSent:[],orders:b.orders.map((id,i)=>i?{orderId:id,reason:"product"}:{orderId:id,packageNdc:"00000-941-01",item:{ndc:"00000094101",rx:{directions:"d"}}})});

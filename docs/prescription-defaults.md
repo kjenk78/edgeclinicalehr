@@ -27,3 +27,5 @@ Quantity is passed only for tablets and capsules. Additional notes are not passe
 **Save & add another** keeps the pharmacy, provider and indication. **Prescriptions to send** lists a patient's drafts, asks once about the medication list, opens eNavvi once with every matched order, and records each result. Orders not marked as sent stay drafts.
 
 Whether eNavvi accepts several items, or a representative NDC, has not been confirmed with eNavvi. "Reopen with patient details only" is the fallback.
+
+If a medication was added or updated on the list but not sent, the results screen, the list, the order and the cancel form offer to undo it. An updated entry returns to its earlier version; a new entry is marked "Entered in error". Undo is refused if the entry was edited, supplied from stock or reported by eNavvi in the meantime.
