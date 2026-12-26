@@ -40,7 +40,7 @@ test('clinic-wide suspension and staff clinic-site linking have distinct actions
  assert.match(workspace,/t==="clinicaccess"\)saveClinicAccess\(d\)/);
  assert.match(workspace,/orgAdmin\(\)&&\["nav","navgroup","close","about","clinicsuspend"/);
  assert.match(workspace,/orgAdmin\(\)&&\["clinicsuspend","clinicaccess","staffaccess"/);
- assert.match(server,/path === "\/api\/admin\/clinic-status" && req.method === "POST"\) return setClinicStatus\(me,/);
+ assert.match(server,/path === "\/api\/admin\/clinic-status" && req.method === "POST"\) \{ const b = await readBody\(req, 8192\), out = await setClinicStatus\(me, b\);.*return out; \}/);
 });
 function clientFixture(real=true){
  const data={clinics:[clinic('c1'),clinic('c2')],staff:[staff('s1','c1','Suspended')],audit:[]},events=[];
