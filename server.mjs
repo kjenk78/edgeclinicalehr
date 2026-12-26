@@ -7,6 +7,7 @@ import http from "node:http";
 import {createPharmacyDirectory, PharmacyDirectoryError} from "./lib/pharmacy-directory.mjs";
 import {pharmacyPreferenceApi} from "./lib/api.mjs";
 import { medicationIntelligenceApi, MedicationRequestError } from "./lib/medication-intelligence.mjs";
+import { mockNdcFetch } from "./lib/rx-ndc.mjs";
 import { enavviApi, receiveWebhook } from "./lib/enavvi.mjs";
 import { readFileSync, existsSync } from "node:fs";
 import { telehealthLink, checkVisitLink, insuranceCardViaVisit, vitalsViaVisit, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
@@ -195,7 +196,7 @@ async function handleApi(req, path) {
     try{return action==="search"?await pharmacyDirectory.search(me,body):await pharmacyPreferenceApi(me,action,body)}catch(e){if(e instanceof PharmacyDirectoryError)throw new HttpError(e.status,e.message);throw e}
   }
   if (path.startsWith("/api/medication-intelligence/")) {
-    try { return medicationIntelligenceApi(me, req.method, path.slice("/api/medication-intelligence/".length), req.method === "POST" ? await readBody(req, 65536) : null, {pilot: isMock || process.env.EDGE_MEDICATION_SAFETY_PILOT === "true"}); }
+    try { return await medicationIntelligenceApi(me, req.method, path.slice("/api/medication-intelligence/".length), req.method === "POST" ? await readBody(req, 65536) : null, {pilot: isMock || process.env.EDGE_MEDICATION_SAFETY_PILOT === "true", ...(isMock ? {fetchImpl: mockNdcFetch} : {})}); }
     catch (e) { if (e instanceof MedicationRequestError) throw new HttpError(e.status,e.message); throw e; }
   }
   if (path === "/api/admin/clinic-status" && req.method === "POST") return setClinicStatus(me, await readBody(req, 8192));
@@ -205,7 +206,7 @@ async function handleApi(req, path) {
   if (path === "/api/telehealth-settings") return telehealthSettingsApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/telehealth/")) return telehealthApi(me,req.method,path.slice("/api/telehealth/".length),req.method==="POST"?await readBody(req,2048):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/csmd-site/")) { const action=path.slice("/api/csmd-site/".length); return csmdSiteApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="certificate"?5600000:8192):null); }
-  if (path.startsWith("/api/enavvi/")) return enavviApi(me, req.method, path.slice("/api/enavvi/".length), req.method === "POST" ? await readBody(req, 2048) : null);
+  if (path.startsWith("/api/enavvi/")) return enavviApi(me, req.method, path.slice("/api/enavvi/".length), req.method === "POST" ? await readBody(req, 4096) : null, process.env, isMock ? { fetchImpl: mockNdcFetch } : {});
   if (path === "/api/insurance-billing/eligibility") return eligibilityApi(me,req.method,req.method==="POST"?await readBody(req,1024):null);
   if (path === "/api/insurance-billing/settings") return insuranceSettingsApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
   if (path === "/api/clinic-identifiers") return clinicIdentifiersApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);

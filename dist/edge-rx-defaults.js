@@ -98,6 +98,21 @@ window.EdgeRx=(()=>{
       draw();
     };
   }
+  // Looks up the product code while prescribing. The server matches again from the saved order before sending.
+  function mountCode(form,nameInput,strength){
+    const hidden=el("input");hidden.type="hidden";hidden.name="productCode";form.append(hidden);let timer,seq=0;
+    const look=()=>{
+      clearTimeout(timer);hidden.value="";const mine=++seq,name=nameInput.value.trim(),str=strength.value.trim();hint(strength,"");if(!name||!str)return;
+      timer=setTimeout(async()=>{
+        let r;try{r=await EdgeAuth.api("/api/medication-intelligence/ndc",{method:"POST",body:JSON.stringify({name,strength:str})})}catch{r={status:"unavailable"}}
+        if(mine!==seq||!form.isConnected)return;
+        if(r.status==="found"){hidden.value=JSON.stringify({ndc:r.ndc,packageNdc:r.packageNdc,schedule:r.schedule,name,strength:str});hint(strength,"NDC "+r.packageNdc+" matched"+(r.schedule?" · Schedule "+r.schedule.slice(1):"")+". The pharmacy may use another manufacturer.")}
+        else hint(strength,r.status==="unavailable"?"Product code lookup isn’t available right now.":r.reason==="strength"?"This strength doesn’t match the medication name. Check both.":"No exact product code. This drug will need to be entered in eNavvi.");
+      },350);
+    };
+    for(const x of [nameInput,strength]){x.addEventListener("input",look);x.addEventListener("change",look)}
+    setTimeout(look,200);
+  }
   const FORMS=new Set(["rxorder","stockrxorder","stockdispense","medication"]);
   function mount(form){
     const type=form.dataset.form;if(!FORMS.has(type)||form.dataset.rxDefaults)return;
@@ -139,6 +154,7 @@ window.EdgeRx=(()=>{
     }
     // Wait for the workspace's own prefill (visit tile, linked order) so it always wins.
     setTimeout(()=>{if(!form.isConnected)return;applyDefault();fillDose();fillIndication()},160);
+    if(type==="rxorder")mountCode(form,f("name"),f("strength"));
     if(!item)for(const n of ["name","strength"])f(n)?.addEventListener("change",()=>setTimeout(fillDose,0));
   }
   // ---- Inventory setup ----

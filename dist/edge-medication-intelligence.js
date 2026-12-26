@@ -125,6 +125,10 @@
     if(strength&&!strength.value&&["SCD","SBD"].includes(m.tty)&&m.ingredients.length===1){
       const amounts=[...m.name.matchAll(/\b\d+(?:\.\d+)?\s+(?:MG\/ML|MCG\/ML|MG|MCG|G|UNT|IU|%)(?=\s|$)/gi)];
       if(amounts.length===1){strength.value=amounts[0][0]+(m.form?" "+m.form:"");strength.dispatchEvent(new Event("input",{bubbles:true}))}
+    }else if(strength&&!strength.value&&["SCD","SBD"].includes(m.tty)){
+      // Combination product: copy every ingredient's amount, in the product's own order, or nothing.
+      const each=m.name.replace(/\s*\[[^\]]+\]$/,"").split(" / ").map(x=>/\b(\d+(?:\.\d+)?\s+(?:MG|MCG|G|UNT))(?=\s|$)/i.exec(x)?.[1]);
+      if(each.length===m.ingredients.length&&each.every(Boolean)){strength.value=each.join(" / ")+(m.form?" "+m.form:"");strength.dispatchEvent(new Event("input",{bubbles:true}))}
     }
     s.status.hidden=false;s.status.textContent="RxNorm "+m.rxcui+" · "+statusText(m.tty)+". Verify product and directions.";
     s.selecting=true;input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));s.selecting=false;scheduleReview(input.closest("form"),true);input.focus();
