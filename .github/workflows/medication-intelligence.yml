@@ -9,6 +9,9 @@ on:
       - 'dist/edge-rx-defaults.*'
       - 'tests/rx-defaults*'
       - 'tests/med-refill*'
+      - 'tests/rx-queue*'
+      - 'tests/rx-ndc*'
+      - 'lib/rx-ndc.mjs'
       - 'lib/enavvi.mjs'
       - 'lib/pharmacy-directory.mjs'
       - 'tests/pharmacy-directory*'
@@ -43,3 +46,4 @@ jobs:
       - run: node tests/pharmacy-directory-browser.cjs
       - run: node tests/rx-defaults-browser.cjs
       - run: node tests/med-refill-browser.cjs
+      - run: node tests/rx-queue-browser.cjs

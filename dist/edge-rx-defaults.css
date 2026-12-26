@@ -16,3 +16,10 @@
 .erx-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;border:1px solid var(--line,#d5e0e7);border-radius:10px;padding:10px 14px 14px;min-width:0}
 .erx-row .check{align-self:end}
 .erx-setup{margin:0 0 10px 18px;line-height:1.6}
+.rxq{display:grid;gap:10px;margin-top:14px}
+.rxq-item{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border:1px solid var(--line,#d5e0e7);border-radius:10px;padding:12px 14px}
+.rxq-item>.check{flex:1 1 320px;align-items:flex-start;min-width:0}
+.rxq-item .check small{display:block;margin-top:3px;font-weight:400;color:var(--muted,#526576);overflow-wrap:anywhere}
+.rxq-side{display:grid;gap:8px;align-content:start;min-width:190px}
+.rxq-copy{margin:8px 0}.rxq-copy summary{cursor:pointer;padding:6px 0}
+.rxq-result{border:1px solid var(--line,#d5e0e7);border-radius:10px;padding:8px 14px 14px;margin:0 0 10px;min-width:0}

@@ -87,6 +87,17 @@ test("the prescriber's medication-list answer links or suppresses the returned p
   p={medications:[],erxChoices:[choice({add:false,medicationId:""})]};r=rx();E.applyChartChoice(p,r);assert.equal(r.state,"not tracked");assert.equal(p.medications.length,0);
   for(const erxChoices of [[choice({name:"phentermine 15 MG Oral Capsule",strength:"15 MG"})],[choice({at:"2026-12-20T00:00:00Z"})],[choice(),choice({orderId:"o2"})],undefined]){r=rx();assert.equal(E.applyChartChoice({medications:[{id:"m1"}],erxChoices},r),false);assert.equal(r.state,"pending")}
 });
+test("several drafts go together, read from the chart, each only with an exact product code",async()=>{
+  const {_clearNdcCache,mockNdcFetch}=await import("../lib/rx-ndc.mjs");_clearNdcCache();
+  const o=(id,x)=>row("rxOrders",{id,clinic:"c1",patient:"p1",status:"Draft",name:"phentermine hydrochloride 37.5 MG Oral Tablet",strength:"37.5 MG Oral Tablet",dose:"1 tablet",route:"by mouth",frequency:"every morning",quantity:"30 tabs",refills:0,indication:"Obesity (E66.9)",...x});
+  await store.commit([o("o1"),o("o2",{name:"handwritten drug",strength:"5 mg"}),o("o3",{strength:"15 mg"}),o("o4",{patient:"p2"}),o("o5",{status:"Sent via eNavvi"})]);
+  const call=orders=>E.enavviApi(ada,"POST","patient",{clinic:"c1",patient:"p1",orders},env,{fetchImpl:mockNdcFetch});
+  const r=await call(["o1","o2","o3"]);
+  assert.deepEqual(r.orders[0].item,{ndc:"00000035301",rx:{quantity:30,refills:0,directions:"1 tablet by mouth every morning",diagnosisCode:"E66.9",daw:false}});
+  assert.deepEqual(r.orders.slice(1).map(x=>[x.item,x.reason]),[[undefined,"product"],[undefined,"strength"]]);
+  for(const bad of [["o4"],["o5"],["nope"]])await assert.rejects(call(bad),{status:409});
+  await assert.rejects(call(["a/b"]),{status:400});assert.deepEqual((await call(undefined)).orders,[]);
+});
 test("webhook HMAC matches the Standard Webhooks reference vector",()=>{
   assert.equal(E.webhookSignatureOk("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw","msg_p5jXN8AQM9LWM0D4loKWxJek","1614265330",Buffer.from('{"test": 2432232314}'),"v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="),true);
   assert.equal(E.webhookSignatureOk("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw","msg_p5jXN8AQM9LWM0D4loKWxJek","1614265330",Buffer.from('{"test": 2432232315}'),"v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="),false);
