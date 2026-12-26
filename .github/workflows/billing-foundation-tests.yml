@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/claim-formats.test.mjs tests/clearinghouse-preflight.test.mjs tests/billing-automation-policy.test.mjs
+      - run: node --test tests/claim-formats.test.mjs tests/clearinghouse-preflight.test.mjs tests/billing-automation-policy.test.mjs tests/clearinghouse-workspace.test.mjs tests/eligibility-api.test.mjs
   billing-browser-regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -41,3 +41,19 @@ jobs:
       - run: node tests/vial-preparation-browser.cjs
       - run: node tests/appointment-registration-browser.cjs
       - run: node tests/self-registration-browser.cjs
+  clearinghouse-workspace-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      EDGE_STORE: memory
+      EDGE_AUTH: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/clearinghouse-workspace-browser.cjs

@@ -29,6 +29,7 @@ import { inventoryApi } from "./lib/inventory-audit.mjs";
 import { telehealthApi, pilotConfig, clinicVideoAvailability, adminVideoClinics, telehealthSettingsApi } from "./lib/telehealth.mjs";
 import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
+import { clearinghouseWorkspaceApi } from "./lib/clearinghouse-workspace-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
 
 const pharmacyDirectory=createPharmacyDirectory({mock:isMock});
@@ -207,6 +208,7 @@ async function handleApi(req, path) {
   if (path.startsWith("/api/telehealth/")) return telehealthApi(me,req.method,path.slice("/api/telehealth/".length),req.method==="POST"?await readBody(req,2048):null,{sdkAvailable:videoSdkAvailable && !isMock});
   if (path.startsWith("/api/csmd-site/")) { const action=path.slice("/api/csmd-site/".length); return csmdSiteApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="certificate"?5600000:8192):null); }
   if (path.startsWith("/api/enavvi/")) return enavviApi(me, req.method, path.slice("/api/enavvi/".length), req.method === "POST" ? await readBody(req, 4096) : null, process.env, isMock ? { fetchImpl: mockNdcFetch } : {});
+  if (path.startsWith("/api/clearinghouse/")) return clearinghouseWorkspaceApi(me,req.method,path.slice("/api/clearinghouse/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
   if (path === "/api/insurance-billing/eligibility") return eligibilityApi(me,req.method,req.method==="POST"?await readBody(req,1024):null);
   if (path === "/api/insurance-billing/settings") return insuranceSettingsApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
   if (path === "/api/clinic-identifiers") return clinicIdentifiersApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,2048):null);
