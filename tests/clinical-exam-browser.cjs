@@ -89,7 +89,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     assert.match(draft.body,/Empty can \(Jobe\) \(right\): Positive/);
     assert.match(draft.body,/Anterior drawer \(right\): Negative/);
     assert.doesNotMatch(draft.body,/Lachman|Trochlear|Light touch \(cotton wool\)|Not tested \/ documented/);
-    assert.match(draft.html,/ce-pain-doc/);assert.doesNotMatch(draft.html,/data-ce-mark|cePainRegion|data-ce-open/);
+    assert.match(draft.html,/<h3 class="doc-content-heading">Pain assessment<\/h3><div class="doc-wound-map ce-pain-doc">/);assert.equal(draft.html.split("ce-pain-doc").length,2,"one pain image");assert.doesNotMatch(draft.html,/data-ce-mark|cePainRegion|data-ce-open/);
     assert.equal(draft.f.painAssessment.length,2);assert.equal(Object.keys(draft.f.detailedExam).length,5);
     await page.evaluate(()=>{autosaveNote(true)});
     await page.waitForFunction(()=>db.notes.find(n=>n.id==="fn1")?.detailedExam);
@@ -99,7 +99,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
     await page.waitForFunction(()=>!!db.notes.find(n=>n.id==="fn1")?.signedBody);
     const lock=await page.evaluate(()=>{const n=db.notes.find(n=>n.id==="fn1"),snapshot=JSON.stringify(n.signedBody),copy=structuredClone(n);copy.painAssessment=[];copy.detailedExam={};return {snapshot,after:JSON.stringify(n.signedBody),html:noteDocument(copy,true),body:n.signedBody.body,status:n.status,locked:locked(n)}});
     assert.equal(lock.locked,true);assert.ok(["Signed","Pending review"].includes(lock.status));
-    assert.equal(lock.snapshot,lock.after);assert.match(lock.body,/Pain #1: Right shoulder/);assert.doesNotMatch(lock.body,/Midline lower back/);assert.match(lock.html,/ce-pain-doc/);
+    assert.equal(lock.snapshot,lock.after);assert.match(lock.body,/Pain #1: Right shoulder/);assert.doesNotMatch(lock.body,/Midline lower back/);assert.match(lock.html,/<h3 class="doc-content-heading">Pain assessment<\/h3><div class="doc-wound-map ce-pain-doc">/);assert.equal(lock.html.split("ce-pain-doc").length,2,"one pain image");
     assert.deepEqual(pageErrors,[]);
     console.log("Detailed exam and pain assessment browser regression passed");
   }finally{await browser.close()}
