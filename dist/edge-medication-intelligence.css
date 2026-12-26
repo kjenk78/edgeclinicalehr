@@ -1,0 +1,14 @@
+.edge-med-suggestions{border:1px solid #bdcbd2;background:#fff;border-radius:8px;max-height:240px;overflow:auto;margin-top:3px;color:#183444;box-shadow:0 5px 16px #102f4520}
+.edge-med-suggestions[hidden],.edge-med-search-status[hidden]{display:none}
+.edge-med-option{padding:8px 10px;border-bottom:1px solid #e3e9ed;cursor:pointer;white-space:normal;font-size:13px;line-height:1.4}
+.edge-med-option:last-child{border-bottom:none}
+.edge-med-option:hover,.edge-med-option[aria-selected=true]{background:#e6f2f9}
+.edge-med-option small,.edge-med-search-status{display:block;font-size:11px;color:#526a78;margin-top:3px}
+.edge-med-review{background:#f7f9fa;border:1px solid #ccd9df;border-radius:9px;margin:12px 0;padding:12px;white-space:normal}
+.edge-med-review>.btn{float:right}
+.edge-med-review>p{margin:8px 0;clear:both}
+.edge-med-alert{border-left:3px solid #b47716;padding:8px 10px;margin:8px 0;background:#fff;border-radius:4px}
+.edge-med-alert[data-severity=major],.edge-med-alert[data-severity=contraindicated]{border-left-color:#a52a27}
+.edge-med-alert p{margin:4px 0;font-size:13px}
+.edge-med-unmapped{color:#82550c}
+@media print{.edge-med-review,.edge-med-suggestions,.edge-med-search-status{display:none!important}}
