@@ -34,7 +34,7 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
  await f("frequency").click();await form.getByRole("option",{name:/every morning with food/}).click();await f("frequency").click();await form.getByRole("option",{name:"for 14 days"}).click();
  assert.equal(await f("frequency").inputValue(),"every morning with food for 14 days");await f("frequency").fill("my own directions");assert.equal(await f("frequency").inputValue(),"my own directions");
  if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+"-rx.png"});
- await page.evaluate(()=>{close();stockDetail("itm")});await page.getByRole("button",{name:"Set up instructions"}).click();const setup=page.locator('form[data-form="stockrx"]');
+ await page.evaluate(()=>{close();stockDetail("itm")});await page.getByRole("button",{name:"Set up instructions"}).click();const setup=page.locator('form[data-form="stockinstructions"]');
  for(const [i,v] of [["1 tablet","by mouth","once daily","30"],["1 tablet","by mouth","twice daily",""]].entries()){for(const [k,x] of ["dose","route","frequency","quantity"].map((k,j)=>[k,v[j]]))await setup.locator('[name="'+k+"_"+i+'"]').fill(x)}
  await setup.locator('[name="defaultChoice"][value="0"]').check();assert.equal(await setup.locator(".erx-list:visible").count(),0);
  if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+"-setup.png"});
@@ -44,6 +44,8 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
  await page.waitForFunction(()=>document.querySelector('form[data-form="stockrxorder"] [name="frequency"]')?.value==="once daily");
  assert.equal(await so.locator('[name="quantity"]').inputValue(),"30");await so.locator(".erx-instructions").selectOption("1");assert.equal(await so.locator('[name="frequency"]').inputValue(),"twice daily");
  if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+"-stock.png"});
+ // The existing "prescribe from clinic stock" action must still open its own form.
+ await page.evaluate(()=>{close();document.body.insertAdjacentHTML("beforeend",'<button id="stock-probe" data-action="stockrx:rx-p">probe</button>')});await page.evaluate(()=>document.querySelector("#stock-probe").click());await page.locator('form[data-form="stockrxlot"]').waitFor();await page.evaluate(()=>{document.querySelector("#stock-probe").remove();close()});
  const html=await page.evaluate(()=>enavviHandoffHtml({indication:"Obesity (E66.9)"},{patient:{firstName:"A",lastName:"B"},notSent:["phone number"]}));assert.match(html,/Not sent: phone number/);assert.match(html,/Enter the diagnosis in eNavvi/);
  const items=await page.evaluate(()=>enavviItems({ndc:"00000-0000-00",quantity:"30",refills:0,dose:"1",route:"by mouth",frequency:"daily",indication:"Obesity (E66.9)"}));assert.equal(items[0].rx.diagnosisCode,"E66.9");
  assert.deepEqual(errors,[]);console.log("Prescriber, dose, route, frequency memory, inventory instructions, indication and eNavvi hand-off passed.");
