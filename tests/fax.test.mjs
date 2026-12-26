@@ -4,7 +4,7 @@ import {createHmac} from "node:crypto";
 import {createRequire} from "node:module";
 const CALLBACK="https://edgeclinicalehr.com/api/fax/signalwire/status",PROJECT="12345678-abcd-1234-abcd-123456789abc";
 Object.assign(process.env,{EDGE_STORE:"memory",EDGE_AUTH:"mock",SIGNALWIRE_CLINIC_ID:"c1",SIGNALWIRE_SPACE:"fictional.signalwire.com",SIGNALWIRE_PROJECT_ID:PROJECT,SIGNALWIRE_API_TOKEN:"FAKE_TOKEN",SIGNALWIRE_SIGNING_KEY:"FAKE_KEY",SIGNALWIRE_FROM:"+16155550100"});delete process.env.EDGE_SMS;
-const {faxApi,faxMedia,faxStatusCallback,faxConfig}=await import("../lib/fax.mjs"),{faxText,buildFaxPdf,NOTICE}=await import("../lib/fax-pdf.mjs"),{store}=await import("../lib/store.mjs");
+const {faxApi,faxMedia,faxStatusCallback,faxConfig,faxClinics}=await import("../lib/fax.mjs"),{faxText,buildFaxPdf,NOTICE}=await import("../lib/fax-pdf.mjs"),{store}=await import("../lib/store.mjs");
 const {PDFDocument}=createRequire(import.meta.url)("../lib/vendor/pdf-lib.min.cjs");
 const live=()=>Object.assign(process.env,{EDGE_FAX_MODE:"live",EDGE_FAX_BAA_CONFIRMED:"true",SIGNALWIRE_FAX_TEST_TO:"+16155550999"}),row=(coll,item,clinic=item.clinic,patient="")=>({coll:"records",id:coll+"__"+item.id,fields:{coll,rid:item.id,clinic,patient,data:JSON.stringify(item)}});
 const doc={uid:"u1",kind:"staff",role:"Clinician",clinic:"c1",name:"Dr. Fictional"},owner={uid:"o",kind:"admin",role:"Administrator"};
@@ -17,10 +17,16 @@ const post=(action,body,me=doc,n=net())=>faxApi(me,"POST",action,null,body,n),lo
 const media=o=>{const m=/\/api\/fax\/media\/([\w-]+)\/([\w-]{43})\.pdf$/.exec(o.body.get("MediaUrl"));return [m[1],m[2]]};
 const signedForm=f=>[createHmac("sha1","FAKE_KEY").update(CALLBACK+Object.keys(f).sort().map(k=>k+f[k]).join("")).digest("base64"),new URLSearchParams(f).toString()];
 
-test("off by default; live needs the BAA confirmation; other clinics are never enabled",async()=>{
+test("off by default; live needs the BAA confirmation and the administrator's switch",async()=>{
   assert.equal(faxConfig("c1").mode,"off");await assert.rejects(post("preview",base),{status:409});
   process.env.EDGE_FAX_MODE="live";assert.equal(faxConfig("c1").live,false);await assert.rejects(post("preview",base),{status:409});
-  live();assert.equal(faxConfig("c1").live,true);assert.equal(faxConfig("c2").mode,"off");assert.equal(calls.length,0);
+  live();assert.equal(faxConfig("c1",true).live,true);assert.equal(faxConfig("c1").live,false);await assert.rejects(post("preview",base),{status:409});assert.equal(calls.length,0);
+  const site=(who,x)=>post("site",{clinic:"c1",...x},who);
+  for(const who of [doc,{...doc,role:"Subadministrator",isProvider:true},{...doc,role:"Subadministrator"},{...doc,role:"Front desk"}]){await assert.rejects(site(who,{enabled:true,confirmed:true}),{status:403});await assert.rejects(faxApi(who,"GET","site",new URLSearchParams({clinic:"c1"})),{status:403})}
+  await assert.rejects(site(owner,{enabled:true}),{status:400});await assert.rejects(site(owner,{enabled:"true",confirmed:true}),{status:400});assert.deepEqual(await faxClinics(doc),[]);
+  assert.equal((await site(owner,{enabled:true,confirmed:true})).live,true);assert.deepEqual(await faxClinics(doc),["c1"]);assert.deepEqual(await faxClinics({...doc,clinic:"c2"}),[]);assert.deepEqual(await faxClinics(owner),["c1"]);
+  const p=await post("preview",base);assert.equal((await site(owner,{enabled:false})).enabled,false);assert.deepEqual(await faxClinics(doc),[]);await assert.rejects(post("send",{clinic:"c1",id:p.id}),{status:409},"turning it off stops a prepared fax");await post("discard",{clinic:"c1",id:p.id});
+  await site(owner,{enabled:true,confirmed:true});const log=(await store.query("records",[["coll","audit"]])).map(x=>JSON.parse(x.data).msg).filter(m=>/Outbound fax turned/.test(m));assert.equal(log.length,3);assert.equal(calls.length,0);
 });
 test("only people who can release records can fax, and only signed notes of that patient",async()=>{
   for(const role of ["Nurse","Front desk","Billing","General supervisor","Subadministrator"])await assert.rejects(post("preview",base,{...doc,role}),{status:403});
@@ -39,7 +45,7 @@ test("cover page is on by default, can be removed, and preview is exactly what i
   assert.equal(/Private|Patient|medicine/.test(o.body.toString()),false,"no patient details in the request");
   const [fid,token]=media(o);assert.equal((await faxMedia(fid,token)).toString("base64"),withCover.pdf);assert.equal(await faxMedia(fid,"A".repeat(43)),null);assert.equal(await faxMedia(plain.id,token),null);
   const f=(await log()).faxes[0];assert.equal(f.status,"queued");assert.equal(f.to,"(615) 555-0142");assert.equal(JSON.stringify(f).includes(token),false);
-  const audit=(await store.query("records",[["coll","audit"]])).map(x=>JSON.parse(x.data).msg);assert.equal(audit.length,1);assert.match(audit[0],/Faxed patient records \(Medication list, Visit notes \(1\)\)/);
+  const audit=(await store.query("records",[["coll","audit"]])).map(x=>JSON.parse(x.data).msg).filter(m=>/^Faxed/.test(m));assert.equal(audit.length,1);assert.match(audit[0],/Faxed patient records \(Medication list, Visit notes \(1\)\)/);
   // Signed status updates finish the fax and remove the document; forged ones do nothing.
   const form={AccountSid:PROJECT,FaxSid:"FXfictional-10000",FaxStatus:"delivered",NumPages:"3"},[sig,raw]=signedForm(form);
   await assert.rejects(faxStatusCallback("bad",raw),{status:403});await assert.rejects(faxStatusCallback(sig,raw.replace("delivered","failed")),{status:403});assert.ok(await faxMedia(fid,token));
