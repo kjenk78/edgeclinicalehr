@@ -15,8 +15,8 @@ test("staff session payload exposes only authorized note and chart content; clin
   await store.commit([rec("clinics",{id:p.clinic,name:"Fictional clinic"}),rec("patients",p),rec("patients",{...p,id:"other",clinic:"other-clinic",name:"OTHER-CLINIC"}),rec("notes",n),rec("notes",draft),rec("notes",hidden),rec("orders",{id:"order1",clinic:p.clinic,patient:p.id,result:"PRIVATE-ORDER"}),rec("rxOrders",{id:"rx1",clinic:p.clinic,patient:p.id,name:"PRIVATE-RX"}),rec("nurseNotes",{id:"nn1",clinic:p.clinic,patient:p.id,comments:"PRIVATE-INJECTION"}),...viewers.map(([role,id,viewGrants])=>rec("staff",{id,clinic:p.clinic,role,access:{status:"Active",grants:[],viewGrants}}))]);
   const front=await loadDb(me("Front desk","front")),billing=await loadDb(me("Billing","billing")),viewer=await loadDb(me("Front desk","viewer")),chart=await loadDb(me("Front desk","chart")),nurse=await loadDb(me("Nurse","nurse")),doctor=await loadDb(me("Clinician","doctor"));
   for(const d of [front,billing,viewer,chart,nurse,doctor])assert.doesNotMatch(JSON.stringify(d),/OTHER-CLINIC/);
-  for(const d of [front,billing]) { assert.doesNotMatch(JSON.stringify(d),/PRIVATE-|CLINICAL-/);assert.equal(d.patients[0].clinicalReadRestricted,true);assert.equal(d.notes.find(x=>x.id===n.id).signedBody.cpt,"99213");assert.equal(d.notes.some(x=>x.id===hidden.id),false); }
-  assert.deepEqual(viewer.notes.map(x=>x.id),[n.id]);assert.match(viewer.notes[0].history,/PRIVATE-SIGNED/);assert.doesNotMatch(JSON.stringify(viewer),/PRIVATE-DRAFT|PRIVATE-HIDDEN|PRIVATE-INTAKE/);
+  for(const d of [front,billing]) { assert.doesNotMatch(JSON.stringify(d),/PRIVATE-|CLINICAL-HISTORY|CLINICAL-MED/);assert.equal(d.patients[0].allergies,"CLINICAL-ALLERGY");assert.equal(d.patients[0].dx[0][1],"CLINICAL-DIAGNOSIS");assert.equal(d.patients[0].clinicalReadRestricted,true);assert.equal(d.notes.find(x=>x.id===n.id).signedBody.cpt,"99213");assert.equal(d.notes.some(x=>x.id===hidden.id),false); }
+  assert.deepEqual(viewer.notes.filter(x=>!x.restrictedSummary).map(x=>x.id),[n.id]);assert.equal(viewer.notes.some(x=>x.id===hidden.id),false);assert.match(viewer.notes.find(x=>x.id===n.id).history,/PRIVATE-SIGNED/);assert.doesNotMatch(JSON.stringify(viewer),/PRIVATE-DRAFT|PRIVATE-HIDDEN|PRIVATE-INTAKE/);
   assert.match(JSON.stringify(chart.patients),/PRIVATE-INTAKE/);assert.match(JSON.stringify(chart.orders),/PRIVATE-ORDER/);assert.doesNotMatch(JSON.stringify(chart.notes),/PRIVATE-/);
   assert.match(JSON.stringify(nurse.patients),/CLINICAL-MED/);assert.match(JSON.stringify(nurse.nurseNotes),/PRIVATE-INJECTION/);assert.doesNotMatch(JSON.stringify(nurse.notes),/PRIVATE-/);
   assert.match(JSON.stringify(doctor.notes),/PRIVATE-DRAFT/);
@@ -26,11 +26,11 @@ test("staff session payload exposes only authorized note and chart content; clin
 });
 test("restricted patient autosave cannot wipe or edit withheld data or return full chart",async()=>{
   const front=me("Front desk","front");
-  const partial=(await loadDb(front)).patients[0];partial.phone="555-0199";partial.clinicalHistory={narrative:"FORGED"};partial.medications=[];partial.intakes=[];partial.screenings=[];
+  const partial=(await loadDb(front)).patients[0];partial.phone="555-0199";partial.allergies="FORGED";partial.dx=[];partial.clinicalHistory={narrative:"FORGED"};partial.medications=[];partial.intakes=[];partial.screenings=[];
   const result=await saveRecords(front,{upserts:[{coll:"patients",item:partial}]});
-  assert.doesNotMatch(JSON.stringify(result),/PRIVATE-|CLINICAL-/);
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE-|CLINICAL-HISTORY|CLINICAL-MED/);
   const stored=(await loadDb(admin)).patients.find(x=>x.id===p.id);
-  assert.equal(stored.phone,"555-0199");assert.deepEqual(stored.clinicalHistory,p.clinicalHistory);assert.deepEqual(stored.medications,p.medications);assert.deepEqual(stored.intakes,p.intakes);assert.deepEqual(stored.screenings,p.screenings);assert.equal(stored.unexpectedNewClinicalField,p.unexpectedNewClinicalField);
+  assert.equal(stored.phone,"555-0199");assert.equal(stored.allergies,p.allergies);assert.deepEqual(stored.dx,p.dx);assert.deepEqual(stored.clinicalHistory,p.clinicalHistory);assert.deepEqual(stored.medications,p.medications);assert.deepEqual(stored.intakes,p.intakes);assert.deepEqual(stored.screenings,p.screenings);assert.equal(stored.unexpectedNewClinicalField,p.unexpectedNewClinicalField);
   await assert.rejects(saveRecords(front,{upserts:[{coll:"notes",item:{...n,id:"forged-note"}}]}),/view-only/);
   await saveRecords(front,{upserts:[{coll:"notes",item:{...n,history:"FORGED"}}]});
   assert.equal((await loadDb(admin)).notes.find(x=>x.id===n.id).history,n.history);
@@ -53,4 +53,16 @@ test("a kiosk can append a fictional response but cannot replace the old respons
   assert.equal((await loadDb(admin)).patients.find(x=>x.id===p.id).screenings.length,2);
   await assert.rejects(saveRecords(front,{upserts:[{coll:"orders",item:{id:"forged",clinic:p.clinic,patient:p.id,test:"No"}}]}),/view-only/);
   await assert.rejects(saveRecords(front,{upserts:[{coll:"nurseNotes",item:{id:"forged",clinic:p.clinic,patient:p.id}}]}),/view-only/);
+});
+
+test("read-only staff autosaves never overwrite orders, and checkout sees only stock orders",async()=>{
+  const front=me("Front desk","front"),stock={id:"stock1",clinic:p.clinic,patient:p.id,fulfillment:"stock",status:"Draft",name:"Fictional tablet",stockQty:30,provider:"Provider",events:[{action:"Created"}],internalNote:"PRIVATE-ORDER-NOTE"};
+  await store.commit([rec("rxOrders",stock)]);
+  const seen=(await loadDb(front)).rxOrders;assert.deepEqual(seen.map(x=>x.id),["stock1"]);assert.equal(seen[0].stockQty,30);assert.doesNotMatch(JSON.stringify(seen),/PRIVATE/);
+  await saveRecords(front,{upserts:[{coll:"rxOrders",item:{...seen[0],overrideDispense:"forged",status:"Signed"}},{coll:"orders",item:{id:"order1",clinic:p.clinic,patient:p.id,result:"FORGED"}}]});
+  const db=await loadDb(admin);assert.deepEqual(db.rxOrders.find(x=>x.id==="stock1"),stock);assert.equal(db.orders.find(x=>x.id==="order1").result,"PRIVATE-ORDER");
+});
+test("a handoff can be added at checkout but not rewritten",async()=>{
+  const front=me("Front desk","front"),save=async h=>{const q=(await loadDb(front)).patients[0];q.dispenseHandoffs={...q.dispenseHandoffs,...h};await saveRecords(front,{upserts:[{coll:"patients",item:q}]});return (await loadDb(admin)).patients.find(x=>x.id===p.id).dispenseHandoffs};
+  assert.equal((await save({d1:{by:"First"}})).d1.by,"First");const h=await save({d1:{by:"Changed"},d2:{by:"Second"}});assert.equal(h.d1.by,"First");assert.equal(h.d2.by,"Second");
 });

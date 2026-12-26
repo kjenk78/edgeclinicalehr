@@ -57,7 +57,7 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
       const banner=page.locator(".chart-pin .chart-safety"),label=role+(extra.isProvider?" (provider)":"");
       await banner.waitFor({timeout:8000});
       const text=await banner.innerText();
-      if(canAllergy){assert.match(text,/Penicillin/,label);assert.match(text,/E11\.9/,label)}else{assert.match(text,/Clinical details restricted/,label);assert.doesNotMatch(text,/Penicillin|E11\.9/,label);assert.equal(await page.evaluate(()=>P("fp1").allergies),undefined);}assert.doesNotMatch(text,/Clinician-documented|Patient reported|Clinician-selected|problem list/,label);
+      assert.match(text,/Penicillin/,label);assert.match(text,/E11\.9/,label);assert.doesNotMatch(text,/Clinician-documented|Patient reported|Clinician-selected|problem list/,label);
       assert.equal(await banner.getByText("Change",{exact:true}).count(),canDx?1:0,label+" change link");
       assert.equal(await page.locator('[data-action^="dxmodal:"]').count()>0,canDx,label+" add diagnosis");
       assert.equal(await banner.getByRole("button",{name:"Update allergies"}).count(),role==="Nurse"?1:0,label);
