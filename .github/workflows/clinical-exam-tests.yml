@@ -5,6 +5,9 @@ on:
       - 'dist/workspace.html'
       - 'dist/edge-migration-export.js'
       - 'tests/migration-export*'
+      - 'tests/clinic-network*'
+      - 'lib/clinic-network.mjs'
+      - 'dist/edge-clinic-network.js'
       - 'dist/clinical-exam.js'
       - 'dist/psych-note.js'
       - 'server.mjs'
@@ -40,5 +43,7 @@ jobs:
       - run: node tests/chart-permissions-browser.cjs
       - run: node tests/view-only-browser.cjs
       - run: node tests/migration-export-browser.cjs
+      - run: node tests/clinic-network-browser.cjs
+      - run: node --test tests/clinic-network.test.mjs
       - run: node tests/staff-read-access-browser.cjs
       - run: node --test tests/view-only-access.test.mjs
