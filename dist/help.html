@@ -409,7 +409,8 @@ mark{background:#fff1a8;padding:0}
     <li><b>Mistakes:</b> use <b class="ui">Void charge</b> or <b class="ui">Reverse entry</b>; entries are never deleted.</li>
   </ul>
   <h3 id="patient-payments">Online bills and patient payments</h3>
-  <p>Administrators and subadministrators set this up for each clinic under <b>Manage site</b>, <b class="ui">Patient payments</b>, or with <b class="ui">Patient payment setup</b> on this page. Bills and payment links start only after the clinic's Stripe account is connected.</p>
+  <p>Administrators and subadministrators set this up for each clinic under <b>Manage site</b>, <b class="ui">Patient payments</b>, or with <b class="ui">Patient payment setup</b> on this page. Bills and payment links start only after the clinic's own Stripe key is added.</p>
+  <p><b>To add a Stripe key</b> (organization administrator only): in the clinic's Stripe account, create a restricted key with <b>Write</b> for Checkout Sessions and Webhook Endpoints. Paste it into <b class="ui">Patient payments</b> and choose <b class="ui">Check and save key</b>. The EHR checks it, sets up payment notices and stores it encrypted. Each clinic has its own key. A test key lets you try a bill without moving money.</p>
   <ul>
     <li><b>What is billed:</b> the visit type's set price, the patient's copay, a past due balance, and the rest of their balance. Turn on the ones your clinic uses. Staff don't type amounts.</li>
     <li><b>Send a bill:</b> open the chart's <b class="ui">&hellip;</b> menu, or this page, and choose <b class="ui">Send invoice / bill</b>. Choose the visit, then text, email or both. The patient confirms their date of birth and pays by card on Stripe's page.</li>

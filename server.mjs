@@ -363,12 +363,12 @@ const server = http.createServer(async (request, response) => {
     catch { return send(500,Buffer.from("Document unavailable")); }
   }
   // Stripe payment news: the signature is checked against the exact bytes received.
-  if (path === "/api/stripe/webhook") {
+  if (path.startsWith("/api/stripe/webhook/")) {
     if (request.method !== "POST" || request.url !== path) return send(405, Buffer.alloc(0));
     try {
       let size = 0; const chunks = [];
       for await (const chunk of request) { size += chunk.length; if (size > 262144) return send(413, Buffer.alloc(0)); chunks.push(chunk); }
-      return send((await receiveStripe(request.headers["stripe-signature"], Buffer.concat(chunks))).status, Buffer.alloc(0));
+      return send((await receiveStripe(request.headers["stripe-signature"], Buffer.concat(chunks), path.slice("/api/stripe/webhook/".length))).status, Buffer.alloc(0));
     } catch (e) { console.error("stripe webhook", e?.name || "Error"); return send(500, Buffer.alloc(0)); }
   }
   // eNavvi prescription updates: verified twice (HMAC + RS256 JWS) inside receiveWebhook, answered fast.

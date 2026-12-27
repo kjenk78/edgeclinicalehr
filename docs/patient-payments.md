@@ -1,16 +1,18 @@
 # Patient payments setup
 
-Everything is off until (1) Stripe is connected to the server, (2) a clinic turns it on under **Manage site → Patient payments**, and (3) that clinic's own Stripe account is ready. Until all three are true, no bill, link, reminder amount or hold is active.
+Everything is off until a clinic turns it on under **Manage site → Patient payments** and the organization administrator adds that clinic's own Stripe key there. Until both are done, no bill, link, reminder amount or hold is active for that clinic.
 
-## Connect Stripe to the EHR (organization administrator, once)
+## Add a clinic's Stripe key
 
-1. Create a Stripe account for EdgeClinical and turn on **Connect** as a platform. Clinics are paid directly (direct charges), so each clinic is the seller on its own payments, refunds and disputes.
-2. In Google Secret Manager, add the platform's Stripe secret key and the webhook signing secret. Never paste either into a chat, email or the EHR.
-3. In Stripe, add a webhook for **events on connected accounts** to `https://edgeclinicalehr.com/api/stripe/webhook` with: `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.refunded`, `charge.dispute.created`, `account.updated`.
-4. Set on the server: `EDGE_STRIPE_SECRET_KEY` and `EDGE_STRIPE_WEBHOOK_SECRET` (from Secret Manager), and `EDGE_STRIPE_MODE`. Use `test` with test-mode keys first, then `live`.
-5. For each clinic, choose **Connect Stripe** in its Patient payments settings and finish Stripe's form.
+1. Sign in to the clinic's own Stripe account. Open **Developers → API keys → Create restricted key**.
+2. Turn on **Write** for **Checkout Sessions** and **Webhook Endpoints**. If Stripe needs another permission, the EHR shows its name.
+3. In the EHR, open **Manage site → Patient payments**, paste the key, confirm, and choose **Check and save key**.
 
-`EDGE_STRIPE_MODE=demo` shows a pretend card page and works only with the in-memory test store.
+The EHR opens and closes a $1.00 payment page to prove the key works (no one is charged), then creates the payment notice address in Stripe itself. The key and signing secret are stored encrypted (AES-256-GCM, bound to the clinic, using `CSMD_CRED_KEY` or `EDGE_MFA_KEY` from Secret Manager) and can't be viewed again.
+
+Start with a test key (`rk_test_`) to try a bill. With a test key nothing posts to patient accounts, and reminders and holds stay off.
+
+`EDGE_STRIPE_MODE=off` on the server stops online payments for every clinic at once. `demo` shows a pretend card page and works only with the in-memory test store.
 
 ## How it behaves
 

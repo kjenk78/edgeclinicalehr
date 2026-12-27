@@ -60,8 +60,8 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
   function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
   function show(b){
     bill=b;$("dobForm").hidden=true;$("bill").hidden=false;$("title").textContent=b.clinic;$("sub").textContent="Hi "+(b.firstName||"there")+". "+(b.when?"This bill is for your visit on "+b.when+".":"This is your account balance.");$("who").textContent=[b.address,b.phone].filter(Boolean).join(" · ");$("number").textContent=b.number;
-    const n=$("notice");n.replaceChildren();if(b.lastPaid)n.append(el("p","✓ Payment received: "+usd(b.lastPaid.amount)+" on "+new Date(b.lastPaid.at).toLocaleDateString()+". Thank you.","done"));
-    const waiting=returned&&!b.lastPaid||b.processing;if(waiting)n.append(el("p","Your payment is being confirmed. This page updates by itself.","wait"));
+    const n=$("notice");n.replaceChildren();if(b.lastPaid)n.append(el("p",(b.lastPaid.test?"✓ Test payment received: "+usd(b.lastPaid.amount)+". No money moved, so the bill below is unchanged.":"✓ Payment received: "+usd(b.lastPaid.amount)+" on "+new Date(b.lastPaid.at).toLocaleDateString()+". Thank you."),"done"));
+    if(b.test)n.append(el("p","Test mode. Real cards are not charged here.","wait"));const waiting=returned&&!b.lastPaid||b.processing;if(waiting)n.append(el("p","Your payment is being confirmed. This page updates by itself.","wait"));
     if(b.lastPaid&&!b.total&&b.video)n.append(el("p","Go back to your video visit page and choose Check again to join."));
     const box=$("lines");box.replaceChildren();for(const l of b.lines){const r=el("div","","line"),left=el(l.required?"span":"label");if(!l.required){const c=el("input");c.type="checkbox";c.dataset.line=l.key;c.checked=!b.lines.some(x=>x.required);c.onchange=sum;left.append(c)}const t=el("span",l.label);if(!l.required)t.append(el("small","Optional today"));left.append(t);r.append(left,el("strong",usd(l.amount)));box.append(r)}
     const due=b.total>0;if(!due&&!b.lastPaid&&!waiting)n.append(el("p","Nothing is due right now. Thank you.","done"));
