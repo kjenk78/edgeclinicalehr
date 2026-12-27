@@ -64,15 +64,17 @@ const base="http://localhost:18893";
     const codes=await page.evaluate(()=>Object.fromEntries(scoped("stockLots").filter(l=>l.prep).map(l=>[l.item+l.prep.size,EdgeVial.code(l)])));assert.equal(new Set(Object.values(codes)).size,3);await page.context().close();
     // Dispensing: the scan picks the vial, and a 30-count vial scanned for a 45-count supply stops the form.
     page=await open("clinician@example.invalid");await page.evaluate(()=>openClinicalEncounter(scoped("notes").find(n=>n.id==="fn1")));const box=page.locator("[data-vial-scan]"),scan=async v=>{await page.locator("[data-vial-input]").click();await page.keyboard.type(v);await page.keyboard.press("Enter")};
-    await page.evaluate(()=>dispenseSelect("","fph"));await scan("0000000000");await page.getByText("isn\u2019t one of this clinic",{exact:false}).waitFor();await scan(codes.fother30);await page.getByText("isn\u2019t one of the choices",{exact:false}).waitFor();
+    // Scanning straight after the form opens, without clicking anything, reaches the scan box and never closes the form.
+    await page.evaluate(()=>dispenseSelect("","fph"));await page.waitForTimeout(250);await page.keyboard.type(codes.fph30);await page.keyboard.press("Enter");await box.getByText("Selected: Phentermine",{exact:false}).waitFor();
+    await page.evaluate(()=>dispenseSelect("","fph"));await page.waitForTimeout(250);await scan("0000000000");await page.getByText("isn\u2019t one of this clinic",{exact:false}).waitFor();await scan(codes.fother30);await page.getByText("isn\u2019t one of the choices",{exact:false}).waitFor();
     await scan(codes.fph45);await box.getByText("Selected: Phentermine hydrochloride 37.5 mg tablet, 45 tablets",{exact:false}).waitFor();assert.match(await el("lot").locator("option:checked").innerText(),/45-count/);await shot(page,"vial-scan-pick");await submit();
-    await box.getByText("Vial scanned",{exact:false}).waitFor();await scan(codes.fph30);await box.getByText("Wrong vial.",{exact:false}).waitFor();await shot(page,"vial-scan-wrong");
+    await box.getByText("Vial scanned",{exact:false}).waitFor();await page.waitForTimeout(250);await scan(codes.fph30);await box.getByText("Wrong vial.",{exact:false}).waitFor();await shot(page,"vial-scan-wrong");
     for(const [k,v] of Object.entries({quantity:"45",dose:"37.5 mg",route:"Oral",frequency:"Take 1 tablet by mouth every morning",indication:"Weight management"}))await el(k).fill(v);await el("dispensedById").selectOption("fclin");for(const b of await page.locator("#modal-root input[type=checkbox]").all())await b.check();
     await submit();await page.getByText("The scanned vial doesn\u2019t match",{exact:false}).waitFor();assert.equal(await page.evaluate(()=>scoped("dispenses").length),0);
     await scan(codes.fph45);await box.getByText("Right vial",{exact:false}).waitFor();await submit();await page.waitForFunction(()=>scoped("dispenses").length===1);await page.evaluate(()=>EdgeSync.flushConfirmed());
     const d=JSON.parse((await store.query("records",[["clinic",id],["coll","dispenses"]]))[0].data);assert.equal(d.vialScan.code,codes.fph45);assert.equal(d.quantity,45);
     // Scanning is optional: a form with no scan, or a cleared one, isn't blocked.
-    await page.evaluate(()=>dispenseSelect("","fph"));await submit();await page.locator("#modal-root [name=quantity]").waitFor();assert.equal(await el("vialScan").inputValue(),"");await scan(codes.fother30);await box.locator('[data-vial="clear"]').click();assert.equal(await page.locator("[data-vial-scan].bad").count(),0);
+    await page.evaluate(()=>dispenseSelect("","fph"));await submit();await page.locator("#modal-root [name=quantity]").waitFor();await page.waitForTimeout(250);assert.equal(await el("vialScan").inputValue(),"");await scan(codes.fother30);await box.locator('[data-vial="clear"]').click();assert.equal(await page.locator("[data-vial-scan].bad").count(),0);
     assert.deepEqual(errors,[]);console.log("Vial label and scan browser test passed");
   }finally{await browser.close()}
   process.exit(0);
