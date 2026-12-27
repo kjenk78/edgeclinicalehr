@@ -76,6 +76,8 @@ const assets = new Map([
   ["/index.html", home],
   ["/robots.txt", { body: Buffer.from("User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /pricing\nAllow: /pricing.js\nAllow: /style.css\nDisallow: /app\nDisallow: /api/\nDisallow: /sign\nDisallow: /visit\nDisallow: /pay\nDisallow: /book\nDisallow: /activate\nDisallow: /questionnaires\nDisallow: /login/\nDisallow: /help\n\nSitemap: https://edgeclinicalehr.com/sitemap.xml\n"), contentType: "text/plain; charset=utf-8" }],
   ["/sitemap.xml", { body: Buffer.from('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>https://edgeclinicalehr.com/</loc></url>\n<url><loc>https://edgeclinicalehr.com/pricing</loc></url>\n<url><loc>https://edgeclinicalehr.com/privacy</loc></url>\n</urlset>\n'), contentType: "application/xml; charset=utf-8" }],
+  ["/media/visit-demo-1.mp4", { ...asset("media/visit-demo-1.mp4", "video/mp4"), cache: true, ranges: true }],
+  ["/media/visit-demo-1.jpg", { ...asset("media/visit-demo-1.jpg", "image/jpeg"), cache: true }],
   ["/pricing", asset("pricing.html", HTML)], ["/pricing/", asset("pricing.html", HTML)], ["/pricing.js", asset("pricing.js", JS)],
   ["/privacy", asset("privacy.html", HTML)], ["/privacy/", asset("privacy.html", HTML)],
   ["/app", { body: realWorkspace, contentType: HTML, private: true }],
@@ -417,6 +419,16 @@ const server = http.createServer(async (request, response) => {
   // Serve only the explicitly-listed files. No arbitrary filesystem access.
   const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : (path.startsWith("/book/") || path.startsWith("/register/")) && path.length < 120 ? assets.get("/book") : assets.get(path);
   if (!entry) return send(404, Buffer.from("Not found\n"));
+  // Browsers ask for video in pieces, and iPhones won't play it without them.
+  if (entry.ranges) {
+    const size = entry.body.length, extra = { "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=2592000, immutable" }, m = /^bytes=(\d*)-(\d*)$/.exec(String(request.headers.range || ""));
+    if (m && (m[1] || m[2])) {
+      const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2])), end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+      if (start > end || start >= size) return send(416, Buffer.from(""), undefined, { "Content-Range": "bytes */" + size });
+      return send(206, entry.body.subarray(start, end + 1), entry.contentType, { ...extra, "Content-Range": "bytes " + start + "-" + end + "/" + size });
+    }
+    return send(200, entry.body, entry.contentType, extra);
+  }
   send(200, entry.body, entry.contentType, { ...(entry.private ? { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy":"no-referrer" } : {}), ...(entry.cache ? { "Cache-Control": "public, max-age=2592000, immutable" } : {}) });
 });
 server.listen(port, "0.0.0.0", () => {
