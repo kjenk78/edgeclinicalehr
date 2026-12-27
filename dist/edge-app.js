@@ -157,6 +157,27 @@ window.EdgeSync = (() => {
   document.body.append(s);
 
 
+  // Recheck current authenticated role and portal visibility while the
+  // workspace is open; a stale displayed chart is not a durable permission.
+  // Network outages alone do not force a logout during clinical work.
+  let checkingAccess=false,accessStopped=false;
+  async function recheckAccess(){
+    if(checkingAccess||accessStopped||document.visibilityState!=="visible"||!window.EDGE_REAL?.me?.accessRevision)return;
+    checkingAccess=true;
+    const stop=(reauth)=>{
+      accessStopped=true;
+      const cover=document.createElement("div");cover.style.cssText="position:fixed;inset:0;z-index:100002;background:#f4f8fa;display:grid;place-items:center;color:#17364a;font:16px system-ui";
+      cover.textContent=reauth?"Your access has ended. Sign in again.":"Your permissions have changed. Refreshing the workspace…";document.body.append(cover);
+      if(reauth){const mode=window.EDGE_REAL.me.kind==="patient"?"patient":window.EDGE_REAL.me.kind==="admin"?"admin":"staff";EdgeAuth.signOut();location.replace("/#"+mode+"-login");}
+      else location.reload();
+    };
+    try{const s=await EdgeAuth.api("/api/session-status");if(s.accessRevision!==window.EDGE_REAL.me.accessRevision)stop(false);}
+    catch(e){if(e.status===401||e.status===403)stop(true);}
+    finally{checkingAccess=false;}
+  }
+  setInterval(recheckAccess,60000);
+  document.addEventListener("visibilitychange",recheckAccess);
+
   // Sign out (button rendered in the workspace top bar).
   document.addEventListener("click", async ev => {
     if (!ev.target.closest("#edgeSignOut")) return;

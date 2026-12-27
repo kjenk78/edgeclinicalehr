@@ -35,6 +35,7 @@ import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clearinghouseWorkspaceApi } from "./lib/clearinghouse-workspace-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
+import { recordDisclosure, recordWorkspaceDisclosure, privacyAuditApi, accessRevision } from "./lib/privacy-audit.mjs";
 
 const pharmacyDirectory=createPharmacyDirectory({mock:isMock});
 const port = Number(process.env.PORT || "8080");
@@ -152,7 +153,7 @@ function automaticTelehealthOptions(){
   return {videoAvailable:(clinic,patient)=>clinicVideoAvailability(config,clinic,patient)};
 }
 async function handleApi(req, path) {
-  if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock };
+  if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock, workforceMfaEnrollment: process.env.EDGE_WORKFORCE_MFA_ENROLLMENT==="true", workforceMfaRequired:process.env.EDGE_REQUIRE_WORKFORCE_MFA==="true" };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
   if (path === "/api/password-reset" && req.method === "POST") return passwordReset(await readBody(req, 4096));
   if (path === "/api/setup-link" && req.method === "POST") return exchangeSetupLink(await readBody(req, 4096), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
@@ -211,6 +212,8 @@ async function handleApi(req, path) {
   // The monitor never stops someone from working if it has a problem of its own.
   if (opening) await quiet(noteSignIn(me, address));
   try { await requireNetwork(me, address, opening); await requireCountry(me, address); } catch (e) { if (opening && e.status === 403) await quiet(noteBlocked(me, address, "location")); throw e; }
+  if (path === "/api/session-status" && req.method === "GET") return {accessRevision:await accessRevision(me)};
+  if (path === "/api/privacy-audit" && req.method === "GET") { try { return await privacyAuditApi(me,new URL(req.url,"http://x").searchParams); } catch(e) { if(e.status)throw new HttpError(e.status,e.message);throw e; } }
   if (path.startsWith("/api/security/") && ["GET","POST"].includes(req.method)) return securityApi(me, req.method, path.slice("/api/security/".length), new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 65536) : null, address);
   if (path === "/api/clinic-network" && ["GET","POST"].includes(req.method)) return clinicNetworkApi(me, req.method, new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 16384) : null, address);
   if(path.startsWith("/api/pharmacy/")&&req.method==="POST"){
@@ -242,7 +245,12 @@ async function handleApi(req, path) {
   if (path.startsWith("/api/csmd/") && ["GET","POST"].includes(req.method)) return csmdApi(me,req.method,path.slice("/api/csmd/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
   if (path.startsWith("/api/fax/") && ["GET","POST"].includes(req.method)) { const action=path.slice("/api/fax/".length); const fb=req.method==="POST"?await readBody(req,action==="preview"?4000000:2048):null,out=await faxApi(me,req.method,action,new URL(req.url,"http://x").searchParams,fb); if(action==="send"||action==="site"&&req.method==="POST")await quiet(noteActivity(me,fb.clinic,action==="send"?"Faxed patient records":"Outbound fax turned "+(out.enabled?"on":"off"),address)); return out; }
   if (path.startsWith("/api/patient-letters/") && ["GET","POST"].includes(req.method)) return patientLettersApi(me,req.method,path.slice("/api/patient-letters/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
-  if (path.startsWith("/api/scans/") && ["GET","POST"].includes(req.method)) return scanApi(me,req.method,path.slice("/api/scans/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,850000):null);
+  if (path.startsWith("/api/scans/") && ["GET","POST"].includes(req.method)) {
+    const action=path.slice("/api/scans/".length),q=new URL(req.url,"http://x").searchParams;
+    const result=await scanApi(me,req.method,action,q,req.method==="POST"?await readBody(req,850000):null);
+    if(req.method==="GET"&&["file","list","export"].includes(action))await recordDisclosure(me,"scan-"+action,{clinic:result.doc?.clinic||q.get("clinic")||me.clinic,patient:result.doc?.patient||q.get("patient")||"",target:result.doc?.id||"",counts:{documents:result.docs?.length|| (result.doc?1:0)}});
+    return result;
+  }
   if (path === "/api/session" && req.method === "GET") {
     // Staff sign-ins also run the hourly new-patient form reminder sweep (no scheduler needed).
     if (me.kind !== "patient") runPacketReminders(false).catch(e => console.error("packet sweep", e.message));
@@ -253,7 +261,9 @@ async function handleApi(req, path) {
     const telehealthClinics=await adminVideoClinics(me,vc);
     const clinics = await clinicChoices(me);
     const defaultClinic = me.kind === "staff" && !clinics.some(c => c.id === me.defaultClinic) ? clinics[0]?.id || "" : me.defaultClinic;
-    return { me: { ...me, clinics, defaultClinic }, db: await loadDb(me), telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me), securityView: await mayView(me).catch(() => false) };
+    const db=await loadDb(me);
+    await recordWorkspaceDisclosure(me,db);
+    return { me: { ...me, clinics, defaultClinic,accessRevision:await accessRevision(me) }, db, telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me), securityView: await mayView(me).catch(() => false) };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));
@@ -343,7 +353,7 @@ const server = http.createServer(async (request, response) => {
       return send(200, Buffer.from(JSON.stringify(result)), "application/json; charset=utf-8");
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
-      if (status === 500) console.error(e);
+      if (status === 500) console.error("Authenticated API operation failed", e?.name || "Error");
       return send(status, Buffer.from(JSON.stringify({ error: status === 500 ? "Server error. Please try again." : e.message })), "application/json; charset=utf-8");
     }
   }

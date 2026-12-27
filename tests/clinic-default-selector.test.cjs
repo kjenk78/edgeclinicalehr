@@ -13,7 +13,7 @@ function fixture(){
  for(const c of [clinic('c1','Suspended'),clinic('c2'),clinic('c3')])data.set('records/clinics__'+c.id,{coll:'clinics',clinic:c.id,data:JSON.stringify(c)});
  for(const [id,c,status] of [['s2','c2','Active'],['s3','c3','Suspended']])data.set('records/staff__'+id,{coll:'staff',clinic:c,data:JSON.stringify({id,clinic:c,role:'Clinician',access:{status}})});
  data.set('users/admin',{kind:'admin',role:'Administrator',status:'Active',email:'admin@example.invalid',defaultClinic:'c2'});data.set('users/staff',{kind:'staff',clinic:'c2',recordId:'s2',role:'Clinician',status:'Active',email:'staff@example.invalid'});
- const ctx=vm.createContext({store,HttpError:class extends Error{constructor(status,msg){super(msg);this.status=status}},docId:(c,id)=>c+'__'+id,verifyIdToken:async token=>({uid:token,email:token+'@example.invalid'}),memberships:async()=>[],OWNER_EMAIL:''});
+ const ctx=vm.createContext({store,HttpError:class extends Error{constructor(status,msg){super(msg);this.status=status}},docId:(c,id)=>c+'__'+id,verifyIdToken:async token=>({uid:token,email:token+'@example.invalid'}),memberships:async()=>[],checkWorkforceMfa:()=>{},OWNER_EMAIL:''});
  vm.runInContext(segment(api,'async function readRecord(','async function ensureFirstClinic()').replace('export async function session','async function session')+'\n'+segment(api,'export async function setDefaultClinic(','export async function saveRecords(').replace('export async function setDefaultClinic','async function setDefaultClinic'),ctx);
  return {ctx,data,commits};
 }
