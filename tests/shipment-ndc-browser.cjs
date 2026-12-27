@@ -17,6 +17,8 @@ const base="http://localhost:18897";
     const asked=[];
     await page.route("**/api/inventory-audit/ndc?*",async r=>{const n=new URL(r.request().url()).searchParams.get("ndc");asked.push(n);const m={"54321087601":A,"54321-876-01":A,"54321-877-01":B}[n];if(m===A&&n===A.ndc)await new Promise(z=>setTimeout(z,700));
       return n==="99999-999-99"?r.fulfill({status:503,json:{error:"FDA lookup unavailable. Enter the label details manually."}}):r.fulfill({json:{matches:m?[m]:[],message:m?"":"No exact package match. Verify label and enter manually."}})});
+    const searched=[];await page.route("**/api/inventory-audit/products?*",async r=>{const q=new URL(r.request().url()).searchParams.get("q");searched.push(q);if(q==="Fict")await new Promise(z=>setTimeout(z,900));
+      const m=/^zzz/i.test(q)?[]:/^phen/i.test(q)?[]:q==="Fict"?[{...A,name:"Stale answer"}]:[A,B,{...A,ndc:"12345-678-90",name:"Fictional stocked"}];return r.fulfill({json:{matches:m,total:m.length&&q==="Fictional"?57:m.length}})});
     await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
     await page.evaluate(cid=>{clinicId=cid;nav("inventory")},id);
     const el=n=>page.locator('#modal-root [name="'+n+'"]'),status=page.locator("#modal-root [data-ndc-status]"),says=t=>page.waitForFunction(t=>document.querySelector("#modal-root [data-ndc-status]")?.textContent.includes(t),t);
@@ -35,6 +37,13 @@ const base="http://localhost:18897";
     // An item already in stock is offered instead of a duplicate, without asking FDA.
     const n2=asked.length;await el("ndc").fill("12345067890");await says("already in your stock list");assert.equal(asked.length,n2);
     await page.getByRole("button",{name:"Receive this item"}).click();assert.equal(await el("item").inputValue(),"fown");
+    // Typing the medication name lists matching packages; choosing one fills in the rest, NDC included.
+    await page.evaluate(()=>{close();stockItemForm()});const picks=page.locator("#modal-root [data-ndcpick]");searched.length=0;await el("name").fill("Fi");await page.waitForTimeout(600);assert.equal(searched.length,0,"too short to search");
+    await el("name").fill("Fict");await page.waitForTimeout(500);await el("name").fill("Fictional");await picks.first().waitFor();await page.waitForTimeout(700);assert.equal(await picks.count(),3,"the slower earlier answer is dropped");await page.getByText("Showing 3 of 57",{exact:false}).waitFor();await shot("add-search");
+    const n3=asked.length;await el("verified").check();await picks.nth(1).click();assert.equal(await picks.count(),0);for(const [k,v] of Object.entries({name:B.name,ndc:B.ndc,strength:B.strength,labeler:B.labeler,packaging:B.packaging,lotSchedule:"IV",unit:""}))assert.equal(await el(k).inputValue(),v,k);assert.equal(await el("verified").isChecked(),false);await page.waitForTimeout(800);assert.equal(asked.length,n3,"not looked up twice");await shot("add-picked");
+    // Picking another package replaces everything; one already in stock is offered instead of a duplicate; no match and compounded products stay manual.
+    await el("name").fill("Fictional p");await picks.first().click();assert.equal(await el("strength").inputValue(),A.strength);await el("name").fill("Fictional s");await picks.nth(2).click();await says("already in your stock list");
+    await el("name").fill("Zzzz");await page.getByText("No match in the FDA list",{exact:false}).waitFor();const n4=searched.length;await el("productType").selectOption("Compounded");await el("name").fill("Fictional compound");await page.waitForTimeout(600);assert.equal(searched.length,n4);assert.equal(await picks.count(),0);await page.evaluate(()=>close());
     // Receive stock starts with nothing chosen; the NDC picks the item, and changing it clears the pick.
     await page.evaluate(()=>{close();stockReceiveForm()});assert.equal(await el("item").inputValue(),"");
     await el("ndcFind").fill("1234567890");await says("Stocked product");assert.equal(await el("item").inputValue(),"fown");await shot("receive");
