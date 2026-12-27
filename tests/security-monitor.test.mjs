@@ -52,16 +52,19 @@ test("daily review finds volume, late activity and repeated blocks, and reports 
   await store.commit([{coll:"securityReports",id:"start",fields:{day:DAY}}]);assert.deepEqual(await runDaily(true,Date.parse("2026-12-29T12:30:00Z")),{waiting:true},"not before 7 Central");assert.deepEqual((await runDaily(true,Date.parse("2026-12-29T14:00:00Z"))).done,[DAY]);
   for(const r of ["charts","late","blocked"])assert.equal((await flags(r)).length,1,r);
   const m=mail().filter(x=>/^Daily/.test(x.subject)),to=e=>m.find(x=>x.to===e);assert.deepEqual(m.map(x=>x.to).sort(),["manager@example.invalid","north@example.invalid","owner@example.invalid","south@example.invalid"]);
-  assert.match(to("north@example.invalid").text,/North Clinic/);assert.equal(/Omar|South/.test(to("north@example.invalid").text),false);assert.match(to("south@example.invalid").text,/Omar Vance/);assert.equal(/Nora/.test(to("south@example.invalid").text),false);
+  assert.match(to("north@example.invalid").text,/North Clinic/);assert.equal(/Omar|South/.test(to("north@example.invalid").text),false);assert.equal(/Omar Vance/.test(to("south@example.invalid").text),false);
+  assert.match(to("owner@example.invalid").text,/Omar Vance/);
+  assert.match(to("owner@example.invalid").text,/Sign-ins:/);
+  for(const address of ["manager@example.invalid","north@example.invalid","south@example.invalid"]){const out=to(address);assert.doesNotMatch(out.text,/Sign-ins:|Failed sign-ins:|Blocked sign-ins:|Access and permission changes:|outside the US|Back-to-back failed|Repeated blocked|Activity outside usual hours|different accounts were tried/);assert.doesNotMatch(out.html,/Sign-ins|Failed sign-ins|Access and permission changes|Back-to-back failed|Repeated blocked/);assert.match(out.text,/Charts opened:/);}assert.equal(/Nora/.test(to("south@example.invalid").text),false);
   for(const x of m)for(const n of ["Private Patient","Lee Fieldstone","Fict Person","pat@example"])assert.equal((x.text+x.html).includes(n),false,n+" must not be emailed");
   assert.deepEqual((await runDaily(true,Date.parse("2026-12-29T15:00:00Z"))).done,[]);assert.equal(mail().length,0,"sent once");
-  await noteSignIn({...omar,authTime:20,recordId:"s9"},DE,Date.parse("2026-12-29T18:00:00Z"));assert.deepEqual(mail().map(x=>x.to).sort(),["owner@example.invalid","south@example.invalid"],"urgent alerts follow the clinic and each person's choice");
+  await noteSignIn({...omar,authTime:20,recordId:"s9"},DE,Date.parse("2026-12-29T18:00:00Z"));assert.deepEqual(mail().map(x=>x.to).sort(),["owner@example.invalid"],"login alerts remain organization-admin only");
 });
 test("clinic view: administrator only, until a subadministrator is approved by name",async()=>{
   for(const me of [sub,nora,{...nora,role:"Clinician"},{kind:"patient",uid:"p",clinic:"c1"}]){await assert.rejects(get(me,"c1"),{status:403});await assert.rejects(get(me),{status:403})}assert.equal(await mayView(sub),false);
   await assert.rejects(save({clinic:"c1",viewers:["s1"]}),{status:400},"a nurse can't be approved");await assert.rejects(save({clinic:"c1",viewers:["s4"]}),{status:400},"another clinic's subadministrator");
   await save({clinic:"c1",viewers:["s2"],rules:{chartLimit:300}});assert.equal(await mayView(sub),true);
-  await noteSignIn({...sub,authTime:1},DE,T);mail();const v=await get(sub,"c1");assert.equal(v.admin,false);assert.equal(v.settings,undefined);assert.equal(v.owner,undefined);assert.ok(v.flags.length);assert.ok(v.flags.every(f=>f.clinics.includes("c1")));assert.equal(v.flags.some(f=>/Dana Marsh \(/.test(f.detail)),false,"items about themselves go to the administrator");assert.ok((await get(owner,"c1")).flags.some(f=>/Dana Marsh \(/.test(f.detail)));
+  await noteSignIn({...sub,authTime:1},DE,T);mail();const v=await get(sub,"c1");assert.equal(v.admin,false);assert.equal(v.settings,undefined);assert.equal(v.owner,undefined);assert.ok(v.flags.length);assert.ok(v.flags.every(f=>f.clinics.includes("c1")));assert.deepEqual(v.signins,[]);assert.ok(v.today.every(([name])=>!/sign-ins|access and permission/i.test(name)));assert.ok(v.week.every(([name])=>!/sign-ins|access and permission/i.test(name)));assert.ok(v.flags.every(f=>/chart|records/i.test(f.title)));assert.equal(v.flags.some(f=>/Dana Marsh \(/.test(f.detail)),false,"items about themselves go to the administrator");assert.ok((await get(owner,"c1")).flags.some(f=>/Dana Marsh \(/.test(f.detail)));
   await assert.rejects(get(sub),{status:403});await assert.rejects(get(sub,"c2"),{status:403});for(const a of ["settings","review","sample"])await assert.rejects(securityApi(sub,"POST",a,null,{clinic:"c1",viewers:["s2"],id:v.flags[0].id,status:"reviewed"}),{status:403});
   await assert.rejects(get({...sub,role:"Nurse"},"c1"),{status:403},"approval ends with the role");await save({clinic:"c1",viewers:[],rules:{}});await assert.rejects(get(sub,"c1"),{status:403});
 });
@@ -70,4 +73,16 @@ test("review notes, setting checks and the foreign block",async()=>{
   for(const b of [{recipients:[{email:"nope"}]},{recipients:[{email:"a@b.co\r\nBcc: x@y.co"}]},{recipients:[{email:"a@b.co",scope:"zz"}]},{recipients:[{email:"a@b.co"},{email:"A@b.co"}]},{rules:{failedLimit:1}},{rules:{hoursStart:20,hoursEnd:8}},{travel:[{staff:"zz",from:DAY,to:DAY}]},{travel:[{staff:"s1",from:DAY,to:"2026-12-01"}]}])await assert.rejects(save(b),{status:400},JSON.stringify(b));
   await assert.rejects(securityApi(owner,"POST","settings",null,{clinic:"all",expected:"old",rules:{}}),{status:409});
   await requireCountry(nora,DE);await save({clinic:"c1",viewers:[],rules:{blockForeign:true}});await assert.rejects(requireCountry(nora,DE),{status:403});await requireCountry(nora,US);await requireCountry(nora,"10.0.0.1");await requireCountry(omar,DE);await requireCountry(owner,DE);
+});
+test("even whole-system email preferences do not give a subadministrator login alerts",async()=>{
+  await store.commit([{coll:"users",id:"u2",fields:{email:"sub@example.invalid",kind:"staff",role:"Subadministrator",clinic:"c1",recordId:"s2",status:"Active"}},{coll:"users",id:"secondary-owner",fields:{email:"secondary@example.invalid",kind:"admin",role:"Administrator",status:"Active"}}]);
+  await save({recipients:[{email:"sub@example.invalid",scope:"all",urgent:true},{email:"secondary@example.invalid",scope:"all",urgent:true}]});
+  mail();
+  const now=Date.parse("2026-12-30T18:00:00Z");
+  await noteSignIn({...sub,email:"sub@example.invalid",authTime:987},JP,now);
+  const messages=mail();
+  assert.deepEqual(messages.map(x=>x.to).sort(),["owner@example.invalid","secondary@example.invalid"]);
+  assert.ok(messages.every(x=>x.subject.includes("Sign-in from outside the US")));
+  await M.flag("fictional-records-alert",{rule:"bulk",level:"urgent",clinics:["c1"],uid:"u1",title:"Clinic records exported",detail:"Fictional export"},now);
+  assert.deepEqual(mail().map(x=>x.to).sort(),["owner@example.invalid","secondary@example.invalid","sub@example.invalid"],"operational alerts are unchanged");
 });

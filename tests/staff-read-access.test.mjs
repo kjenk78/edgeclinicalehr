@@ -66,3 +66,24 @@ test("a handoff can be added at checkout but not rewritten",async()=>{
   const front=me("Front desk","front"),save=async h=>{const q=(await loadDb(front)).patients[0];q.dispenseHandoffs={...q.dispenseHandoffs,...h};await saveRecords(front,{upserts:[{coll:"patients",item:q}]});return (await loadDb(admin)).patients.find(x=>x.id===p.id).dispenseHandoffs};
   assert.equal((await save({d1:{by:"First"}})).d1.by,"First");const h=await save({d1:{by:"Changed"},d2:{by:"Second"}});assert.equal(h.d1.by,"First");assert.equal(h.d2.by,"Second");
 });
+
+test("login and clinic-access audit entries remain stored but are never sent to staff activity logs",async()=>{
+ const clinic=p.clinic,rows=[
+ {id:"auth-1",clinic,kind:"signin",msg:"Identity metadata"},
+ {id:"auth-2",clinic,msg:"Administrator signed in to the clinic from PRIVATE-IP"},
+ {id:"auth-3",clinic,msg:"Sign-in blocked for Fictional User from an unapproved location (PRIVATE-IP)"},
+ {id:"auth-4",clinic,msg:"Clinic accessed: PRIVATE-CLINIC-LOGIN"},
+ {id:"auth-5",clinic,msg:"Two-step sign-in set up by Person"},
+ {id:"auth-6",clinic,msg:"Linked sign-in to another clinic"},
+ {id:"auth-7",clinic,msg:"Clinic access updated"},
+ {id:"operational",clinic,msg:"Provider signed encounter note"},
+ {id:"patient-read",clinic,msg:"Signed encounter note viewed"},
+ {id:"billing",clinic,msg:"Billing worksheet saved"}];
+ await store.commit([rec("staff",{id:"sub",clinic,role:"Subadministrator",access:{status:"Active",reportAccess:{view:["audit"]}}}),...rows.map(r=>rec("audit",r))]);
+ const permitted=await loadDb(admin);assert.ok(rows.every(r=>permitted.audit.some(x=>x.id===r.id)));
+ for(const staff of [me("Subadministrator","sub"),me("Clinician","doctor")]){
+  let db=await loadDb(staff);assert.deepEqual(db.audit.filter(x=>rows.some(r=>r.id===x.id)).map(x=>x.id).sort(),["billing","operational","patient-read"]);
+  assert.doesNotMatch(JSON.stringify(db.audit),/PRIVATE-IP|PRIVATE-CLINIC-LOGIN|Sign-in blocked/);
+ }
+ assert.equal((await store.query("records",[["coll","audit"],["clinic",clinic]])).filter(r=>rows.some(x=>x.id===r.rid)).length,rows.length,"underlying audit records retained");
+});
