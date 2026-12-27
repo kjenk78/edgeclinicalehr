@@ -41,6 +41,7 @@ jobs:
       - run: node tests/vial-preparation-browser.cjs
       - run: node tests/shipment-ndc-browser.cjs
       - run: node tests/report-groups-browser.cjs
+      - run: node tests/mfa-browser.cjs
       - run: node tests/appointment-registration-browser.cjs
       - run: node tests/self-registration-browser.cjs
   clearinghouse-workspace-browser:

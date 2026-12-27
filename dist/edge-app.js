@@ -138,11 +138,14 @@ window.EdgeSync = (() => {
   };
   if (!EdgeAuth.isSignedIn()) { location.replace("/#staff-login"); return; }
   try {
-    const { me, db, telehealthPilot, telehealthClinics, faxClinics, securityView } = await EdgeAuth.api("/api/session");
+    // Two-step sign-in, when it applies, comes before any record is loaded.
+    let opened;
+    for (let i = 0; !opened; i++) try { opened = await EdgeAuth.api("/api/session"); } catch (e) { if (!e.mfa || i > 5) throw e; await EdgeMfa.signIn(e.mfa); }
+    const { me, db, telehealthPilot, telehealthClinics, faxClinics, securityView } = opened;
     window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], securityView: securityView === true, clinics: Array.isArray(me.clinics) ? me.clinics : [] };
   } catch (e) {
     // A clinic chosen earlier is no longer available to this login: fall back to the home clinic.
-    if (e.status === 403 && sessionStorage.getItem("edge-clinic")) { sessionStorage.removeItem("edge-clinic"); location.reload(); return; }
+    if (e.status === 403 && !e.mfa && sessionStorage.getItem("edge-clinic")) { sessionStorage.removeItem("edge-clinic"); location.reload(); return; }
     if (e.status === 401) { EdgeAuth.signOut(); location.replace("/#staff-login"); return; }
     return fail(e.message || "Unable to open your workspace.");
   }

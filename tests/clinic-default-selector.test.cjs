@@ -71,7 +71,7 @@ test('compact table is admin-only, active sites retain actions; subadministrator
  assert.match(workspace,/let cs=orgAdmin\(\)\?db.clinics:\[C\(\)\]/);
 });
 test('fresh authentication clears only workspace selection, token refresh retains selection; handler stores current clinic on switch',()=>{
- assert.match(auth,/function clearWorkspaceSelection\(\) \{ sessionStorage.removeItem\("edge-clinic"\); sessionStorage.removeItem\("edge-view"\); \}/);
+ assert.match(auth,/function clearWorkspaceSelection\(\) \{ sessionStorage.removeItem\(MFA\); sessionStorage.removeItem\("edge-clinic"\); sessionStorage.removeItem\("edge-view"\); \}/);
  assert.match(auth,/clearWorkspaceSelection\(\);\s*write\(\{ idToken: j.idToken/);
  assert.match(auth,/function signOut\(\) \{ sessionStorage.removeItem\(KEY\); clearWorkspaceSelection\(\); \}/);
  assert.match(workspace,/clinicId=t.value;if\(window.EDGE_REAL\?\.me\?\.kind==="admin"\)\{try\{sessionStorage.setItem\("edge-clinic",clinicId\)/);

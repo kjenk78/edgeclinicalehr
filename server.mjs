@@ -35,6 +35,7 @@ import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clearinghouseWorkspaceApi } from "./lib/clearinghouse-workspace-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
+import { mfaCheck, mfaSelfApi, mfaAdminApi } from "./lib/mfa.mjs";
 import { recordDisclosure, recordWorkspaceDisclosure, privacyAuditApi, accessRevision } from "./lib/privacy-audit.mjs";
 
 const pharmacyDirectory=createPharmacyDirectory({mock:isMock});
@@ -59,7 +60,7 @@ if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"><link rel="stylesheet" href="/edge-pharmacy.css"><link rel="stylesheet" href="/edge-rx-defaults.css"></head>') +
-  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-mfa.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace(/(function recentDispenseTable\(\)[\s\S]*?return ds\.length\?'<div class=")table-wrap"/,'$1table-wrap recent-dispense-table"').replace(/<small>'\+esc\(c\.scope==="all"\?"All lots":"Lots with stock"\)\+\(c\.blind\?"[^"]*blind count":""\)\+'<\/small>/,'').replace('btn("Adjust","stockadjust:"+l.id,"note","small")','btn("Add / remove / adjust","stockadjust:"+l.id,"note","small")').replace('btn("Lots","stockdetail:"+i.id,"file","small"))','btn("Lots","stockdetail:"+i.id,"file","small"))+(stockAdjusters()?btn("Adjust inventory","stockdetail:"+i.id,"note","small"):"")').replace('["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],','["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],["inventoryAdjust","Adjust inventory","Add or remove existing lot stock with documented reason"],').replace('else p.add(k)}if(extraReportTypes()','else if(k==="inventoryAdjust")p.add("inventory");else p.add(k)}if(extraReportTypes()').replace('const stockView=()=>stockManagers()||role==="Nurse";','const stockView=()=>stockManagers()||role==="Nurse"||hasGrant("inventoryAdjust");').replace('const stockAdjusters=()=>!sessionBlocked()&&','const stockAdjusters=()=>!sessionBlocked()&&(hasGrant("inventoryAdjust")||').replace('window.EDGE_REAL.me.clinic===clinicId);\nconst canDispense','window.EDGE_REAL.me.clinic===clinicId));\nconst canDispense').replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
 
@@ -94,6 +95,8 @@ const assets = new Map([
   ["/edge-clinic-network.js", {...asset("edge-clinic-network.js",JS),private:true}],
   ["/edge-csmd.js", asset("edge-csmd.js", JS)],
   ["/edge-bulk.js", asset("edge-bulk.js", JS)],
+  ["/edge-mfa.js", asset("edge-mfa.js", JS)],
+  ["/vendor/qrcode.js", { ...asset("vendor/qrcode.js", JS), cache: true }],
   ["/edge-inventory-audit.js", asset("edge-inventory-audit.js", JS)],
   ["/edge-telehealth.js", asset("edge-telehealth.js", JS)],
   ["/health-history.js", asset("health-history.js", JS)],
@@ -210,8 +213,13 @@ async function handleApi(req, path) {
   if (path === "/api/signin-failed" && req.method === "POST") { await quiet(noteFailure(await readBody(req, 1024), address)); return { ok: true }; }
   let me; try { me = await session(req, (clinic, staff) => networkAllows(clinic, address, staff)); } catch (e) { if (opening && e.suspended) await quiet(noteSuspended(e.suspended, address)); throw e; }
   // The monitor never stops someone from working if it has a problem of its own.
-  if (opening) await quiet(noteSignIn(me, address));
+  const needsCode = await mfaCheck(req, me);
+  if (opening && !needsCode) await quiet(noteSignIn(me, address));
   try { await requireNetwork(me, address, opening); await requireCountry(me, address); } catch (e) { if (opening && e.status === 403) await quiet(noteBlocked(me, address, "location")); throw e; }
+  // Two-step sign-in: until the second step passes, only that person's own sign-in step is reachable.
+  if (path.startsWith("/api/mfa/")) return mfaSelfApi(req, me, req.method, path.slice("/api/mfa/".length), req.method === "POST" ? await readBody(req, 2048) : null);
+  if (needsCode) throw needsCode;
+  if (path.startsWith("/api/mfa-admin/")) return mfaAdminApi(me, req.method, path.slice("/api/mfa-admin/".length), new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 4096) : null);
   if (path === "/api/session-status" && req.method === "GET") return {accessRevision:await accessRevision(me)};
   if (path === "/api/privacy-audit" && req.method === "GET") { try { return await privacyAuditApi(me,new URL(req.url,"http://x").searchParams); } catch(e) { if(e.status)throw new HttpError(e.status,e.message);throw e; } }
   if (path.startsWith("/api/security/") && ["GET","POST"].includes(req.method)) return securityApi(me, req.method, path.slice("/api/security/".length), new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 65536) : null, address);
@@ -354,7 +362,7 @@ const server = http.createServer(async (request, response) => {
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 500;
       if (status === 500) console.error("Authenticated API operation failed", e?.name || "Error");
-      return send(status, Buffer.from(JSON.stringify({ error: status === 500 ? "Server error. Please try again." : e.message })), "application/json; charset=utf-8");
+      return send(status, Buffer.from(JSON.stringify({ error: status === 500 ? "Server error. Please try again." : e.message, ...(e.mfa && status !== 500 ? { mfa: e.mfa } : {}) })), "application/json; charset=utf-8");
     }
   }
 
