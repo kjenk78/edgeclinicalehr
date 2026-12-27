@@ -673,11 +673,11 @@
     return PX_NOTE.filter(function (c) { var s = PX.filter(function (q) { return q.system === c[2]; })[0]; return Array.isArray(v[c[0]]) && v[c[0]].indexOf(c[1]) >= 0 && ((x[c[2]] || {}).f || []).some(function (o) { return s.abnormal.indexOf(o) >= 0 && c[3].test(o); }); }).map(function (c) { return [c[0], c[1]]; });
   }
   function pxLines(x) { x = pxClean(x); return PX.filter(function (s) { return x[s.system]; }).map(function (s) { var r = x[s.system]; return s.system.replace(" (if examined)", "") + ": " + r.f.map(function (o) { return /^(CVA|S1)/.test(o) ? o : o.charAt(0).toLowerCase() + o.slice(1); }).concat(r.o ? [r.o] : []).join("; "); }); }
-  // The weight management follow-up keeps its own text box for details, and the wound map button that was on the Skin row.
+  // The weight management follow-up keeps its own text box for details. The wound map opens from Skin in the window.
   function pxHtml(v, wm) {
-    var lines = pxLines(v.peX), n = lines.length, more = wm ? "" : clean(v.peD), wound = wm && !(v.pSkin || []).length && !clean(v.pSkin_x) && typeof window !== "undefined" && typeof window.PN_SKIN_EXTRA === "function" ? window.PN_SKIN_EXTRA() : "";
-    return '<div class="psy-row px-row"><span class="psy-lab">' + (wm ? "Additional findings" : "Full physical exam") + '</span><div class="psy-opts"><button type="button" class="wm-chip" data-px-open="full" title="Every body system, with normal and abnormal findings">Full physical exam' + (n ? " (" + n + ")" : "") + '\u2026</button>' + (Array.isArray(v.pe) && v.pe.indexOf("Abnormal findings") >= 0 ? '<button type="button" class="wm-chip" data-px-open="abnormal">Choose abnormal findings\u2026</button>' : "") + wound +
-      (n || more ? '<ul class="px-sum">' + lines.concat(more ? ["Additional details: " + more] : []).map(function (l) { var i = l.indexOf(":"); return "<li><strong>" + esc(l.slice(0, i + 1)) + "</strong>" + esc(l.slice(i + 1)) + "</li>"; }).join("") + "</ul>" : "") + "</div></div>";
+    var lines = pxLines(v.peX), n = lines.length, more = wm ? "" : clean(v.peD), marks = typeof window !== "undefined" && typeof window.PN_WOUNDS === "function" ? window.PN_WOUNDS() : 0;
+    return '<div class="psy-row px-row"><span class="psy-lab">' + (wm ? "Additional findings" : "Full physical exam") + '</span><div class="psy-opts"><button type="button" class="wm-chip" data-px-open="full" title="Every body system, with normal and abnormal findings">Full physical exam' + (n ? " (" + n + ")" : "") + '\u2026</button>' + (Array.isArray(v.pe) && v.pe.indexOf("Abnormal findings") >= 0 ? '<button type="button" class="wm-chip" data-px-open="abnormal">Choose abnormal findings\u2026</button>' : "") +
+      (n || more || marks ? '<ul class="px-sum">' + lines.concat(marks ? ["Wound / lesion map: " + marks + " marked"] : [], more ? ["Additional details: " + more] : []).map(function (l) { var i = l.indexOf(":"); return "<li><strong>" + esc(l.slice(0, i + 1)) + "</strong>" + esc(l.slice(i + 1)) + "</li>"; }).join("") + "</ul>" : "") + "</div></div>";
   }
 
   // ---------- Rendering (inside the encounter composer form) ----------

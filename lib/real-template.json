@@ -235,6 +235,6 @@
     "stockCounts",
     "payers",
     "billingProfiles",
-    "nurseNotes"
+    "nurseNotes", "commNotes", "chartFlags"
   ]
 }
