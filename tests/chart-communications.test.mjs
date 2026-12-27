@@ -26,6 +26,12 @@ test("anyone can clear a flag; the record of who stays, and it can't be reopened
   await put(me(1), "chartFlags", { ...(await got("chartFlags", "cf0")), text: "reworded", cleared: { by: "Forged" } }); let f = await got("chartFlags", "cf0"); assert.equal(f.text, "Hard of hearing"); assert.equal(f.cleared.by, "Billing Person");
   await put(me(2), "chartFlags", { ...f, cleared: undefined }); assert.ok((await got("chartFlags", "cf0")).cleared);
 });
+test("notes by non-providers wait for a provider's review", async () => {
+  assert.deepEqual(await Promise.all(roles.map(async (r, i) => (await got("commNotes", "cn" + i)).needsReview)), [true, true, true, false, true, true, false]); assert.equal((await got("commNotes", "cna")).needsReview, false);
+  let n = await got("commNotes", "cn1"); await put(me(2), "commNotes", { ...n, reviewed: { by: "Forged" } }); assert.equal((await got("commNotes", "cn1")).reviewed, undefined, "a nurse can't review");
+  await put(me(3), "commNotes", { ...n, reviewed: { by: "Forged" } }); n = await got("commNotes", "cn1"); assert.equal(n.reviewed.by, "Clinician Person");
+  await put(me(0), "commNotes", { ...n, addenda: [...n.addenda, { id: "late", text: "Called again" }] }); assert.equal((await got("commNotes", "cn1")).reviewed, null, "new information asks for another look");
+});
 test("other clinics, patients and bad entries are refused", async () => {
   await assert.rejects(put(me(0), "commNotes", comm("x1", { patient: "p2" })), e => e.status === 404); await assert.rejects(put(me(0), "commNotes", comm("x2", { clinic: "c2", patient: "p2" })), e => e.status === 403);
   await assert.rejects(put(me(0), "commNotes", comm("x3", { details: " " })), e => e.status === 400); await assert.rejects(put(me(0), "commNotes", comm("x4", { contact: "Bogus" })), e => e.status === 400); await assert.rejects(put(me(0), "chartFlags", flag("x5", { text: "" })), e => e.status === 400);
