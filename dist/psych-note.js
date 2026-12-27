@@ -144,7 +144,7 @@
       ["c", "peResp", "Respiratory", L("Normal effort|Labored|No visible distress|Not assessed")],
       ["c", "peNeuro", "Neurological", L("No focal deficits on exam|Tremor|Rigidity|Bradykinesia|Abnormal movements|Gait disturbance|Focal deficit|Not assessed")],
       ["c", "peLim", "Exam limitations", L("Telehealth|Declined|Not indicated|Other")],
-      ["t", "peD", "Additional physical findings"]] },
+      ["px", "peX", "Examination by system"], ["t", "peD", "Additional physical findings", "window"]] },
     { id: "scr", part: "O", h: "Screening instruments", items: [["sc", "screens", "Screening instruments"]] },
     { id: "lab", part: "O", h: "Laboratory review", items: [
       ["c", "labs", "Results", L("No new results|Prior results reviewed|New results reviewed|Abnormal results discussed|Monitoring indicated")],
@@ -279,8 +279,8 @@
       ["r", "judg", "Judgment", L("Good|Fair|Limited|Poor|Not assessed")],
       ["a", "mseD", "MSE narrative and examination limitations"]] },
     { id: "pe", part: "O", h: "Focused physical findings", items: [
-      ["c", "pe", "Physical findings", L("No acute distress observed|Respiratory effort normal|Abnormal findings|Not assessed")],
-      ["t", "peD", "Specific examination findings"]] },
+      ["c", "pe", "Physical findings", L("No acute distress observed|Alert and responsive|Well nourished and hydrated|Respiratory effort normal|Lungs clear|Regular heart rate and rhythm|Pupils equal and reactive|Gait steady|Strength grossly normal|Muscle tone normal|No tremor|No abnormal movements|No focal neurological deficit|Skin warm, dry, no visible rash|No visible injuries or self-harm marks|No swelling in legs or feet|Abnormal findings|Not assessed")],
+      ["px", "peX", "Examination by system"], ["t", "peD", "Specific examination findings", "window"]] },
     { id: "scr", part: "O", h: "Screening instruments", items: [["sc", "screens", "Screening instruments"]] },
     { id: "res", part: "O", h: "Monitoring results", items: [
       ["c", "resSt", "Results", L("Results reviewed|Pending|Abnormal results addressed|No new results|Not assessed")],
@@ -597,6 +597,89 @@
     return v;
   }
 
+  // ---------- Full physical exam by system (psychiatric notes; opened in a window) ----------
+  // [system, normal findings, abnormal findings]. "abnormal>normal;normal" lists the normals it contradicts.
+  var PX = [
+    ["General", "Alert and in no acute distress|Well-appearing|Well-nourished|Well-hydrated", "Appears uncomfortable>Alert and in no acute distress|Acute distress>Alert and in no acute distress;Well-appearing|Ill-appearing>Well-appearing|Underweight or cachectic>Well-nourished|Obese body habitus|Dehydrated>Well-hydrated|Drowsy or sedated>Alert and in no acute distress|Appears intoxicated>Alert and in no acute distress;Well-appearing|Diaphoretic|Pale|Fatigued appearance"],
+    ["Head / eyes", "Normocephalic, atraumatic|Pupils equal, round and reactive to light|Extraocular movements intact|Conjunctiva clear|Sclera anicteric", "Signs of head trauma>Normocephalic, atraumatic|Pupils dilated>Pupils equal, round and reactive to light|Pupils constricted>Pupils equal, round and reactive to light|Unequal pupils>Pupils equal, round and reactive to light|Nystagmus>Extraocular movements intact|Conjunctival injection>Conjunctiva clear|Scleral icterus>Sclera anicteric|Eyelid swelling|Exophthalmos"],
+    ["Ears / nose / throat", "Tympanic membranes clear bilaterally|Nasal mucosa normal|Oropharynx clear|Moist mucous membranes|Dentition normal", "Tympanic membrane erythema or bulging>Tympanic membranes clear bilaterally|Cerumen impaction|Nasal congestion>Nasal mucosa normal|Nasal septal damage>Nasal mucosa normal|Pharyngeal erythema>Oropharynx clear|Tonsillar enlargement or exudate>Oropharynx clear|Dry mucous membranes>Moist mucous membranes|Poor dentition>Dentition normal|Dental enamel erosion>Dentition normal|Parotid swelling|Sinus tenderness"],
+    ["Neck", "Supple|Trachea midline|Thyroid normal size, no nodules|No cervical lymphadenopathy", "Reduced range of motion or stiffness>Supple|Neck tenderness|Tracheal deviation>Trachea midline|Thyromegaly>Thyroid normal size, no nodules|Thyroid nodule>Thyroid normal size, no nodules|Cervical lymphadenopathy>No cervical lymphadenopathy|Jugular venous distention"],
+    ["Cardiovascular", "Regular rate and rhythm|S1 and S2 normal|No murmurs, rubs or gallops|Capillary refill under 2 seconds", "Tachycardia>Regular rate and rhythm|Bradycardia>Regular rate and rhythm|Irregular rhythm>Regular rate and rhythm|Murmur>No murmurs, rubs or gallops|Rub>No murmurs, rubs or gallops|Gallop>No murmurs, rubs or gallops|Delayed capillary refill>Capillary refill under 2 seconds|Carotid bruit"],
+    ["Respiratory", "Normal respiratory effort|Speaking in full sentences|Lungs clear to auscultation|No wheezes, rales or rhonchi", "Increased work of breathing>Normal respiratory effort|Accessory muscle use>Normal respiratory effort|Tachypnea>Normal respiratory effort|Shallow or slowed breathing>Normal respiratory effort|Wheezes>Lungs clear to auscultation;No wheezes, rales or rhonchi|Crackles>Lungs clear to auscultation;No wheezes, rales or rhonchi|Rhonchi>Lungs clear to auscultation;No wheezes, rales or rhonchi|Diminished breath sounds>Lungs clear to auscultation|Cough observed"],
+    ["Abdomen", "Soft|Nontender|Nondistended|Normal bowel sounds|No hepatosplenomegaly|No guarding or rebound", "Tenderness>Nontender|Distention>Nondistended|Hypoactive bowel sounds>Normal bowel sounds|Hyperactive bowel sounds>Normal bowel sounds|Hepatomegaly>No hepatosplenomegaly|Splenomegaly>No hepatosplenomegaly|Guarding>No guarding or rebound;Soft|Rebound tenderness>No guarding or rebound;Nontender|Mass palpated|CVA tenderness|Hernia|Central adiposity"],
+    ["Extremities", "No peripheral edema|Peripheral pulses palpable|No cyanosis or clubbing|No calf tenderness", "Trace edema>No peripheral edema|1+ pitting edema>No peripheral edema|2+ pitting edema>No peripheral edema|3+ pitting edema>No peripheral edema|Diminished pulses|Cyanosis>No cyanosis or clubbing|Clubbing>No cyanosis or clubbing|Calf tenderness>No calf tenderness|Varicose veins"],
+    ["Musculoskeletal", "Range of motion intact|Normal muscle bulk|Strength 5/5 in all extremities|No joint swelling or deformity", "Reduced range of motion>Range of motion intact|Muscle wasting>Normal muscle bulk|Decreased strength>Strength 5/5 in all extremities|Joint tenderness|Joint swelling>No joint swelling or deformity|Joint deformity>No joint swelling or deformity|Spinal tenderness|Paraspinal muscle spasm|Crepitus"],
+    ["Skin", "Warm, dry and intact|No rashes or lesions|No visible injuries or self-harm marks|Injection sites clear", "Rash>No rashes or lesions|Lesion>No rashes or lesions|Recent self-inflicted injury>No visible injuries or self-harm marks;Warm, dry and intact|Healed self-harm scars>No visible injuries or self-harm marks|Needle marks|Bruising>No visible injuries or self-harm marks|Excoriations or skin picking>Warm, dry and intact|Hair loss or hair pulling|Open wound>Warm, dry and intact|Injection-site reaction>Injection sites clear|Erythema|Jaundice|Pallor|Acanthosis nigricans"],
+    ["Neurologic", "Alert|Oriented to person, place and time|No focal deficit on exam|Cranial nerves II to XII grossly intact|Sensation intact|Reflexes symmetric|Coordination normal|Gait steady|Speech clear", "Decreased level of alertness>Alert|Disoriented>Oriented to person, place and time|Focal weakness>No focal deficit on exam|Cranial nerve deficit>No focal deficit on exam;Cranial nerves II to XII grossly intact|Decreased sensation>Sensation intact;No focal deficit on exam|Asymmetric reflexes>Reflexes symmetric|Hyperreflexia|Clonus|Poor coordination>Coordination normal|Unsteady gait>Gait steady|Slurred speech>Speech clear"],
+    ["Movement / medication effects", "No tremor|Muscle tone normal|No abnormal involuntary movements|No restlessness observed", "Resting tremor>No tremor|Fine postural tremor>No tremor|Coarse tremor>No tremor|Cogwheel rigidity>Muscle tone normal|Lead-pipe rigidity>Muscle tone normal|Slowed movements (bradykinesia)|Shuffling gait|Restlessness (akathisia)>No restlessness observed|Face or tongue movements (possible tardive dyskinesia)>No abnormal involuntary movements|Limb or trunk involuntary movements>No abnormal involuntary movements|Dystonia>Muscle tone normal;No abnormal involuntary movements|Tics>No abnormal involuntary movements|Catatonic posturing"],
+    ["Lymphatic", "No lymphadenopathy", "Cervical lymphadenopathy>No lymphadenopathy|Supraclavicular lymphadenopathy>No lymphadenopathy|Axillary lymphadenopathy>No lymphadenopathy|Inguinal lymphadenopathy>No lymphadenopathy|Tender lymph nodes"],
+    ["Breast (if examined)", "Chaperone present|Symmetric, no masses", "Mass palpated>Symmetric, no masses|Nipple discharge|Breast enlargement (gynecomastia)|Skin changes"],
+    ["Genitourinary (if examined)", "Chaperone present|Normal external genitalia", "Lesion>Normal external genitalia|Discharge|Hernia"]
+  ].map(function (s) {
+    var rules = {}, abnormal = L(s[2]).map(function (a) { var p = a.split(">"); rules[p[0]] = p[1] ? p[1].split(";") : []; return p[0]; });
+    return { system: s[0], normal: L(s[1]), abnormal: abnormal, rules: rules };
+  });
+  // Broad normal choices on the note itself that an abnormal finding in the window contradicts.
+  var PX_NOTE = [
+    ["pe", "No acute distress observed", "General", /distress|uncomfortable|intoxicated/i], ["pe", "Alert and responsive", "General", /drowsy/i], ["pe", "Alert and responsive", "Neurologic", /alertness/i], ["pe", "Well nourished and hydrated", "General", /underweight|dehydrated/i],
+    ["pe", "Respiratory effort normal", "Respiratory", /work of breathing|accessory|tachypnea|slowed/i], ["pe", "Lungs clear", "Respiratory", /wheezes|crackles|rhonchi|diminished/i],
+    ["pe", "Regular heart rate and rhythm", "Cardiovascular", /cardia|irregular/i], ["pe", "Pupils equal and reactive", "Head / eyes", /pupils/i],
+    ["pe", "Skin warm, dry, no visible rash", "Skin", /rash|wound|excoriation|recent self/i], ["pe", "No visible injuries or self-harm marks", "Skin", /self|bruis|wound/i], ["pe", "No swelling in legs or feet", "Extremities", /edema/i],
+    ["pe", "Gait steady", "Neurologic", /gait/i], ["pe", "Gait steady", "Movement / medication effects", /gait/i], ["pe", "No focal neurological deficit", "Neurologic", /focal|nerve|sensation|asymmetric|coordination/i], ["pe", "Strength grossly normal", "Musculoskeletal", /strength/i], ["pe", "Strength grossly normal", "Neurologic", /weakness/i],
+    ["pe", "No tremor", "Movement / medication effects", /tremor/i], ["pe", "Muscle tone normal", "Movement / medication effects", /rigidity|dystonia/i], ["pe", "No abnormal movements", "Movement / medication effects", /./],
+    ["peGen", "No acute distress", "General", /distress|uncomfortable|intoxicated/i], ["peGen", "Well appearing", "General", /ill-|intoxicated|distress/i], ["peCv", "Regular rate/rhythm", "Cardiovascular", /cardia|irregular/i],
+    ["peResp", "Normal effort", "Respiratory", /work of breathing|accessory|tachypnea|slowed/i], ["peResp", "No visible distress", "Respiratory", /work of breathing|accessory/i], ["peNeuro", "No focal deficits on exam", "Neurologic", /focal|nerve|sensation|asymmetric|coordination/i],
+    ["pGen", "No acute distress", "General", /distress|uncomfortable|intoxicated/i], ["pGen", "Well appearing", "General", /ill-|intoxicated|distress/i], ["pGen", "Alert", "General", /drowsy/i], ["pGen", "Alert", "Neurologic", /alertness/i],
+    ["pCv", "Regular rhythm", "Cardiovascular", /irregular/i], ["pCv", "Normal S1/S2", "Cardiovascular", /murmur|gallop/i], ["pResp", "Normal effort", "Respiratory", /work of breathing|accessory|tachypnea|slowed/i], ["pResp", "Clear to auscultation", "Respiratory", /wheezes|crackles|rhonchi|diminished/i],
+    ["pAbd", "Soft", "Abdomen", /^guarding/i], ["pAbd", "Nontender", "Abdomen", /^(tenderness|rebound)/i], ["pAbd", "Nondistended", "Abdomen", /distention/i], ["pExt", "No edema", "Extremities", /edema/i],
+    ["pExt", "Normal gait", "Neurologic", /gait/i], ["pExt", "Normal gait", "Movement / medication effects", /gait/i], ["pNeuro", "No focal deficits on exam", "Neurologic", /focal|nerve|sensation|asymmetric|coordination/i], ["pNeuro", "Alert/oriented", "Neurologic", /alertness|disoriented/i]
+  ];
+  // The reverse: an abnormal choice on the note beside a normal finding in the window. Shown before signing.
+  var PX_REVERSE = [
+    ["peCv", /cardia|Irregular/, "Cardiovascular", "Regular rate and rhythm"], ["pCv", /Irregular/, "Cardiovascular", "Regular rate and rhythm"], ["pCv", /Murmur/, "Cardiovascular", "No murmurs, rubs or gallops"], ["peResp", /Labored/, "Respiratory", "Normal respiratory effort"], ["pResp", /Wheez|Crack/, "Respiratory", "Lungs clear to auscultation"],
+    ["pResp", /Wheez|Crack/, "Respiratory", "No wheezes, rales or rhonchi"], ["pAbd", /Tenderness/, "Abdomen", "Nontender"], ["pExt", /^Edema/, "Extremities", "No peripheral edema"], ["pExt", /Reduced ROM/, "Musculoskeletal", "Range of motion intact"], ["peGen", /Distressed/, "General", "Alert and in no acute distress"], ["peGen", /Ill/, "General", "Well-appearing"], ["pGen", /Ill/, "General", "Well-appearing"],
+    ["peNeuro", /Tremor/, "Movement / medication effects", "No tremor"], ["peNeuro", /Rigidity/, "Movement / medication effects", "Muscle tone normal"], ["peNeuro", /Abnormal movements/, "Movement / medication effects", "No abnormal involuntary movements"], ["peNeuro", /Gait/, "Neurologic", "Gait steady"], ["peNeuro", /Focal/, "Neurologic", "No focal deficit on exam"],
+    ["pNeuro", /Weakness/, "Musculoskeletal", "Strength 5/5 in all extremities"], ["pNeuro", /Weakness|Sensory/, "Neurologic", "No focal deficit on exam"], ["pNeuro", /Sensory/, "Neurologic", "Sensation intact"]
+  ];
+  function pxMismatch(v) { var x = pxClean(v && v.peX), out = []; PX_REVERSE.forEach(function (c) { (Array.isArray(v && v[c[0]]) ? v[c[0]] : []).forEach(function (o) { if (c[1].test(o) && ((x[c[2]] || {}).f || []).indexOf(c[3]) >= 0) out.push("\u201c" + o + "\u201d is selected on the note, but the full physical exam says \u201c" + c[3] + "\u201d."); }); }); return out; }
+  function pxClean(x) {
+    var out = {}; x = x && typeof x === "object" ? x : {};
+    PX.forEach(function (s) {
+      var r = x[s.system] || {}, all = s.normal.concat(s.abnormal), f = all.filter(function (o) { return Array.isArray(r.f) && r.f.indexOf(o) >= 0; }), o = clean(r.o).slice(0, 500);
+      if (f.length || o) out[s.system] = o ? { f: f, o: o } : { f: f };
+    });
+    return out;
+  }
+  // Turning a finding on turns off what it contradicts in the same system.
+  function pxToggle(x, system, finding, on) {
+    var s = PX.filter(function (q) { return q.system === system; })[0]; if (!s) return x;
+    var r = x[system] = x[system] || { f: [] }, f = (r.f || []).filter(function (o) { return o !== finding; });
+    if (on) {
+      f = f.filter(function (o) { return (s.rules[finding] || []).indexOf(o) < 0 && (s.rules[o] || []).indexOf(finding) < 0; });
+      if (/edema$/.test(finding) && s.abnormal.indexOf(finding) >= 0) f = f.filter(function (o) { return !/edema$/.test(o); });
+      f.push(finding);
+    }
+    r.f = f; return x;
+  }
+  // "Normal (examined)" adds the normals that don't contradict an abnormal already chosen.
+  function pxNormal(x, system) {
+    var s = PX.filter(function (q) { return q.system === system; })[0], r = x[system] = x[system] || { f: [] }, bad = (r.f || []).filter(function (o) { return s.abnormal.indexOf(o) >= 0; });
+    var blocked = [].concat.apply([], bad.map(function (o) { return s.rules[o] || []; }));
+    r.f = s.normal.filter(function (o) { return o !== "Chaperone present" && blocked.indexOf(o) < 0; }).concat((r.f || []).indexOf("Chaperone present") >= 0 ? ["Chaperone present"] : [], bad); return x;
+  }
+  function pxAbnormal(x) { x = pxClean(x); return PX.reduce(function (n, s) { return n + ((x[s.system] || {}).f || []).filter(function (o) { return s.abnormal.indexOf(o) >= 0; }).length; }, 0); }
+  function pxConflicts(v) {
+    var x = pxClean(v && v.peX);
+    return PX_NOTE.filter(function (c) { var s = PX.filter(function (q) { return q.system === c[2]; })[0]; return Array.isArray(v[c[0]]) && v[c[0]].indexOf(c[1]) >= 0 && ((x[c[2]] || {}).f || []).some(function (o) { return s.abnormal.indexOf(o) >= 0 && c[3].test(o); }); }).map(function (c) { return [c[0], c[1]]; });
+  }
+  function pxLines(x) { x = pxClean(x); return PX.filter(function (s) { return x[s.system]; }).map(function (s) { var r = x[s.system]; return s.system.replace(" (if examined)", "") + ": " + r.f.map(function (o) { return /^(CVA|S1)/.test(o) ? o : o.charAt(0).toLowerCase() + o.slice(1); }).concat(r.o ? [r.o] : []).join("; "); }); }
+  // The weight management follow-up keeps its own text box for details, and the wound map button that was on the Skin row.
+  function pxHtml(v, wm) {
+    var lines = pxLines(v.peX), n = lines.length, more = wm ? "" : clean(v.peD), wound = wm && !(v.pSkin || []).length && !clean(v.pSkin_x) && typeof window !== "undefined" && typeof window.PN_SKIN_EXTRA === "function" ? window.PN_SKIN_EXTRA() : "";
+    return '<div class="psy-row px-row"><span class="psy-lab">' + (wm ? "Additional findings" : "Full physical exam") + '</span><div class="psy-opts"><button type="button" class="wm-chip" data-px-open="full" title="Every body system, with normal and abnormal findings">Full physical exam' + (n ? " (" + n + ")" : "") + '\u2026</button>' + (Array.isArray(v.pe) && v.pe.indexOf("Abnormal findings") >= 0 ? '<button type="button" class="wm-chip" data-px-open="abnormal">Choose abnormal findings\u2026</button>' : "") + wound +
+      (n || more ? '<ul class="px-sum">' + lines.concat(more ? ["Additional details: " + more] : []).map(function (l) { var i = l.indexOf(":"); return "<li><strong>" + esc(l.slice(0, i + 1)) + "</strong>" + esc(l.slice(i + 1)) + "</li>"; }).join("") + "</ul>" : "") + "</div></div>";
+  }
+
   // ---------- Rendering (inside the encounter composer form) ----------
   // Orientation detail for "Alert/oriented" (person, place, time, situation). Stored as <key>_ao.
   var AO = ["Person", "Place", "Time", "Situation"];
@@ -631,6 +714,9 @@
     var t = it[0], k = it[1], label = it[2], val = v[k];
     if (t === "n") return '<p class="psy-hint">' + esc(it[1]) + '</p>';
     if (t === "wmros") return wmRosHtml(val,label==="Focused review of systems");
+    if (t === "px") return pxHtml(v, it[3] === "wm");
+    if (it[4] === "if-used" && !(Array.isArray(val) && val.length) && !clean(v[k + "_x"])) return "";
+    if (t === "t" && it[3] === "window") return '<input type="hidden" name="psy_' + k + '" value="' + esc(val || "") + '">';
     if (t === "t") return '<label class="psy-line"><span>' + esc(label) + '</span><input name="psy_' + k + '" value="' + esc(val || "") + '" maxlength="600"></label>';
     if (t === "a") return '<label class="psy-line psy-area"><span>' + esc(label) + '</span><textarea name="psy_' + k + '" rows="2" maxlength="3000">' + esc(val || "") + '</textarea></label>';
     if (t === "c" || t === "r") {
@@ -735,6 +821,7 @@
     if (t === "r" && k === "idConf") { var iv = Array.isArray(x) ? x[0] : x; if (iv === "Yes") return "Identity confirmed: Yes" + idText(v, k); if (iv === "No") return "Identity confirmed: No" + (clean(v[k + "_no"]) ? " \u2014 reason: " + clean(v[k + "_no"]) : " \u2014 reason not documented"); return ""; }
     if (t === "r") { var rv = [clean(x), other].filter(Boolean).join(", "); return rv ? label + ": " + rv : ""; }
     if (t === "t" || t === "a") return clean(x) ? label + ": " + clean(x) : "";
+    if (t === "px") { var px = pxLines(x); return px.length ? label + ":\n" + px.map(function (l) { return "- " + l + "."; }).join("\n") : ""; }
     if (t === "wmros") return weightRosText(x,label==="Focused review of systems");
     if (t === "g") {
       if (k === "ros" && v && !v.rosPainRow) { rosMig(v, k); x = v[k]; }
@@ -1299,6 +1386,12 @@
     return base.map(function (sec) {
       if (["hpi","int"].includes(sec.id)) return Object.assign({},sec,{h:"History of Present Illness",items:[]});
       if (sec.id==="ros") {var heading=focused?"Focused review of systems":"Review of systems";return Object.assign({},sec,{h:heading,items:[["wmros","wmRos",heading]]});}
+      // The follow-up leaves out HEENT/neck and Skin; the full physical exam window covers them. A draft that
+      // already has findings in either row keeps showing it.
+      if (focused && sec.id === "pe") return Object.assign({}, sec, {items: sec.items.reduce(function (out, it) {
+        if (it[1] === "peD") out.push(["px", "peX", "Examination by system", "wm"]);
+        out.push(["pHeent", "pSkin"].indexOf(it[1]) >= 0 ? it.concat("if-used") : it); return out;
+      }, [])});
       if (sec.id !== "enc") return sec;
       return Object.assign({}, sec, {items: sec.items.map(function (it) {
         return it[1] === "visit" ? ["c", "visit", "Visit type", choices, "preserve-legacy"] : it;
@@ -1320,9 +1413,10 @@
     ".psy-opts{display:flex;flex-wrap:wrap;gap:5px}.psy-opt{display:inline-flex}.psy-opt input{position:absolute;opacity:0;pointer-events:none}.psy-opt span{border:1px solid #c9d6dd;border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;background:#fff;user-select:none}.psy-opt input:checked+span{background:#0f5f73;border-color:#0f5f73;color:#fff}.psy-opt input:focus-visible+span{outline:2px solid #2d8fb0;outline-offset:1px}.psy-other{flex:1 1 220px;min-width:180px;border:1px dashed #c9d6dd;border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;background:#fff}.psy-other:focus{border-style:solid;outline:none;border-color:#2d8fb0}" +
     ".psy-line{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:center}.psy-line span{font-size:13px;font-weight:600;color:#33454f}.psy-line input,.psy-line textarea,.psy-grid input,.psy-grid select{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:6px 8px;font:inherit;font-size:13px;background:#fff}.psy-area{align-items:start}" +
     ".psy-grid-wrap{overflow-x:auto}.psy-grid{border-collapse:collapse;width:100%;margin-top:4px;font-size:13px}.psy-grid th,.psy-grid td{border:1px solid #dde5ea;padding:3px 5px;text-align:left}.psy-grid thead th{background:#eef3f6;font-weight:600}.psy-grid tbody th{font-weight:500;white-space:nowrap;background:#f6f9fa}.psy-hint{margin:0;font-size:12.5px;color:#5c6f79}" +
+    ".px-sum{flex-basis:100%;margin:6px 0 0;padding-left:18px;font-size:13px}.px-sum li{margin:2px 0}.modal:has(#pxRoot) .modal-foot{position:sticky;bottom:0;background:#fff;z-index:2}.px-head{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}.px-head p{margin:0;flex:1 1 320px}.px-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}.px-sys{border:1px solid #d6e0e6;border-radius:10px;padding:10px 12px;display:grid;gap:7px;align-content:start}.px-has{border-color:#d9a08f;background:#fffaf8}.px-title{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.px-title h3{margin:0;font-size:14.5px}.px-title small{color:#576973}.px-title .btn{margin-left:auto}.px-lab{font-size:12px;font-weight:600;color:#576973}.px-chips{display:flex;flex-wrap:wrap;gap:5px}.px-abn input:checked+span{background:#a4452c;border-color:#a4452c}@media(max-width:760px){.px-grid{grid-template-columns:1fr}}" +
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}" +
     ".wm-ros{display:grid;gap:8px}.wm-ros-system{border:1px solid #d7e1e7;border-radius:8px;background:#fff;overflow:hidden}.wm-ros-system>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 12px;font-weight:650;list-style:none}.wm-ros-system>summary::-webkit-details-marker{display:none}.wm-ros-system>summary::before{content:'▶';font-size:11px;color:#5c6f79}.wm-ros-system[open]>summary::before{transform:rotate(90deg)}.wm-ros-system>summary small{margin-left:auto;color:#526976;font-weight:500;text-align:right}.wm-ros-body{display:grid;gap:7px;padding:9px 12px 13px;border-top:1px solid #e4ebee}.wm-ros-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 3px}.wm-ros-row{display:grid;grid-template-columns:minmax(110px,1fr) auto;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid #edf2f5;font-size:13px}.wm-ros-choice{display:inline-flex;flex-wrap:wrap;gap:3px}.wm-ros-choice label{display:inline-flex;position:relative;cursor:pointer}.wm-ros-choice input{position:absolute;opacity:0;width:1px;height:1px}.wm-ros-choice span{border:1px solid #c9d6dd;border-radius:6px;background:#fff;padding:5px 9px;white-space:nowrap;font-size:12px}.wm-ros-choice input:checked+span{border-color:#9aabb5;background:#edf2f5;color:#33454f}.wm-ros-choice input[value=denied]:checked+span{border-color:#2c7969;background:#e5f4ed;color:#185d4d;font-weight:700}.wm-ros-choice input[value=endorsed]:checked+span{border-color:#b7791f;background:#fff3d8;color:#825712;font-weight:700}.wm-ros-choice input:focus-visible+span{outline:2px solid #1678a0;outline-offset:2px}.wm-ros-other{display:grid;gap:5px;font-size:13px;font-weight:600;margin-top:5px}.wm-ros-other textarea{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:7px 9px;font:inherit;font-weight:400;resize:vertical;background:#fff}@media(max-width:640px){.wm-ros-row{grid-template-columns:1fr;gap:5px}.wm-ros-choice span{padding:5px 7px}}";
 
-  var PN = { labInterpretationOptions:labInterpretationOptions, TEMPLATES: TEMPLATES, render: render, renderItems: renderItems, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
+  var PN = { PX: PX, pxClean: pxClean, pxToggle: pxToggle, pxNormal: pxNormal, pxAbnormal: pxAbnormal, pxConflicts: pxConflicts, pxMismatch: pxMismatch, labInterpretationOptions:labInterpretationOptions, TEMPLATES: TEMPLATES, render: render, renderItems: renderItems, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
   if (typeof module !== "undefined" && module.exports) module.exports = PN; else root.PN = PN;
 })(typeof self !== "undefined" ? self : this);
