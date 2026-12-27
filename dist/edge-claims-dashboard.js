@@ -39,14 +39,14 @@ function edgeOpenClearinghouse(clinic){
   const vendor=r.config.vendor;
   const check=r.checklist, payerName=id=>r.payers.find(p=>p.id===id)?.name||"Inactive payer";
   const worksheets=(window.db_ref?.().claims||[]).filter(x=>x.clinic===clinic&&x.status==="Ready"&&x.ins!=="Self pay");
-  content.innerHTML='<section class="settings-card" style="margin-bottom:16px"><h3>'+esc(r.clinicName||clinic)+' · '+esc(vendor==="inovalon"?"Inovalon":vendor==="availity"?"Availity":"No clearinghouse selected")+'</h3><p><strong>Test preparation only</strong> · Live connection unavailable</p>'+
+  content.innerHTML='<section class="settings-card" style="margin-bottom:16px"><h3>'+esc(r.clinicName||clinic)+' · '+esc(({availity:"Availity",inovalon:"Inovalon",claimmd:"Claim.MD"})[vendor]||"No clearinghouse selected")+'</h3><p><strong>Test preparation only</strong> · Live connection unavailable</p>'+
     (!vendor?'<p>Choose a clearinghouse in Billing connection setup.</p>':'')+
     '<button type="button" class="btn soft" data-action-local="preference">Billing connection setup</button>'+
     (vendor&&r.canConfigure?'<form data-form-local="onboarding" '+grid+'>'+label("Planned transport",select("transport",r.transports.map(x=>[x,x==="api"?"API":x==="sftp"?"SFTP":x==="batch"?"Batch files":"Manual upload"]),r.config.transport||""))+label("Vendor onboarding (self-reported)",select("accountStage",stages.map(x=>[x,x]),r.config.accountStage))+'<button class="btn primary" type="submit">Save onboarding</button></form>':'')+
     '<p class="muted">No credentials or API URLs are entered here. Vendor verification and production approval must occur separately.</p><div '+grid+'>'+
     [["Billing profile",yn(check.billingProfile)],["Billing NPI",yn(check.billingNpi)],["Billing tax ID",yn(check.billingTin)],["Clinic NPI",yn(check.clinicNpiOnFile)],["Clinic EIN",yn(check.clinicEinOnFile)],["EDI submitter ID",yn(check.submitterId)],["EDI receiver ID",yn(check.receiverId)],["Rendering providers with NPI",String(check.renderingProviders)]].map(([k,v])=>'<div class="file-row"><strong>'+esc(k)+'</strong><small>'+esc(v)+'</small></div>').join("")+'</div></section>'+
     '<section class="settings-card" style="margin-bottom:16px"><h3>Payer routes & enrollment</h3><p class="muted">Use the clinic’s existing payer list. Enrollment status is staff-recorded, not verified by the vendor.</p>'+
-    (vendor&&r.canConfigure&&r.payers.length?'<form data-form-local="route" '+grid+'>'+label("Clinic payer",select("payer",r.payers.map(p=>[p.id,p.name]),""))+label("Transaction",select("transaction",tx.map(x=>[x,x]),"837P"))+label("Vendor payer ID",'<input class="input" name="externalPayerId" required maxlength="40" pattern="[A-Za-z0-9._\\-]+" style="width:100%">')+label("Enrollment",select("enrollment",enrollment.map(x=>[x,x]),"Not started"))+'<button type="submit" class="btn primary">Save payer route</button></form>':'')+
+    (vendor&&r.canConfigure&&r.payers.length?'<form data-form-local="route" '+grid+'>'+label("Clinic payer",select("payer",r.payers.map(p=>[p.id,p.name]),""))+label("Transaction",select("transaction",tx.map(x=>[x,vendor==="claimmd"&&x==="276/277"?"Claim status (response polling)":x]),"837P"))+label("Vendor payer ID",'<input class="input" name="externalPayerId" required maxlength="40" pattern="[A-Za-z0-9._\\-]+" style="width:100%">')+label("Enrollment",select("enrollment",enrollment.map(x=>[x,x]),"Not started"))+'<button type="submit" class="btn primary">Save payer route</button></form>':'')+
     (r.routes.length?'<div class="table-wrap"><table><thead><tr><th>Payer</th><th>Transaction</th><th>Vendor payer ID</th><th>Enrollment</th></tr></thead><tbody>'+r.routes.map(x=>'<tr><td>'+esc(payerName(x.payer))+'</td><td>'+esc(x.transaction)+'</td><td>'+esc(x.externalPayerId)+'</td><td>'+esc(x.enrollment)+'</td></tr>').join("")+'</tbody></table></div>':'<p>No routes configured for this vendor. Add payers on the Billing page first.</p>')+'</section>'+
     '<section class="settings-card" style="margin-bottom:16px"><h3>Local claim preparation</h3><p class="muted">Review an existing Ready insurance worksheet linked to a completed signed encounter. Nothing is submitted.</p>'+
     (worksheets.length?'<form data-form-local="preview" '+grid+'>'+label("Ready worksheet",select("worksheet",worksheets.map(x=>[x.id,(x.date||"Date missing")+" · "+(x.cpt||"Code missing")+" · "+(x.ins||"Payer missing")+" · "+x.id]),""))+label("Claim type",select("kind",[["professional","Professional (837P)"],["institutional","Institutional (837I)"]],"professional"))+label("Institutional patient status",'<input class="input" name="patientStatus" maxlength="2" pattern="[0-9]{2}" placeholder="Required for 837I" style="width:100%">')+'<button type="submit" class="btn primary">Check worksheet</button></form>':'<p>No Ready insurance worksheets. Prepare and review one using the existing Billing worklist.</p>')+
@@ -63,11 +63,23 @@ function edgeOpenClearinghouse(clinic){
      '<div data-availity-result aria-live="polite"></div>';
    content.append(section);
   }
+  if(r.claimmdSetup){
+   const a=r.claimmdSetup,section=document.createElement("section");section.className="settings-card";section.style.marginTop="16px";
+   section.innerHTML='<h3>Claim.MD onboarding checklist</h3><p>Individual practice accounts. Never paste an AccountKey into the EHR. Completing the checklist records your confirmation only; it cannot activate live billing.</p>'+
+    '<p><a href="https://docs.claim.md/docs/test-account-quickstart-guide" target="_blank" rel="noopener noreferrer">Claim.MD API quickstart</a> · <a href="https://api.claim.md/" target="_blank" rel="noopener noreferrer">API specification</a> · <a href="https://docs.claim.md/docs/test-account-disclaimer-read-this-before-using-a-test-account" target="_blank" rel="noopener noreferrer">Test account requirements</a></p>'+
+    '<p>Store test and production keys separately in Secret Manager. Account-specific response and ERA cursors must remain separate. Reference: <code>'+esc(a.secretRef)+'</code> (non-secret).</p>'+
+    '<form data-form-local="claimmd-setup">'+a.items.map(x=>'<label class="check" style="display:flex;align-items:start;gap:8px;margin:8px 0"><input type="checkbox" name="confirmed" value="'+esc(x.id)+'" '+(x.confirmed?'checked ':'')+(r.canConfigure?'':'disabled')+'><span>'+esc(x.label)+'</span></label>').join("")+
+    (r.canConfigure?'<button type="submit" class="btn primary">Save Claim.MD checklist</button>':'')+'</form><p><strong>'+esc(String(a.confirmedCount))+' of '+esc(String(a.items.length))+' confirmations recorded.</strong> Local routing: '+esc(a.routingMessage)+'</p><p class="muted">Production transport, automated posting and live eligibility remain disabled pending vendor verification and release approval.</p>';
+   const demo=r.claimmdDemo;
+   if(demo){section.insertAdjacentHTML("beforeend",'<h4>Claim.MD external test account</h4><p>'+esc(demo.available?"Test credentials configured; connection not verified":demo.enabled?"Test credentials or payer missing":"Server test connection disabled")+'</p>'+
+     (demo.canRun&&demo.available?'<form data-form-local="claimmd-demo" '+grid+'>'+label("Test operation",select("scenario",demo.scenarios.map(x=>[x,({"payer-list":"Payer lookup","eligibility":"Fictional eligibility","claim-status":"Claim status responses","era-list":"ERA list"})[x]]),"payer-list"))+'<button type="submit" class="btn primary">Run Claim.MD test</button></form>':'<p class="muted">An organization administrator must configure a vendor-issued test account in the staging server before running these checks.</p>')+'<div data-claimmd-result aria-live="polite"></div>');}
+   content.append(section);
+  }
   const routeForm=content.querySelector('[data-form-local="route"]');
   if(routeForm){
    const update=()=>{
     const f=routeForm.elements,p=r.payers.find(p=>p.id===f.payer.value),old=r.routes.find(x=>x.payer===f.payer.value&&x.transaction===f.transaction.value);
-    f.externalPayerId.value=old?.externalPayerId||(f.transaction.value==="837P"?p?.professionalId:f.transaction.value==="837I"?p?.institutionalId:"")||"";
+    f.externalPayerId.value=old?.externalPayerId||(vendor==="claimmd"?"":f.transaction.value==="837P"?p?.professionalId:f.transaction.value==="837I"?p?.institutionalId:"")||"";
     f.enrollment.value=old?.enrollment||"Not started";
    };
    routeForm.elements.payer.onchange=update;routeForm.elements.transaction.onchange=update;update();
@@ -77,8 +89,9 @@ function edgeOpenClearinghouse(clinic){
  content.addEventListener("submit",async e=>{
   const f=e.target,action=f.dataset.formLocal;
   if(!action)return;e.preventDefault();if(busy)return;
-  const payload=Object.fromEntries(new FormData(f));if(payload.patientStatus==="")delete payload.patientStatus;
+  const payload=action==="claimmd-setup"?{confirmed:new FormData(f).getAll("confirmed")}:Object.fromEntries(new FormData(f));if(payload.patientStatus==="")delete payload.patientStatus;
   if(action==="preview")content.querySelector("[data-preview]").replaceChildren();
+  if(action==="claimmd-demo")content.querySelector("[data-claimmd-result]").replaceChildren();
   if(action==="availity-demo")content.querySelector("[data-availity-result]").replaceChildren();
   setBusy(true);alert("Working…");
   try{
@@ -94,6 +107,8 @@ function edgeOpenClearinghouse(clinic){
      button.onclick=async()=>{if(busy)return;setBusy(true);alert("Holding locally…");try{await api("hold",payload);await reload();alert("Claim held locally. No transmission or payment posting occurred.");}catch(err){alert(err.message||"Unable to hold claim.");}finally{setBusy(false);}};
      box.append(button);
     }
+   }else if(action==="claimmd-demo"){
+    content.querySelector("[data-claimmd-result]").innerHTML='<h4>'+esc(r.passed?"Claim.MD test response recognized":"Claim.MD test not passed")+'</h4><p>'+esc(r.message)+'</p><p>Response entries: '+esc(String(r.count))+'</p><strong>Test only; no live claims or payments.</strong>';
    }else if(action==="availity-demo"){
     const summary=r.summary||{},box=content.querySelector("[data-availity-result]");
     const metric=(name,v)=>v===undefined||v===null?"":'<li>'+esc(name)+': '+esc(String(v))+'</li>';
@@ -104,7 +119,7 @@ function edgeOpenClearinghouse(clinic){
    }else if(action==="simulate"){
     content.querySelector("[data-simulation]").innerHTML='<h4>Fictional result</h4><ol>'+r.events.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ol>'+(r.amounts?'<p>Test charge '+esc(money(r.amounts.chargeCents))+' · Test payment '+esc(money(r.amounts.paidCents))+' · Test patient amount '+esc(money(r.amounts.patientCents))+' · Test adjustment '+esc(money(r.amounts.adjustmentCents))+'</p>':'')+'<strong>No real claim transmitted or payment posted.</strong>';
    }else{await reload();}
-   alert(action==="onboarding"||action==="route"?"Saved. Live activation remains disabled.":"");
+   alert(action==="onboarding"||action==="route"||action==="claimmd-setup"?"Saved. Live activation remains disabled.":"");
   }catch(err){alert(err.message||"Request failed.");}finally{setBusy(false);}
  });
  content.addEventListener("change",e=>{if(e.target.closest('[data-form-local="preview"]'))content.querySelector("[data-preview]")?.replaceChildren();});
@@ -134,7 +149,7 @@ function edgeOpenBillingSetup(clinic){
  const input=(label,k,attrs="",note="",wide="")=>'<label class="'+wide+'">'+esc(label)+'<input name="'+k+'" value="'+esc(state.values[k])+'" '+attrs+'>'+(hint(k)||(note?'<span class="bs-hint">'+esc(note)+'</span>':""))+'</label>';
  const choose=(label,k,rows,v=state.values[k],dis="")=>'<label>'+esc(label)+'<select name="'+k+'"'+dis+'>'+rows.map(([a,b])=>'<option value="'+esc(a)+'"'+(a===v?" selected":"")+'>'+esc(b)+'</option>').join("")+'</select>'+hint(k)+'</label>';
  function render(){
-  const r=state.readiness,here=clinic===clinicId,names={availity:"Availity",inovalon:"Inovalon"},vendorName=names[state.vendor]||"the clearinghouse";
+  const r=state.readiness,here=clinic===clinicId,names={availity:"Availity",inovalon:"Inovalon",claimmd:"Claim.MD"},vendorName=names[state.vendor]||"the clearinghouse";
   form.innerHTML='<ol class="bs-steps">'+r.steps.map((s,i)=>'<li class="'+(s.complete?"ok":"")+'"><strong>'+(i+1)+". "+esc(s.label)+" \u00b7 "+(s.complete?"Complete":"To do")+'</strong><small>'+esc(s.complete?"":"Needed: "+s.missing.join(", "))+'</small></li>').join("")+'<li><strong>7. Live connection \u00b7 Not available yet</strong><small>Turns on after the clearinghouse approves EdgeClinical for production. Nothing is sent until then.</small></li></ol>'+
    (r.clinicReady?callout("This clinic\u2019s details are complete. Live transmission still waits for clearinghouse approval."):r.detailsReady?callout("Practice details are complete. Use Copy enrollment details to register this clinic and enroll with each payer, then add the account IDs in step 5."):"")+
    (state.identifiersOnFile?callout("An NPI or EIN is on file in the private clinic identifiers. Ask the organization administrator to open this screen to fill it in."):"")+
@@ -150,8 +165,8 @@ function edgeOpenBillingSetup(clinic){
    '<fieldset class="bs-sec"><legend>4. Insurance payers</legend><p>Add each insurance company this clinic bills. Payer IDs come from the clearinghouse payer list.</p>'+(state.payers.length?'<div class="table-wrap"><table><thead><tr><th>Payer</th><th>Payer ID</th><th>Claims enrollment</th><th>Remittance enrollment</th><th></th></tr></thead><tbody>'+state.payers.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+(p.payerId?esc(p.payerId):p.submit==="Paper"?"Paper claims":'<strong style="color:#b42318">Missing</strong>')+'</td><td>'+esc(p.claims)+'</td><td>'+esc(p.remittance)+'</td><td>'+(here?'<button type="button" class="btn small" data-bs-go="payer" data-id="'+esc(p.id)+'" aria-label="Edit '+esc(p.name)+'">Edit</button>':"")+'</td></tr>').join("")+'</tbody></table></div>':"<p>No payers yet.</p>")+
     (here?'<div class="bs-acts"><button type="button" class="btn small" data-bs-go="payer" data-id="">Add payer</button></div>':"<p>Switch to this clinic in the top bar to add or edit payers.</p>")+'</fieldset>'+
    '<fieldset class="bs-sec"><legend>5. Clearinghouse account</legend><p>'+esc(state.vendor?vendorName.replace(/^./,c=>c.toUpperCase()):"The clearinghouse")+' assigns these IDs after the clinic registers. Leave them blank until then. Never enter a password, API key or secret here.</p><div class="bs-grid">'+
-    choose("Clearinghouse","vendor",[["","Choose"],...state.vendors.map(v=>[v,names[v]||v])],state.vendor||"",state.canChooseVendor?"":" disabled")+input("Customer ID","customerId","maxlength=30 autocomplete=off")+input("Submitter ID","submitterId","maxlength=30 autocomplete=off")+input("Receiver ID","receiverId","maxlength=30 autocomplete=off")+'</div></fieldset>'+
-   '<fieldset class="bs-sec"><legend>6. Payer enrollment</legend><p style="margin:0">After you save, the EHR sets up a connection record for each electronic payer. As payers approve the clinic, open the payer above and change its enrollment to Approved, then save this screen.</p></fieldset>';
+    choose("Clearinghouse","vendor",[["","Choose"],...state.vendors.map(v=>[v,names[v]||v])],state.vendor||"",state.canChooseVendor?"":" disabled")+input(state.vendor==="claimmd"?"Claim.MD account number (optional; NOT AccountKey)":"Customer ID","customerId","maxlength=30 autocomplete=off")+input("Submitter ID","submitterId","maxlength=30 autocomplete=off")+input("Receiver ID","receiverId","maxlength=30 autocomplete=off")+'</div></fieldset>'+
+   '<fieldset class="bs-sec"><legend>6. Payer enrollment</legend><p style="margin:0">For Claim.MD, configure each transaction-specific payer ID and enrollment in the Clearinghouse workspace; IDs from other clearinghouses are not copied. For Availity or Inovalon, the EHR creates routes from the payer list.</p></fieldset>';
   clean=JSON.stringify(read());
  }
  async function load(){const g=++turn;say("Loading\u2026");save.disabled=copy.disabled=true;try{const r=await api();if(g!==turn||!d.open)return;state=r;render();say("");save.disabled=copy.disabled=false;}catch(e){if(g===turn){state=null;form.innerHTML="";say(e.message||"Couldn\u2019t load billing setup.");}}}

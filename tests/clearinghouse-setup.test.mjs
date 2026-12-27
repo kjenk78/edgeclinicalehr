@@ -67,3 +67,15 @@ test("paper and inactive payers get no electronic connection",()=>{
   assert.ok(payerRoutes({payerIdP:"A",forms:"CMS-1500 and UB-04"}).some(x=>x.transaction==="837I"));
   assert.equal(setupReadiness({values:cleanSetup(full).values,vendor:null,providers:[],payers:[]}).detailsReady,false);
 });
+
+test("Claim.MD vendor setup never copies existing Availity payer IDs or approvals",async()=>{
+ let prior=await get();const existing=await routes();
+ const r=await post(owner,{rev:prior.rev,vendor:"claimmd",values:prior.values,providers:{}});
+ assert.equal(r.saved,true);assert.equal(r.billingProfile.clearinghouse,"Claim.MD");
+ assert.equal(r.setup.vendor,"claimmd");assert.equal(r.setup.payers[0].payerId,"");
+ assert.equal(r.setup.readiness.steps.find(s=>s.id==="payers").complete,false);
+ assert.deepEqual(await routes(),existing);
+ await api(owner,"POST","route",null,{clinic:"c1",payer:"py1",transaction:"837P",externalPayerId:"CMD-TEST",enrollment:"Approved"});
+ prior=await get();assert.equal(prior.payers[0].payerId,"CMD-TEST");
+ assert.equal(prior.readiness.liveConnectionAvailable,false);
+});

@@ -210,3 +210,10 @@ The Demo plan is canned data, not a certification or end-to-end payer test.
 Professional claim submission (837P), institutional claim submission (837I),
 835 ingestion and payment posting, and production eligibility still require
 separate approved access, implementation and validation.
+
+## Claim.MD (third clearinghouse)
+
+See [Claim.MD integration and onboarding](claimmd-integration.md) for the
+account-specific checklist, separate payer mappings, test credentials,
+documented API client and certification/reconciliation release gates. Live
+transmission and posting remain disabled.

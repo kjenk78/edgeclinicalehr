@@ -104,3 +104,39 @@ test("fictional scenarios never call network or write ledger, duplicate or adjus
  await assert.rejects(post("simulate",{scenario:"paid",patient:p}),/fields/);
  assert.deepEqual(await store.query("clearinghouseLocalHolds",[]),before);
 });
+
+test("Claim.MD is a separate clinic connection with nonsecret onboarding and no live activation",async()=>{
+ const before=(await get()).holdCount;
+ await choose("claimmd");
+ let r=await get();
+ assert.equal(r.config.vendor,"claimmd");assert.deepEqual(r.transports,["api","sftp","manual"]);assert.equal(r.routes.length,0);
+ assert.equal(r.claimmdSetup.confirmedCount,0);
+ assert.equal(r.externalConnection,false);assert.equal(r.liveActivationAvailable,false);
+ await assert.rejects(post("claimmd-setup",{confirmed:["practiceAccount"],apiKey:"secret"}),/fields/);
+ await assert.rejects(post("claimmd-setup",{confirmed:["practiceAccount"]},staff),/administrator/);
+ await assert.rejects(post("claimmd-setup",{confirmed:["unknown"]}),/Invalid/);
+ await post("claimmd-setup",{confirmed:["practiceAccount","agreement"]});
+ await post("onboarding",{transport:"api",accountStage:"Account requested"});
+ await route("837P","CMD-TEST","Approved");
+ await route("835","CMD-ERA","Pending");
+ r=await get(staff);assert.equal(r.claimmdSetup.confirmedCount,2);
+ assert.equal(r.routes.length,2);assert.ok(r.routes.every(x=>x.externalPayerId.startsWith("CMD-")));
+ assert.equal(r.holdCount,before);assert.equal((await post("simulate",{scenario:"paid"})).actualPaymentPosted,false);
+ const check=await post("preview",request);assert.equal(check.preparationReady,true);assert.equal(check.transmittable,false);
+ await assert.rejects(post("hold",request),/already held/);
+ await assert.rejects(get(other),/not found/);
+ await choose("availity");assert.equal((await get()).claimmdSetup,null);assert.equal((await get()).routes[0].externalPayerId,"AVA-TEST");
+ await choose("claimmd");assert.equal((await get()).claimmdSetup.confirmedCount,2);
+});
+
+test("Claim.MD external smoke operations are admin-only and reject arbitrary payloads",async()=>{
+ let called=0;
+ const demo={config:()=>({enabled:true,configured:true,available:true}),run:async(clinic,scenario)=>{called++;assert.equal(clinic,"A");assert.equal(scenario,"eligibility");return {scenario,passed:true,count:1,actualClaimSent:false,actualPaymentPosted:false};}};
+ const send=(me,body)=>api(me,"POST","claimmd-demo",null,{clinic:"A",...body},undefined,demo);
+ await assert.rejects(send(staff,{scenario:"eligibility"}),/administrator/);
+ await assert.rejects(send(owner,{scenario:"eligibility",patient:"P"}),/fields/);
+ await assert.rejects(send(owner,{scenario:"upload"}),/allowlisted/);
+ assert.equal(called,0);
+ const result=await send(owner,{scenario:"eligibility"});assert.equal(result.passed,true);assert.equal(called,1);
+ assert.equal(result.actualPaymentPosted,false);
+});
