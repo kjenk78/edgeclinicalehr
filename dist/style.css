@@ -144,3 +144,4 @@ dialog::backdrop{background:#0b2437a0;backdrop-filter:blur(4px)}
 a.quiet-button{display:inline-flex;align-items:center}@media(max-width:900px){.price-plans{grid-template-columns:1fr}.price-hero{padding-top:46px}}
 .faq-list p a{color:#165b84;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 @media(min-width:981px){.footer-top nav{gap:14px}.footer-top nav a,.footer-top nav button{font-size:12.5px}}
+.demo-section{padding-block:52px 20px;scroll-margin-top:62px}.demo-section .section-heading{margin-bottom:26px}.demo-video{display:block;width:100%;max-width:1000px;height:auto;aspect-ratio:16/9;margin:0 auto;border-radius:var(--radius);background:#dfeaf2;box-shadow:var(--shadow);border:1px solid var(--line)}.demo-note{text-align:center;color:var(--muted);font-size:14px;margin-top:14px}
