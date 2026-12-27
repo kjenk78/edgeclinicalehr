@@ -13,6 +13,12 @@ on:
       - 'dist/edge-clinic-network.js'
       - 'dist/clinical-exam.js'
       - 'dist/psych-note.js'
+      - 'dist/edge-auth.js'
+      - 'dist/edge-app.js'
+      - 'lib/patient-portal-policy.mjs'
+      - 'lib/privacy-audit.mjs'
+      - 'tests/portal-privacy*'
+      - 'tests/workforce-mfa*'
       - 'server.mjs'
       - 'tests/clinical-exam*'
       - 'tests/chart-permissions*'
@@ -42,6 +48,8 @@ jobs:
       - run: node --test tests/*.test.cjs tests/*.test.mjs
       - run: npm install --no-save --ignore-scripts playwright@1.51.1
       - run: npx playwright install --with-deps chromium
+      - run: node tests/portal-privacy-browser.cjs
+      - run: node tests/workforce-mfa-browser.cjs
       - run: node tests/clinical-exam-browser.cjs
       - run: node tests/chart-permissions-browser.cjs
       - run: node tests/view-only-browser.cjs

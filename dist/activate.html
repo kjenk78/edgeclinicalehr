@@ -73,7 +73,10 @@
     const btn = document.getElementById("set-btn"); btn.disabled = true; show("Saving…");
     try {
       await EdgeAuth.setPassword(code, a);
-      await EdgeAuth.signIn(email, a);
+      try{await EdgeAuth.signIn(email, a, {mode:as});}catch(e){
+        form.hidden=true;show("Password saved. "+e.message,true);
+        const link=document.createElement("a");link.href="/#"+as+"-login";link.textContent="Continue to sign in";intro.textContent="Your password has been saved. ";intro.append(link);return;
+      }
       show((reset ? "Password updated." : "Account activated.") + " Opening your workspace…");
       location.replace("/app");
     } catch (e) { btn.disabled = false; show(e.message, true); }

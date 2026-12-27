@@ -24,7 +24,7 @@ async function signIn(mode) {
   button.disabled = true;
   showLoginStatus(mode, "Signing in…");
   try {
-    await EdgeAuth.signIn(email, password);
+    await EdgeAuth.signIn(email, password, {mode,enrollMfa:document.getElementById(mode+"-enroll-mfa")?.checked===true});
     location.href = "/app";
   } catch (err) {
     showLoginStatus(mode, err.message);
@@ -32,6 +32,17 @@ async function signIn(mode) {
     button.disabled = false;
   }
 }
+// Show voluntary authenticator enrollment only when explicitly enabled for
+// workforce rollout. Requirement enforcement remains server-side.
+EdgeAuth.config().then(c=>{
+  if(!c.workforceMfaEnrollment||c.workforceMfaRequired||c.mock)return;
+  for(const mode of ["staff","admin"]){
+    const form=document.getElementById(mode+"-login-form");if(!form)return;
+    const label=document.createElement("label");label.style.cssText="display:flex;gap:8px;align-items:center;font-size:13px";
+    const check=document.createElement("input");check.type="checkbox";check.id=mode+"-enroll-mfa";label.append(check,document.createTextNode("Set up an authenticator app for two-step sign-in"));
+    const btn=document.getElementById(mode+"-login");if(btn?.parentElement===form)form.insertBefore(label,btn);else form.append(label);
+  }
+}).catch(()=>{});
 for (const mode of ["staff","patient","admin"]) {
   document.getElementById(mode + "-login-form").addEventListener("submit", event => {
     event.preventDefault();

@@ -18,7 +18,7 @@ test("an administrator's removal must be recorded, and restore works",()=>{
 });
 test("deleted entries are visible to administrators only; staff can't delete prescription records",async()=>{
   const row=(coll,item)=>({coll:"records",id:coll+"__"+item.id,fields:{coll,rid:item.id,clinic:item.clinic||item.id,patient:coll==="patients"?item.id:item.patient||"",data:JSON.stringify(item)}});
-  await store.commit([row("clinics",{id:"c1",name:"C"}),row("staff",{id:"s1",clinic:"c1",name:"S",role:"Clinician"}),row("patients",{id:"p1",clinic:"c1",name:"P",medications:[],removedRecords:[gone("b")]}),row("rxOrders",{id:"r1",clinic:"c1",patient:"p1",name:"X",status:"Draft"})]);
+  await store.commit([row("clinics",{id:"c1",name:"C"}),row("staff",{id:"s1",clinic:"c1",name:"S",role:"Clinician"}),row("patients",{id:"p1",clinic:"c1",name:"P",portalAccess:{status:"Enabled"},medications:[],removedRecords:[gone("b")]}),row("rxOrders",{id:"r1",clinic:"c1",patient:"p1",name:"X",status:"Draft"})]);
   const view=async me=>(await loadDb(me)).patients.find(p=>p.id==="p1").removedRecords;
   const staff={...clin,uid:"u1",recordId:"s1"};
   assert.equal((await view(admin)).length,1);assert.equal(await view(sub),undefined);assert.equal(await view(staff),undefined);assert.equal(await view({kind:"patient",clinic:"c1",recordId:"p1"}),undefined);

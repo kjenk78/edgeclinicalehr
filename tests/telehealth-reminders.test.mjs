@@ -40,7 +40,7 @@ const row=(coll,item)=>({coll:"records",id:coll+"__"+item.id,fields:{coll,clinic
 test("actual scheduled SMS includes a secure appointment-bound join link, opt-out and video gate",async()=>{
  // Use a future appointment relative to current time so generated link remains valid.
  const clinic={id:"test-c",name:"Fictional Clinic",scheduling:{timezone:tz}};
- const p={id:"test-p",clinic:clinic.id,phone:"6155550100",email:"fictional@example.invalid",smsConsent:"Yes",dob:"1980-01-01",timeZone:"America/New_York"};
+ const p={id:"test-p",clinic:clinic.id,phone:"6155550100",email:"fictional@example.invalid",smsConsent:"Yes",dob:"1980-01-01",timeZone:"America/New_York",portalAccess:{status:"Enabled"}};
  const appt={...a,id:"test-a",clinic:clinic.id,patient:p.id};
  await store.commit([row("clinics",clinic),row("patients",p),row("appointments",appt)]);
  const mail=[];
@@ -69,10 +69,12 @@ test("same-day booking bypasses the morning wait, not clinic date or visit eligi
  assert.equal(reminderStage({...a,status:"Cancelled"},now,tz,true),null);
 });
 
-test("staff and portal booking saves send both channels immediately once, reschedule sends current links",async()=>{
+test("staff and portal booking saves send both channels immediately once, reschedule sends current links",async(t)=>{
+ t.mock.timers.enable({apis:["Date"],now:time("2026-12-24T13:00Z")});
  const {saveRecords}=await import("../lib/api.mjs");
- const clinic={id:"same-c",name:"Fictional Same Day Clinic",scheduling:{timezone:tz}};
- const p={id:"same-p",clinic:clinic.id,phone:"6155550101",email:"same@example.invalid",smsConsent:"Yes",dob:"1980-01-01",timeZone:"America/New_York"};
+ const hours=[0,1,2,3,4,5,6].map(()=>({open:true,periods:[{start:"08:00",end:"18:00"}]}));
+ const clinic={id:"same-c",name:"Fictional Same Day Clinic",scheduling:{timezone:tz,online:true,horizon:60,lead:0,step:15,hours,telehealth:{enabled:true,hours},providers:[{name:"Portal provider",active:true,days:[0,1,2,3,4,5,6]}],types:[{id:"follow",name:"Follow-up",active:true,online:true,duration:30,modes:["Telehealth","In person"]}]}};
+ const p={id:"same-p",clinic:clinic.id,phone:"6155550101",email:"same@example.invalid",smsConsent:"Yes",dob:"1980-01-01",timeZone:"America/New_York",portalAccess:{status:"Enabled"}};
  const appt={...a,id:"same-a",clinic:clinic.id,patient:p.id};
  await store.commit([row("clinics",clinic),row("patients",p)]);
  const mail=[],initial=smsOutbox.length;
@@ -87,7 +89,7 @@ test("staff and portal booking saves send both channels immediately once, resche
  await save({...appt,id:"future",date:"2026-12-25"});assert.equal(mail.length,2);
  await save({...appt,id:"in-person",mode:"In person"});assert.equal(mail.length,2);
  await save({...appt,id:"past",time:"06:00"});assert.equal(mail.length,2);
- await save({...appt,id:"portal",time:"16:00"},{kind:"patient",clinic:clinic.id,recordId:p.id,uid:"patient"});
+ await save({...appt,id:"portal",typeId:"follow",provider:"Portal provider",time:"16:00"},{kind:"patient",clinic:clinic.id,recordId:p.id,uid:"patient"});
  assert.equal(mail.length,3);assert.equal(smsOutbox.length,initial+3);
  const attempts=(await store.query("telehealthReminderAttempts",[["clinic",clinic.id]])).filter(x=>x.trigger==="same-day-booking");
  assert.equal(attempts.length,6);assert.ok(attempts.every(x=>x.status==="sent"));
