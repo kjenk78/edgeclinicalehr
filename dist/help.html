@@ -56,12 +56,14 @@ mark{background:#fff1a8;padding:0}
   <div class="h">Basics</div>
   <a href="#start">Getting started</a>
   <a href="#patients">Patients &amp; charts</a>
+  <a href="#brief-notes">Brief notes &amp; chart flags</a>
   <a href="#documents">Scanning, documents &amp; sharing</a>
   <a href="#paperwork">New-patient paperwork &amp; forms</a>
   <div class="h">Visits</div>
   <a href="#schedule">Scheduling &amp; reminders</a>
   <a href="#rooming">Check-in, rooming &amp; vitals</a>
   <a href="#notes">Notes &amp; encounters</a>
+  <a href="#scribe">AI scribe</a>
   <a href="#pin">Signing PIN</a>
   <a href="#cosign">Review queue &amp; co-signing</a>
   <a href="#telehealth">Telehealth</a>
@@ -72,10 +74,17 @@ mark{background:#fff1a8;padding:0}
   <div class="h">Practice</div>
   <a href="#inbox">Work inbox &amp; tasks</a>
   <a href="#billing">Billing &amp; payments</a>
+  <a href="#reports">Reports</a>
   <a href="#portal">Patient portal</a>
   <div class="h">Setup</div>
+  <a href="#setup">Set up a new clinic</a>
   <a href="#settings">Clinic &amp; team settings</a>
+  <a href="#roles">What each role sees</a>
   <a href="#admin">Administrator console</a>
+  <a href="#credentialing">Provider credentialing</a>
+  <a href="#integrations">Integrations</a>
+  <a href="#records">Records &amp; migration</a>
+  <a href="#usage">Usage &amp; billing</a>
   <div class="h">Help</div>
   <a href="#trouble">Troubleshooting</a>
   <a href="#contact">Contact us</a>
@@ -94,27 +103,39 @@ mark{background:#fff1a8;padding:0}
     <li>Enter the email your administrator set up for you and your password.</li>
     <li>First time? Use the activation email you received to set your password. If the link expired, ask your administrator to resend it.</li>
   </ol>
+  <p>If your clinic uses two-step sign-in, you're also asked for a code from your authenticator app or a text. Save your recovery codes when you set it up.</p>
   <p>Forgot your password? Choose <b class="ui">Forgot password</b> on the sign-in screen.</p>
   <h3>Finding your way around</h3>
   <ul>
-    <li><b>Left menu:</b> <b>Workspace</b> holds daily work (Overview, Work inbox, Schedule, Patients, Encounters). <b>Practice</b>, <b>Settings</b> and <b>Administration</b> open and close with their arrows.</li>
+    <li><b>Left menu:</b> <b>Workspace</b> holds daily work, starting with <b class="ui">My day</b>. <b>Practice</b>, <b>Settings</b> and <b>Administration</b> open and close with their arrows. See <a href="#roles">What each role sees</a>.</li>
     <li><b>Search:</b> the box at the top finds patients by name, date of birth, phone or ID.</li>
-    <li><b>Current clinic:</b> if you work at more than one site, switch clinics from the menu at the top left. Everything you see belongs to the selected clinic.</li>
+    <li><b>Current clinic:</b> if you work at more than one site, switch clinics from the menu at the top right. Choose <b class="ui">Set default clinic…</b> there to pick the one that opens when you sign in. Everything you see belongs to the selected clinic.</li>
     <li><b>Sign out</b> at the top right. The EHR also signs you out after a period of inactivity.</li>
   </ul>
   <div class="tip">After an update, press <b>Ctrl + Shift + R</b> (Windows) or <b>Cmd + Shift + R</b> (Mac) to load the newest version.</div>
+  <h3>Workspace layout</h3>
+  <ul>
+    <li><b>Menu:</b> the left menu starts collapsed to icons. Select the <b class="ui">menu</b> button at the top left to expand or collapse it. Each computer remembers your choice.</li>
+    <li><b>Patient chart:</b> the patient banner (name, age, DOB, allergies, primary diagnosis) stays pinned while you scroll. <b class="ui">Edit details</b> and <b class="ui">Delete patient</b> are under the <b class="ui">⋯</b> button. See <a href="#chart-banner">Allergy and diagnosis banner</a> for what the colors mean and who can make changes.</li>
+    <li><b>My day</b> (formerly Overview) shows today's date with a one-line count of patients, arrivals, rooms and notes to sign, then <b>Today's patients</b>, the <b>Work inbox</b> and <b>Notes to sign</b>. Register patient, Kiosk check-in, New encounter and New appointment are at the top.</li>
+    <li><b>Encounter note:</b> on wide screens the <b>note outline</b> on the left lists every section with a status dot (green done, amber started, red ring needed). The section you are working in is ringed. Select any line to jump there; collapsed sections open automatically. Each major section (Subjective, Objective, Assessment, Plan and the others) can be collapsed, and shows a one-line summary when closed. Use <b class="ui">Expand all</b> or <b class="ui">Collapse all</b> at the top.</li>
+    <li>The note opens as a full-height workspace: outline on the left, the note in the middle, the Chart / Last note / Intake / Preview panel on the right, and a bottom bar that stays on screen. The visit card at the top holds the template choice (Initial evaluation, Follow-up, Off), Autopopulate from record, Copy prior note and Visit template. Each part of the note is a card with a status dot and a one-line summary of what is documented.</li>
+    <li>Visit details show on one line. Select <b class="ui">Edit</b> to change them. <b class="ui">Autopopulate from record</b> and <b class="ui">Copy prior note</b> sit on the same line when available.</li>
+    <li>The right panel has tabs: <b>Chart</b>, <b>Last note</b> (with Copy prior note), <b>Intake</b> and a live <b>Preview</b> of the note.</li>
+    <li>The bottom bar shows how many required items are left (<b>N things to finish</b>). Select it to see the list.</li>
+  </ul>
 </section>
 
 <section id="patients">
   <h2>Patients &amp; charts</h2>
   <h3>Register a new patient</h3>
   <ol>
-    <li>Go to <b class="ui">Patients</b> and choose <b class="ui">Register new patient</b>.</li>
+    <li>Go to <b class="ui">Patients</b> and choose <b class="ui">Register patient</b>.</li>
     <li>Enter name, date of birth and contact details. Add insurance with <b class="ui">Primary insurance</b> / <b class="ui">Secondary insurance</b>, or scan the card with <b class="ui">Scan insurance card</b>.</li>
     <li>Save. The chart opens so you can schedule, send paperwork or start a note.</li>
   </ol>
   <h3>Open a chart</h3>
-  <p>Search from the top bar, or open <b class="ui">Patients</b> and choose <b class="ui">Open chart</b>. The chart is organized in tabs (summary, visits, medications, documents and more). The <b>Visits</b> tab lists appointments first, then encounter history.</p>
+  <p>Search from the top bar, or open <b class="ui">Patients</b> and choose <b class="ui">Open chart</b>. The chart is organized in tabs (summary, visits, medications, documents and more). The <b>Visits</b> tab has labels for encounters, appointments and communication notes.</p>
   <h3 id="chart-banner">Allergy and diagnosis banner</h3>
   <p>A colored banner under the patient's name shows the allergy record and primary diagnosis. All staff can see it.</p>
   <ul>
@@ -132,6 +153,16 @@ mark{background:#fff1a8;padding:0}
   </ul>
 </section>
 
+<section id="brief-notes">
+  <h2>Brief notes &amp; chart flags</h2>
+  <p>On a patient's chart, choose <b class="ui">Brief note</b>, then the kind of note:</p>
+  <ul>
+    <li><b>Communication note:</b> for phone calls, messages and conversations about the patient. Anyone on staff can write one. Saving signs it with your name and the time. It can't be edited or deleted, but anyone on staff can add to it. Find them all under <b>Visits</b>, <b class="ui">Communication notes</b>. They are also under <b>Messages &amp; tasks</b>, and among the patient's encounters for providers. When someone who isn't a provider writes or adds to one, it shows in the providers' <b>Work inbox</b> until any provider opens it and chooses <b class="ui">Mark reviewed</b>.</li>
+    <li><b>Clinical note:</b> for licensed providers only. It has a general note, vitals, an image you can draw on, assessment and diagnosis, plan and tags. Sign and lock it like any other note. It isn't counted as a visit, and it appears in unbilled notes only if you enter a service code.</li>
+  </ul>
+  <p>To flag a chart, open the <b class="ui">&hellip;</b> menu and choose <b class="ui">Add chart flag</b>. An orange <b class="ui">Chart flag</b> button then shows on that chart for all staff. Choose it to read the flag. The flag is also listed beside an open encounter note, under <b class="ui">Problems</b> on the <b class="ui">Chart</b> tab, so providers see it while charting. Anyone on staff can add a flag. Administrators and subadministrators can clear one; for anyone else, set <b class="ui">Remove chart flags</b> to <b class="ui">Allowed</b> in their <b class="ui">Staff access &amp; permissions</b>. The EHR keeps a record of who added and cleared each flag. Patients can't see flags or communication notes in the portal, but both are part of the record, so keep the wording professional.</p>
+</section>
+
 <section id="documents">
   <h2>Scanning &amp; documents</h2>
   <h3>Scan a photo ID or insurance card</h3>
@@ -142,66 +173,10 @@ mark{background:#fff1a8;padding:0}
   </ol>
   <h3>Insurance cards (front and back)</h3>
   <p><b class="ui">Scan insurance card</b> walks you through two steps: <b>Step 1</b> the front, then <b>Step 2</b> the back. Both sides are saved together as one image in the patient's documents (front above back). If the back is blank, choose <b>Back is blank — save front only</b>.</p>
-  <h3>Note scrub before signing</h3>
-  <p>When you select <b class="ui">Sign &amp; lock</b>, the EHR checks the note for documentation that contradicts itself or the chart. It flags things like "No edema" and "Edema" both selected, NKDA alongside a medication allergy, a symptom denied in the ROS that the HPI says is present, an intact skin exam with wounds on the wound map, hands-on exam findings on a telehealth visit, a "None reported" history that conflicts with a diagnosis, pregnancy or sex-specific documentation that doesn't fit the patient, BMI codes that don't match the vitals, and new vs. established patient CPT mismatches. Choose <b>Go back and correct</b> to fix the note, or tick <b>I reviewed the flagged documentation and it is correct as written</b> to sign anyway. Signing with flags records them on the note and in the audit log.</p>
-  <h3>Printing notes and charts</h3>
-  <p>Printed notes and chart prints show the patient's name, date of birth and record ID at the top of every page, and the clinic name with <b>Page X of Y</b> at the bottom (Chrome and Edge). Section headings stay with their text, and the wound map, signature block and coding box are never split across pages.</p>
-  <h3>Pain in the review of systems</h3>
-  <p>Every note template's review of systems now has <b>Pain</b> right after Constitutional, with the same choices as the other systems (for example Not reviewed / Denies / Endorses). Choosing <b>Endorses</b> (or <b>Pain present</b> / <b>Positive</b>, depending on the template) opens the detailed <b>Pain assessment</b> pop-up (body map, severity, quality, radiation and so on). A <b>Pain assessment…</b> button stays next to the Pain row to reopen it. The separate Pain assessment button under Subjective is no longer shown when the template has a Pain row.</p>
-  <p>If you mark a pain location, its picture appears right under the <b>Pain assessment</b> heading in the preview, the signed note and the printed note. Notes signed earlier show it there too; their saved text doesn't change.</p>
-  <h3>Detailed exams by body system</h3>
-  <p>In the encounter note's physical exam, each body system has its own highlighted button just before <b>Not assessed</b>: <b>Detailed neuro exam</b> (sensory, motor, reflexes, coordination and cranial nerves), <b>Detailed MSK / orthopedic exam</b>, <b>Detailed eye exam</b>, <b>Detailed ENT exam</b>, <b>Detailed cardiovascular exam</b>, <b>Detailed respiratory exam</b>, <b>Detailed abdominal exam</b> and <b>Detailed vascular / foot exam</b>. Each opens a pop-up with only that system's special tests. The button shows how many results are documented. Only tests you record appear on the signed note.</p>
-  <h3>Telehealth visit prep reminder</h3>
-  <p>In <b class="ui">Clinic &amp; team settings</b>, open <b>Telehealth visit prep</b> &gt; <b class="ui">Settings</b>. Turn it on, tick what patients should have ready (recent blood pressure, heart rate, weight, blood sugar, temperature, oxygen level, medications, ID and insurance card) and add your own reminder text if you like. A preview shows the wording. The line is added to that clinic's video visit reminders: the join-link email and text (including automatic reminders) and the appointment reminder text. Each clinic site keeps its own list; in-person reminders are unchanged. Clinics that haven't changed this setting remind patients about weight, blood pressure and pulse by default.</p>
-  <h3>Patient readings before a video visit</h3>
-  <p>When a patient opens their video visit link, they are asked for a recent weight, blood pressure and pulse (and when they measured them) before the join panel appears. They can choose <b class="ui">I don't have these right now</b> and still join. Readings are saved to the chart's measurements as <b>Patient reported</b>, linked to that appointment, so they show in the note's recorded measurements. In-person visits are not affected.</p>
-  <h3>Identity confirmed</h3>
-  <p>Encounter details in every note template now has <b>Identity confirmed</b> just below Reliability. Select <b class="ui">Yes</b> and choose how: patient identifiers (name and date of birth), government-issued photo ID, or Other (type the method). Select <b class="ui">No</b> and a box opens for the reason identity could not be confirmed; the note prints that reason. The signed note reads, for example, "Identity confirmed: Yes (confirmed with government-issued photo ID)".</p>
-  <h3>Height carries forward</h3>
-  <p>When you record vitals, Height is filled in from the patient's most recent recorded height, with the date and source shown under it. Change it if it is different today; BMI calculates as soon as weight is entered.</p>
-  <h3>Previewing uploaded forms</h3>
-  <p>In <b class="ui">Forms &amp; documents</b>, <b class="ui">Open</b> now shows the form in the EHR (Word, PDF or image) with <b class="ui">Print</b> and <b class="ui">Download</b> buttons. Word previews may differ slightly from Word's layout; download for the original.</p>
-  <h3>Printed note layout</h3>
-  <p>On initial evaluations (all templates), the printed and signed note lists the weight-loss visit, past medical history, review of systems and physical exam one item per line with bullets. On primary care and psychiatric follow-ups, the review of systems prints as a list. Weight management follow-ups keep the earlier layout. Wound entries print under <b>Skin</b>, with the wound map directly beneath them. The note form itself is unchanged.</p>
-  <h3>Workspace layout</h3>
-  <ul>
-    <li><b>Menu:</b> the left menu starts collapsed to icons. Select the <b class="ui">menu</b> button at the top left to expand or collapse it. Each computer remembers your choice.</li>
-    <li><b>Patient chart:</b> the patient banner (name, age, DOB, allergies, primary diagnosis) stays pinned while you scroll. <b class="ui">Edit details</b> and <b class="ui">Delete patient</b> are under the <b class="ui">⋯</b> button. See <a href="#chart-banner">Allergy and diagnosis banner</a> for what the colors mean and who can make changes.</li>
-    <li><b>My day</b> (formerly Overview) shows today's date with a one-line count of patients, arrivals, rooms and notes to sign, then <b>Today's patients</b>, the <b>Work inbox</b> and <b>Notes to sign</b>. Register patient, Kiosk check-in, New encounter and New appointment are at the top.</li>
-    <li><b>Encounter note:</b> on wide screens the <b>note outline</b> on the left lists every section with a status dot (green done, amber started, red ring needed). The section you are working in is ringed. Select any line to jump there; collapsed sections open automatically. Each major section (Subjective, Objective, Assessment, Plan and the others) can be collapsed, and shows a one-line summary when closed. Use <b class="ui">Expand all</b> or <b class="ui">Collapse all</b> at the top.</li>
-    <li>The note opens as a full-height workspace: outline on the left, the note in the middle, the Chart / Last note / Intake / Preview panel on the right, and a bottom bar that stays on screen. The visit card at the top holds the template choice (Initial evaluation, Follow-up, Off), Autopopulate from record, Copy prior note and Visit template. Each part of the note is a card with a status dot and a one-line summary of what is documented.</li>
-    <li>Visit details show on one line. Select <b class="ui">Edit</b> to change them. <b class="ui">Autopopulate from record</b> and <b class="ui">Copy prior note</b> sit on the same line when available.</li>
-    <li>The right panel has tabs: <b>Chart</b>, <b>Last note</b> (with Copy prior note), <b>Intake</b> and a live <b>Preview</b> of the note.</li>
-    <li>The bottom bar shows how many required items are left (<b>N things to finish</b>). Select it to see the list.</li>
-  </ul>
-  <h3>Telehealth patients: insurance card photo</h3>
-  <p>When an insured patient opens their video visit link, the page asks for a photo of the front and back of their insurance card. Both sides are saved as one image under <b>Documents &gt; Insurance Card</b>, marked as a patient upload. Patients listed as self pay are not asked, and the page tells cash-pay patients they can skip it. If a card is already on file, the patient is only offered an optional update.</p>
   <h3>Deleting a document</h3>
   <p>Administrators and subadministrators see <b class="ui">Delete</b> next to each scanned or uploaded document, for example one filed to the wrong patient. This works for uploaded files (photo IDs, insurance card photos, patient uploads) in the Documents list as well as scanned documents. Signed consent forms and intake forms can't be deleted. You'll be asked for a reason. The file is removed from the chart permanently; the deletion (who, when and why) is kept in the audit log.</p>
   <h3>Upload a file</h3>
   <p>Choose <b class="ui">Upload file</b> or <b class="ui">Add scanned file</b> in the chart's Documents tile and pick a PDF or image.</p>
-  <h3 id="brief-note">Brief notes and chart flags</h3>
-  <p>On a patient's chart, choose <b class="ui">Brief note</b>, then the kind of note:</p>
-  <ul>
-    <li><b>Communication note:</b> for phone calls, messages and conversations about the patient. Anyone on staff can write one. Saving signs it with your name and the time. It can't be edited or deleted, but anyone on staff can add to it. Find them all under <b>Visits</b>, <b class="ui">Communication notes</b>. They are also under <b>Messages &amp; tasks</b>, and among the patient's encounters for providers. When someone who isn't a provider writes or adds to one, it shows in the providers' <b>Work inbox</b> until any provider opens it and chooses <b class="ui">Mark reviewed</b>.</li>
-    <li><b>Clinical note:</b> for licensed providers only. It has a general note, vitals, an image you can draw on, assessment and diagnosis, plan and tags. Sign and lock it like any other note. It isn't counted as a visit, and it appears in unbilled notes only if you enter a service code.</li>
-  </ul>
-  <p>To flag a chart, open the <b class="ui">&hellip;</b> menu and choose <b class="ui">Add chart flag</b>. An orange <b class="ui">Chart flag</b> button then shows on that chart for all staff. Choose it to read the flag. The flag is also listed beside an open encounter note, under <b class="ui">Problems</b> on the <b class="ui">Chart</b> tab, so providers see it while charting. Anyone on staff can add a flag. Administrators and subadministrators can clear one; for anyone else, set <b class="ui">Remove chart flags</b> to <b class="ui">Allowed</b> in their <b class="ui">Staff access &amp; permissions</b>. The EHR keeps a record of who added and cleared each flag. Patients can't see flags or communication notes in the portal, but both are part of the record, so keep the wording professional.</p>
-  <h3 id="psych-physical">Full physical exam window</h3>
-  <p>In a psychiatric follow-up, open <b>Objective</b>, then <b>Focused physical findings</b>, and choose the normal findings you observed. Ticking <b class="ui">Abnormal findings</b> opens a window with common abnormal findings for each body system.</p>
-  <p><b class="ui">Full physical exam</b>, in both the initial evaluation and the follow-up, opens every system with normal and abnormal findings. <b class="ui">Normal (examined)</b> marks one system normal; use it only for what you examined. Systems you leave blank stay out of the note. If an abnormal finding contradicts a normal one already chosen, the normal one is removed and you're told which.</p>
-  <p>The weight management follow-up has the same <b class="ui">Full physical exam</b> button beside <b>Additional findings</b>. Use it for HEENT, neck and skin, which no longer have their own rows. The wound and lesion map opens from <b>Skin</b> in that window, in the psychiatric notes too.</p>
-  <h3 id="ai-scribe">AI scribe</h3>
-  <p>If your administrator has turned it on for you, visit notes have an <b>AI scribe</b> box near the top.</p>
-  <ol>
-    <li>Tell the patient, and anyone else in the room, that you'd like to record. Choose <b class="ui">Record visit</b>, tick the permission box and choose <b class="ui">Start recording</b>. If anyone says no, don't record.</li>
-    <li>Use the bar at the bottom to pause or cancel. A recording can last up to 60 minutes. Keep the EHR tab open. After 15 minutes without a click, the chart is hidden but the recording continues.</li>
-    <li>Choose <b class="ui">Finish and write draft</b>. Correct the draft, untick anything you don't want and choose <b class="ui">Add selected to note</b>. It goes below what you already typed.</li>
-    <li>Read the note against the visit, tick <b>I reviewed and corrected the AI scribe text</b>, then sign as usual.</li>
-  </ol>
-  <p>The scribe can mishear or leave things out. It never changes diagnoses, allergies, medications or orders; it only lists what was mentioned so you can compare it with the chart. The EHR doesn't keep the recording. A draft you don't use is erased after 24 hours, and only you can open it.</p>
-  <p><b>Administrators:</b> open <b>Manage site</b>, then <b class="ui">Settings</b> beside AI scribe, to turn it on for a clinic, choose the providers and set a monthly limit of up to 40 hours. Recording stops when the clinic reaches it. You can give a clinic <b>extra hours at no charge</b>, for this month or every month. To remove the limit, tick <b>Unlimited AI scribe add-on</b>; its monthly price is added to that clinic under <b>Usage &amp; billing</b>.</p>
-  <p>The <b class="ui">OpenEvidence</b> button opens a separate website where you use your own account. The EHR sends it nothing.</p>
   <h3 id="fax">Fax records</h3>
   <p>Clinicians, supervising physicians, subadministrators who are also providers, and the organization administrator can fax records at clinics where faxing is turned on. The fax number only sends; it can't receive faxes.</p>
   <ol>
@@ -241,6 +216,8 @@ mark{background:#fff1a8;padding:0}
   <h3>Questionnaires</h3>
   <p>Use <b class="ui">Email questionnaire link</b> or <b class="ui">Text questionnaire link</b> for screening tools. Results appear in the chart for review. To review one, the clinician checks the attestation box. The comment is optional, except when an answer is about suicide or self-harm: then the assessment and follow-up must be written down. Patient intakes work the same way.</p>
   <p>Form templates are managed under <b class="ui">Forms &amp; documents</b> in the Settings menu.</p>
+  <h3>Previewing uploaded forms</h3>
+  <p>In <b class="ui">Forms &amp; documents</b>, <b class="ui">Open</b> now shows the form in the EHR (Word, PDF or image) with <b class="ui">Print</b> and <b class="ui">Download</b> buttons. Word previews may differ slightly from Word's layout; download for the original.</p>
 </section>
 
 <section id="schedule">
@@ -256,7 +233,7 @@ mark{background:#fff1a8;padding:0}
   <h3>Online booking</h3>
   <p>Visit types, hours and the public booking page are set in <b class="ui">Scheduling setup</b>. Use <b class="ui">Preview online booking</b> to see what patients see.</p>
   <h3>Reminder texts</h3>
-  <p>When reminder texts are turned on for the clinic, patients are texted before appointments. Administrators turn them on under <b>Administrator console → Manage site → Reminder texts</b>. Patients who reply STOP are not texted again.</p>
+  <p>When reminder texts are turned on for the clinic, patients marked OK to text are texted before appointments. The text can include video visit prep and, if your clinic uses online payments, the amount due with a payment link. Administrators turn them on under <b>Administrator console → Manage site → Reminder texts</b>. Patients who reply STOP are not texted again. The separate <b class="ui">Reminders</b> page under Settings is a planning screen and doesn't send anything.</p>
 </section>
 
 <section id="rooming">
@@ -266,6 +243,8 @@ mark{background:#fff1a8;padding:0}
     <li><b>Rooming:</b> open <b class="ui">Rooming &amp; vitals</b>, pick the patient, and choose <b class="ui">Record vitals</b>. Vitals flow into the visit note.</li>
     <li><b>Checkout:</b> <b class="ui">Visit checkout</b> handles charges, payments, follow-up scheduling and dispensing at the end of a visit.</li>
   </ul>
+  <h3>Height carries forward</h3>
+  <p>When you record vitals, Height is filled in from the patient's most recent recorded height, with the date and source shown under it. Change it if it is different today; BMI calculates as soon as weight is entered.</p>
 </section>
 
 <section id="notes">
@@ -299,6 +278,37 @@ mark{background:#fff1a8;padding:0}
   <h3>Nurse injection notes</h3>
   <p>Nurses can record an injection with <b class="ui">Injection note</b>. It can be routed to a provider to co-sign; the provider gets it in their Work inbox.</p>
   <p>Templates are managed in <b class="ui">Templates</b>. Subadministrators choose which built-in templates each clinic can use.</p>
+  <h3>Pain in the review of systems</h3>
+  <p>Every note template's review of systems now has <b>Pain</b> right after Constitutional, with the same choices as the other systems (for example Not reviewed / Denies / Endorses). Choosing <b>Endorses</b> (or <b>Pain present</b> / <b>Positive</b>, depending on the template) opens the detailed <b>Pain assessment</b> pop-up (body map, severity, quality, radiation and so on). A <b>Pain assessment…</b> button stays next to the Pain row to reopen it. The separate Pain assessment button under Subjective is no longer shown when the template has a Pain row.</p>
+  <p>If you mark a pain location, its picture appears right under the <b>Pain assessment</b> heading in the preview, the signed note and the printed note. Notes signed earlier show it there too; their saved text doesn't change.</p>
+  <h3>Detailed exams by body system</h3>
+  <p>In the encounter note's physical exam, each body system has its own highlighted button just before <b>Not assessed</b>: <b>Detailed neuro exam</b> (sensory, motor, reflexes, coordination and cranial nerves), <b>Detailed MSK / orthopedic exam</b>, <b>Detailed eye exam</b>, <b>Detailed ENT exam</b>, <b>Detailed cardiovascular exam</b>, <b>Detailed respiratory exam</b>, <b>Detailed abdominal exam</b> and <b>Detailed vascular / foot exam</b>. Each opens a pop-up with only that system's special tests. The button shows how many results are documented. Only tests you record appear on the signed note.</p>
+  <h3 id="psych-physical">Full physical exam window</h3>
+  <p>In a psychiatric follow-up, open <b>Objective</b>, then <b>Focused physical findings</b>, and choose the normal findings you observed. Ticking <b class="ui">Abnormal findings</b> opens a window with common abnormal findings for each body system.</p>
+  <p><b class="ui">Full physical exam</b>, in both the initial evaluation and the follow-up, opens every system with normal and abnormal findings. <b class="ui">Normal (examined)</b> marks one system normal; use it only for what you examined. Systems you leave blank stay out of the note. If an abnormal finding contradicts a normal one already chosen, the normal one is removed and you're told which.</p>
+  <p>The weight management follow-up has the same <b class="ui">Full physical exam</b> button beside <b>Additional findings</b>. Use it for HEENT, neck and skin, which no longer have their own rows. The wound and lesion map opens from <b>Skin</b> in that window, in the psychiatric notes too.</p>
+  <h3>Identity confirmed</h3>
+  <p>Encounter details in every note template now has <b>Identity confirmed</b> just below Reliability. Select <b class="ui">Yes</b> and choose how: patient identifiers (name and date of birth), government-issued photo ID, or Other (type the method). Select <b class="ui">No</b> and a box opens for the reason identity could not be confirmed; the note prints that reason. The signed note reads, for example, "Identity confirmed: Yes (confirmed with government-issued photo ID)".</p>
+  <h3>Note scrub before signing</h3>
+  <p>When you select <b class="ui">Sign &amp; lock</b>, the EHR checks the note for documentation that contradicts itself or the chart. It flags things like "No edema" and "Edema" both selected, NKDA alongside a medication allergy, a symptom denied in the ROS that the HPI says is present, an intact skin exam with wounds on the wound map, hands-on exam findings on a telehealth visit, a "None reported" history that conflicts with a diagnosis, pregnancy or sex-specific documentation that doesn't fit the patient, BMI codes that don't match the vitals, and new vs. established patient CPT mismatches. Choose <b>Go back and correct</b> to fix the note, or tick <b>I reviewed the flagged documentation and it is correct as written</b> to sign anyway. Signing with flags records them on the note and in the audit log.</p>
+  <h3>Printed note layout</h3>
+  <p>On initial evaluations (all templates), the printed and signed note lists the weight-loss visit, past medical history, review of systems and physical exam one item per line with bullets. On primary care and psychiatric follow-ups, the review of systems prints as a list. Weight management follow-ups keep the earlier layout. Wound entries print under <b>Skin</b>, with the wound map directly beneath them. The note form itself is unchanged.</p>
+  <h3>Printing notes and charts</h3>
+  <p>Printed notes and chart prints show the patient's name, date of birth and record ID at the top of every page, and the clinic name with <b>Page X of Y</b> at the bottom (Chrome and Edge). Section headings stay with their text, and the wound map, signature block and coding box are never split across pages.</p>
+</section>
+
+<section id="scribe">
+  <h2>AI scribe</h2>
+  <p>If your administrator has turned it on for you, visit notes have an <b>AI scribe</b> box near the top.</p>
+  <ol>
+    <li>Tell the patient, and anyone else in the room, that you'd like to record. Choose <b class="ui">Record visit</b>, tick the permission box and choose <b class="ui">Start recording</b>. If anyone says no, don't record.</li>
+    <li>Use the bar at the bottom to pause or cancel. A recording can last up to 60 minutes. Keep the EHR tab open. After 15 minutes without a click, the chart is hidden but the recording continues.</li>
+    <li>Choose <b class="ui">Finish and write draft</b>. Correct the draft, untick anything you don't want and choose <b class="ui">Add selected to note</b>. It goes below what you already typed.</li>
+    <li>Read the note against the visit, tick <b>I reviewed and corrected the AI scribe text</b>, then sign as usual.</li>
+  </ol>
+  <p>The scribe can mishear or leave things out. It never changes diagnoses, allergies, medications or orders; it only lists what was mentioned so you can compare it with the chart. The EHR doesn't keep the recording. A draft you don't use is erased after 24 hours, and only you can open it.</p>
+  <p><b>Administrators:</b> open <b>Manage site</b>, then <b class="ui">Settings</b> beside AI scribe, to turn it on for a clinic, choose the providers and set a monthly limit of up to 40 hours. Recording stops when the clinic reaches it. You can give a clinic <b>extra hours at no charge</b>, for this month or every month. To remove the limit, tick <b>Unlimited AI scribe add-on</b>; its monthly price is added to that clinic under <b>Usage &amp; billing</b>.</p>
+  <p>The <b class="ui">OpenEvidence</b> button opens a separate website where you use your own account. The EHR sends it nothing.</p>
 </section>
 
 <section id="pin">
@@ -336,6 +346,12 @@ mark{background:#fff1a8;padding:0}
   <h3>Before the visit</h3>
   <p>Use <b class="ui">Test camera</b> / <b class="ui">Camera check</b> to make sure your camera and microphone work.</p>
   <div class="tip">Patients should use an up-to-date Chrome, Edge or Safari, allow camera and microphone when asked, and join over Wi-Fi when possible.</div>
+  <h3>Telehealth visit prep reminder</h3>
+  <p>In <b class="ui">Clinic &amp; team settings</b>, open <b>Telehealth visit prep</b> &gt; <b class="ui">Settings</b>. Turn it on, tick what patients should have ready (recent blood pressure, heart rate, weight, blood sugar, temperature, oxygen level, medications, ID and insurance card) and add your own reminder text if you like. A preview shows the wording. The line is added to that clinic's video visit reminders: the join-link email and text (including automatic reminders) and the appointment reminder text. Each clinic site keeps its own list; in-person reminders are unchanged. Clinics that haven't changed this setting remind patients about weight, blood pressure and pulse by default.</p>
+  <h3>Patient readings before a video visit</h3>
+  <p>When a patient opens their video visit link, they are asked for a recent weight, blood pressure and pulse (and when they measured them) before the join panel appears. They can choose <b class="ui">I don't have these right now</b> and still join. Readings are saved to the chart's measurements as <b>Patient reported</b>, linked to that appointment, so they show in the note's recorded measurements. In-person visits are not affected.</p>
+  <h3>Telehealth patients: insurance card photo</h3>
+  <p>When an insured patient opens their video visit link, the page asks for a photo of the front and back of their insurance card. Both sides are saved as one image under <b>Documents &gt; Insurance Card</b>, marked as a patient upload. Patients listed as self pay are not asked, and the page tells cash-pay patients they can skip it. If a card is already on file, the patient is only offered an optional update.</p>
 </section>
 
 <section id="rx">
@@ -420,7 +436,7 @@ mark{background:#fff1a8;padding:0}
     <li><b>After payment:</b> card payments post to the patient's account by themselves and show under <b class="ui">Online bills</b>. Refunds are made in Stripe, then reversed on the patient's account.</li>
   </ul>
   <h3 id="billing-connection">Billing connection setup</h3>
-  <p>This one screen collects what a clinic needs to register with a clearinghouse such as Availity and enroll with payers. Billing staff, subadministrators and the organization administrator can open it.</p>
+  <p>This one screen collects what a clinic needs to register with a clearinghouse (Availity, Inovalon or Claim.MD) and enroll with payers. Billing staff, subadministrators and the organization administrator can open it.</p>
   <ol>
     <li>Go to <b class="ui">Claims &amp; billing</b> and choose <b class="ui">Billing connection setup</b>. Administrators can also open it from <b>Integrations</b> or when editing a clinic.</li>
     <li>Check the details already filled in. Green notes show what came from clinic settings; they count once you choose <b class="ui">Save</b>.</li>
@@ -430,10 +446,29 @@ mark{background:#fff1a8;padding:0}
     <li>Add the customer, submitter and receiver IDs when the clearinghouse gives them to you.</li>
     <li>As each payer approves the clinic, edit that payer and set its enrollment to <b>Approved</b>, then save the setup screen again.</li>
   </ol>
-  <div class="warn"><b>Electronic billing isn't live yet.</b> Completing this setup gets the clinic ready. It doesn't send claims or check coverage with payers. Never enter a clearinghouse password, API key or secret in the EHR.</div>
+  <div class="warn"><b>Electronic billing isn't live yet.</b> Completing this setup gets the clinic ready. It doesn't send claims or check coverage with payers. Never enter a clearinghouse password, API key or secret on these screens.</div>
   <details><summary>It says my NPI isn't valid</summary><p>Every NPI has a built-in check digit, so one wrong or swapped digit is caught. Compare it with the NPPES registry. A provider's NPI is corrected in <b>Provider credentialing</b>.</p></details>
   <details><summary>I can't choose the clearinghouse</summary><p>Only the organization administrator can choose or change it. Other billing staff can complete the rest.</p></details>
   <details><summary>It says someone else updated the setup</summary><p>Another person saved changes while you had it open. Close it, open it again and re-enter your changes.</p></details>
+  <h3 id="clearinghouse">Clearinghouse workspace</h3>
+  <p>Open <b class="ui">Claims &amp; billing</b> and choose <b class="ui">Clearinghouse workspace</b> to prepare for electronic billing once the clinic has chosen Availity, Inovalon or Claim.MD.</p>
+  <ul>
+    <li><b>Payer routes &amp; enrollment:</b> record each payer's ID and enrollment for that clearinghouse. For Claim.MD, enter each payer's IDs and enrollments here. IDs from another clearinghouse aren't copied, because they can differ.</li>
+    <li><b>Local claim preparation:</b> checks a ready worksheet from a signed visit and holds it. Nothing is sent.</li>
+    <li><b>Test area:</b> uses made-up claims only.</li>
+  </ul>
+  <p>Until a connection is live, submit claims the way your clinic does now. <b class="ui">CMS-1500 data</b> shows what goes on each claim.</p>
+</section>
+
+<section id="reports">
+  <h2>Reports</h2>
+  <ul>
+    <li><b>Clinical:</b> productivity, <b class="ui">Unsigned &amp; unlocked notes</b> (every note still to be signed, oldest first), supervisory review, diagnoses and procedures, and orders.</li>
+    <li><b>Practice:</b> overview, scheduling, workload, communications, inventory and dispensing, counts, and audit activity.</li>
+    <li><b>Billing &amp; financial:</b> revenue cycle, patient collections and inventory expenses.</li>
+  </ul>
+  <p>Choose a report, then a <b class="ui">Time frame</b>: today, week, month, quarter, year, all dates or custom dates. Use <b class="ui">Export report CSV</b> or <b class="ui">Print / PDF report</b> to keep a copy.</p>
+  <p>If a report is missing, ask your administrator to turn it on under <b>Report access</b>. Viewing and exporting are set separately.</p>
 </section>
 
 <section id="portal">
@@ -443,6 +478,56 @@ mark{background:#fff1a8;padding:0}
     <li>Manage a patient's portal sign-in with <b class="ui">Manage this patient's access</b>, and what patients can see with <b class="ui">Portal visibility</b>.</li>
     <li>Reply to patient messages from the Work inbox with <b class="ui">Reply to patient</b>.</li>
   </ul>
+</section>
+
+<section id="setup">
+  <h2>Set up a new clinic</h2>
+  <p>Work through these in order. The organization administrator creates the clinic and does the Administration steps. Subadministrators can do the scheduling, forms, templates and inventory for their own clinic. You can stop and come back at any point.</p>
+  <h3>1. Create the clinic</h3>
+  <ol>
+    <li>Open <b class="ui">Administrator console</b> and choose <b class="ui">Add clinic</b>. Enter the name, specialty, address, phone and time zone. Appointment times use this time zone.</li>
+    <li>Choose <b class="ui">Manage site</b> and add <b>Clinic identifiers</b> (NPI, EIN/TIN, license) and <b>Exam rooms</b>.</li>
+  </ol>
+  <h3>2. Add your team</h3>
+  <ol>
+    <li>In <b class="ui">Manage site</b>, choose <b class="ui">Add provider</b> or <b class="ui">Add staff / subadministrator</b>. Each person with an email address gets an invitation to set their password.</li>
+    <li>In <b class="ui">Provider credentialing</b>, enter each provider's NPI, state licenses and DEA, and assign a supervising physician if their notes need a co-signature.</li>
+    <li>Give extra access where needed. See <a href="#roles">What each role sees</a> and <a href="#view-only">View-only access</a>.</li>
+  </ol>
+  <h3>3. Set up scheduling</h3>
+  <ol>
+    <li>Open <b class="ui">Scheduling setup</b>. Set clinic hours, how far ahead patients can book, and telehealth days and times.</li>
+    <li>In <b class="ui">Appointment types</b>, set each visit's length, whether it can be a video visit, and its self-pay and insured fees. Checkout and patient bills use these fees.</li>
+    <li>In <b class="ui">Providers &amp; time off</b>, set each provider's schedule.</li>
+    <li>Turn on online booking if you want it, then choose <b class="ui">Preview online booking</b>. The booking, new patient and staff sign-in links are in <b class="ui">Clinic &amp; team settings</b> under <b>Links</b>.</li>
+  </ol>
+  <h3>4. Choose forms and templates</h3>
+  <ul>
+    <li><b class="ui">Clinic &amp; team settings</b>, <b>Forms to sign</b>: choose which forms staff can send for signature.</li>
+    <li><b class="ui">Templates</b>: turn note templates on or off, and add your own note templates, visit types and screening tools.</li>
+  </ul>
+  <h3>5. Turn on the services you use</h3>
+  <p>All of these are in <b class="ui">Manage site</b>, clinic by clinic. Those marked * start off.</p>
+  <ul>
+    <li><b>Reminder texts*</b> and <b>Telehealth visit prep</b>. See <a href="#schedule">Scheduling &amp; reminders</a> and <a href="#telehealth">Telehealth</a>.</li>
+    <li><b>Patient payments*</b>: online bills and the clinic's own Stripe key. See <a href="#patient-payments">Online bills and patient payments</a>.</li>
+    <li><b>Outbound fax*</b>. See <a href="#documents">Scanning, documents &amp; sharing</a>.</li>
+    <li><b>AI scribe*</b>. See <a href="#scribe">AI scribe</a>.</li>
+    <li><b>CSMD tools</b> and <b>State CSMD reporting</b>, for clinics that dispense controlled substances. See <a href="#csmd">CSMD</a>.</li>
+  </ul>
+  <h3>6. Protect the clinic</h3>
+  <ul>
+    <li><b>Two-step sign-in (MFA):</b> choose <b class="ui">Manage MFA</b> and make it optional or required.</li>
+    <li><b>Login locations:</b> limit where staff can sign in, if you want to. See <a href="#login-locations">Limit where staff can sign in</a>.</li>
+    <li><b class="ui">Security monitor</b>: choose who gets the daily report.</li>
+  </ul>
+  <h3>7. Prepare billing and inventory</h3>
+  <ul>
+    <li>Add insurance payers and complete <b class="ui">Billing connection setup</b>. See <a href="#billing">Billing &amp; payments</a>.</li>
+    <li>If you dispense in the office, add stock items, receive your stock by lot and print a test label. See <a href="#dispense">Dispensing &amp; inventory</a>.</li>
+    <li>Set up scanners under <b class="ui">Devices &amp; scanners</b>, or use a camera.</li>
+  </ul>
+  <div class="tip">Before the first real patient, practice with a made-up one: book, check in, write a note, sign it and check out.</div>
 </section>
 
 <section id="settings">
@@ -455,14 +540,27 @@ mark{background:#fff1a8;padding:0}
   </ul>
 </section>
 
+<section id="roles">
+  <h2>What each role sees</h2>
+  <p>The menu shows only what a person's role allows. The organization administrator sees everything. These are the starting points:</p>
+  <ul>
+    <li><b>Subadministrator:</b> runs one clinic: schedule, checkout, patients, review queue, patient payments, reports, team, forms, templates, inventory, portal access and scanners. A subadministrator who is also a provider can chart too.</li>
+    <li><b>Clinician:</b> schedule, rooming, patients, encounters, orders and results, telehealth, inventory, reports and record releases.</li>
+    <li><b>Nurse:</b> schedule, rooming and vitals, patients, forms and inventory.</li>
+    <li><b>Front desk:</b> schedule, checkout, patients, patient payments, forms, kiosk and reports.</li>
+    <li><b>Billing:</b> checkout, patients, claims and billing, patient payments, reports and billing setup.</li>
+  </ul>
+  <p>To give someone more, use <b>Staff access &amp; permissions</b> in the <a href="#admin">Administrator console</a>, or the access button on their row in <b class="ui">Clinic &amp; team settings</b>.</p>
+</section>
+
 <section id="admin">
   <h2>Administrator console</h2>
   <p>For the organization administrator (and subadministrators where granted).</p>
   <ul>
-    <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), reminder texts, outbound fax, CSMD tools, State CSMD reporting and clinic access.</li>
+    <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), exam rooms, telehealth, AI scribe, outbound fax, patient payments, reminder texts, CSMD tools, State CSMD reporting, login locations, two-step sign-in and clinic access.</li>
     <li><b>New clinic billing:</b> after you create a clinic, edit it and choose <b class="ui">Billing connection setup</b>. The name, address, phone and identifiers you already entered are filled in for you.</li>
     <li><b>Staff access &amp; permissions:</b> expand the tile, then click a clinic to see its staff and grant extra module or report access. Each area can be <b>Off</b>, <b>View only</b> or <b>Full access</b>. See <a href="#view-only">View-only access</a>.</li>
-    <li><b>Records:</b> <b class="ui">Records &amp; migration</b> has exports and backups (<b class="ui">Download current full backup</b>).</li>
+    <li><b>Records:</b> <b class="ui">Records &amp; migration</b> has exports and backups (<b class="ui">Export records</b>). See <a href="#records">Records &amp; migration</a>.</li>
   </ul>
   <h3 id="security-monitor">Security monitor</h3>
   <p>Open <b>Security monitor</b> under Administration. It records sign-ins, failed sign-ins, charts opened, and records printed, faxed, downloaded or released, then points out anything unusual. Use <b>View</b> to switch between the whole system and one clinic.</p>
@@ -470,7 +568,7 @@ mark{background:#fff1a8;padding:0}
     <li><b>Emailed right away:</b> a staff or administrator sign-in from outside the US, back-to-back failed sign-ins from one address, one address trying several accounts, a sign-in right after repeated failures, and a full records export.</li>
     <li><b>In the daily report:</b> new places, unusual hours, unusually many charts or printouts, repeated blocked sign-ins, and charts that match a coworker's name or share the person's last name.</li>
     <li><b>Reports:</b> they arrive each morning after 7 Central. In <b class="ui">Settings</b>, add other people and choose the whole system or one clinic for each. Reports never name patients.</li>
-    <li><b>Clinic view for a subadministrator:</b> switch to the clinic, open <b class="ui">Settings</b> and tick the person's name. They can view that clinic only, can't change anything, and don't see items about themselves.</li>
+    <li><b>Clinic view for a subadministrator:</b> switch to the clinic, open <b class="ui">Settings</b> and tick the person's name. They can view that clinic only, can't change anything, and don't see items about themselves. Sign-ins, failed sign-ins, login locations and access changes are shown only to the organization administrator, both here and in the activity log.</li>
     <li><b>Travel:</b> add approved trips in <b class="ui">Settings</b> so the person isn't flagged or blocked while abroad.</li>
   </ul>
   <p>An item is something to check, not proof of a breach. A VPN or phone connection can show the wrong country. When you've looked into an item, choose <b class="ui">Mark reviewed</b> and note what you found. If you think patient information was exposed, contact your privacy officer right away.</p>
@@ -486,7 +584,7 @@ mark{background:#fff1a8;padding:0}
     <li>Ask your internet provider whether your address stays the same. If it changes, staff are locked out until the list is updated.</li>
     <li>Staff in other places lose access right away. Add the locations of anyone who works from home.</li>
     <li>The organization administrator can always sign in. Patients, online booking and patient links aren't affected.</li>
-    <li>The activity log records changes and blocked sign-ins.</li>
+    <li>Changes and blocked sign-ins are recorded where only the organization administrator can see them.</li>
   </ul>
   <details><summary>It says you can open this clinic only from approved locations</summary><p>The message shows your network address. Send it to your administrator or subadministrator and ask them to approve it. If you are at the clinic, check that you're on the clinic's Wi-Fi and not phone data or a VPN.</p></details>
   <h3 id="view-only">View-only access</h3>
@@ -503,7 +601,54 @@ mark{background:#fff1a8;padding:0}
     <li>View only adds to a person's role. It does not take away anything the role already allows.</li>
     <li><b>Two-step sign-in (MFA):</b> in the <b>Administrator console</b>, choose <b class="ui">Manage MFA</b> for administrators or a clinic: off, optional or required, with an authenticator app, a texted code, or either. Subadministrators manage their own clinic, also under <b>Clinic &amp; team settings</b>. Each person saves recovery codes at setup; if a phone is lost, use <b class="ui">Reset</b> after confirming who they are. Your own settings are under <b class="ui">Sign-in security</b> at the top of the page.</li>
     <li>Report viewing and exporting are set separately under <b>Report access</b>.</li>
-    <li><b>Reports</b> are grouped into Clinical, Practice, and Billing &amp; financial. <b class="ui">Unsigned &amp; unlocked notes</b> lists every note still to be signed, oldest first; it starts at All dates. Every report has a <b class="ui">Time frame</b> menu: today, week, month, quarter, year, all dates or custom dates. Existing staff need it turned on under <b>Report access</b>.</li>
+  </ul>
+</section>
+
+<section id="credentialing">
+  <h2>Provider credentialing</h2>
+  <p>Open <b class="ui">Provider credentialing</b> under Administration. It keeps each provider's NPI, state licenses, DEA registrations and supervising physician, and lists anything expired or expiring within 90 days.</p>
+  <ul>
+    <li>Choose <b class="ui">Manage credentials</b> to update a provider, or <b class="ui">Assign supervisor</b> to set who co-signs their notes.</li>
+    <li>Billing, CSMD reports and e-prescribing use the NPI and DEA entered here.</li>
+    <li>The EHR reminds you of dates. It doesn't check licenses with the state or the DEA.</li>
+  </ul>
+</section>
+
+<section id="integrations">
+  <h2>Integrations</h2>
+  <p>This page plans outside connections for each clinic. Saving a plan here doesn't turn a connection on.</p>
+  <ul>
+    <li><b>Insurance billing:</b> opens <a href="#billing-connection">Billing connection setup</a>. Not live yet.</li>
+    <li><b>Labcorp:</b> the organization administrator can choose <b class="ui">Labcorp setup</b> to record the clinic's account number, the IDs Labcorp assigns and how far the request has gone. No orders are sent and no results come in yet, so keep ordering the way you do now.</li>
+    <li><b>E-prescribing:</b> set how eNavvi prescription updates reach the medication list. See <a href="#rx">Prescriptions &amp; orders</a>.</li>
+    <li><b>Imaging and CSMD history:</b> planning only.</li>
+  </ul>
+  <div class="warn"><b>Never type a vendor password, API key or secret on this page.</b> The only key entered in the EHR is a clinic's Stripe key, under <a href="#patient-payments">Patient payments</a>.</div>
+</section>
+
+<section id="records">
+  <h2>Records &amp; migration</h2>
+  <h3>Release a patient's record</h3>
+  <p>Choose <b class="ui">Prepare release</b>, then the patient, recipient and sections. After you deliver it, record how it was sent.</p>
+  <h3>Back up or move to another EHR</h3>
+  <ol>
+    <li>The organization administrator chooses <b class="ui">Export records</b>.</li>
+    <li>For a move, pick <b>Universal migration format</b>. It holds readable charts, signed notes, scanned documents and data files. For a backup to restore here, pick <b>Complete organization backup</b>.</li>
+    <li>Confirm and choose <b class="ui">Download export</b>.</li>
+  </ol>
+  <div class="warn">Exports aren't encrypted and contain patient records. Store them only somewhere secure, and ask the new vendor which format they accept. Every full export is reported by the security monitor.</div>
+  <h3>Bring records in</h3>
+  <p><b class="ui">Upload &amp; preview</b> reads an EdgeClinical backup, a FHIR R4 file or a patient CSV, and shows what will be added first. Possible duplicates are skipped for you to check.</p>
+</section>
+
+<section id="usage">
+  <h2>Usage &amp; billing</h2>
+  <p>For the organization administrator. It shows what each clinic is billed for the month: provider licenses, e-prescribing add-ons and the unlimited AI scribe add-on. Each clinic is billed on the highest number in use during the month.</p>
+  <ul>
+    <li>Choose <b class="ui">Details</b> to see who is counted and what changed.</li>
+    <li>Nurses, front desk, billing staff and subadministrators who aren't providers don't use a license.</li>
+    <li>Suspend an account when someone leaves so it isn't counted next month.</li>
+    <li><b class="ui">Export CSV</b> saves the month's figures.</li>
   </ul>
 </section>
 
