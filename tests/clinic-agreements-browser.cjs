@@ -34,7 +34,7 @@ async function api(path,data,email=owner,expected=200){
  const subscriber=await pageFor(client);
  await subscriber.evaluate(()=>nav("settings"));
  await subscriber.getByRole("button",{name:"Clinic agreements",exact:true}).click();
- await subscriber.getByText("Fictional Subscriber LLC",{exact:true}).waitFor();await choose(subscriber);
+ await subscriber.getByRole("dialog",{name:"Clinic agreements"}).getByRole("heading",{name:"Fictional Subscriber LLC",exact:true}).waitFor();await choose(subscriber);
  const signed=subscriber.getByRole("button",{name:"Electronically sign agreement",exact:true});assert.equal(await signed.isDisabled(),true);
  await subscriber.getByLabel("Full legal name (typed electronic signature)").fill("Sample Clinic Officer");await subscriber.getByLabel("Title / authority").fill("Owner");
  await subscriber.getByLabel(/I confirm that the Subscriber name/).check();assert.equal(await signed.isDisabled(),true);
