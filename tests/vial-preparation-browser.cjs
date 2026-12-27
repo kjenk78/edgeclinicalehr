@@ -70,6 +70,7 @@ const base="http://localhost:18892";
     const vial=await page.evaluate(()=>scoped("stockLots").find(l=>l.prep));
     assert.equal(vial.number,"TEST-BULK");assert.equal(await balance(vial.id),450);
     assert.equal(await page.evaluate(()=>itemAvailable(stockItem("fph"))),450);
+    await page.getByText("Print labels for these vials?").waitFor();await page.evaluate(()=>close());
     await shot(page,"vial-ready");
     await page.getByRole("tab",{name:/Bulk supply/}).click();await shot(page,"vial-bulk");
     assert.match(await page.locator("table").first().innerText(),/2550 Tablet[\s\S]*10 × 45-count/);

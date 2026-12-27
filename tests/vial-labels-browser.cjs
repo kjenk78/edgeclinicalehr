@@ -1,0 +1,79 @@
+// Stock vial labels, barcodes and the optional scan when dispensing (fictional data only) against the real server.
+// Run: node tests/vial-labels-browser.cjs (requires Playwright and Chromium).
+const {chromium}=require("playwright");
+const assert=require("node:assert/strict"),path=require("node:path");
+process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";process.env.PORT="18893";process.env.OWNER_EMAIL="admin@example.invalid";
+const base="http://localhost:18893";
+(async()=>{
+  const {store}=await import("../lib/store.mjs"),{loadDb}=await import("../lib/api.mjs"),{verifyIdToken}=await import("../lib/identity.mjs");
+  await import("../server.mjs");
+  const c=(await loadDb({kind:"admin",role:"Administrator",uid:"owner",email:"admin@example.invalid",clinic:"",recordId:""})).clinics[0],id=c.id,at=new Date().toISOString();
+  const today=new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"});
+  const rec=(coll,item)=>({coll:"records",id:coll+"__"+item.id,fields:{coll,rid:item.id,clinic:coll==="clinics"?item.id:item.clinic,patient:coll==="patients"?item.id:item.patient||"",data:JSON.stringify(item)}});
+  const clin=await verifyIdToken("mock:clinician@example.invalid");
+  const lot=(k,number,size)=>[rec("stockLots",{id:"fv"+k,clinic:id,item:"fph",number,expiry:"2099-01-31",quarantine:false,prep:{source:"fbot",size}}),rec("stockMoves",{id:"fvm"+k,clinic:id,lot:"fv"+k,kind:"Vial preparation",delta:size*4,reason:"Test",at,prep:"t"+k})];
+  await store.commit([
+    rec("clinics",{...c,name:"MedWoRx Test Clinic"}),
+    rec("staff",{id:"fclin",clinic:id,name:"Dr Test Clinician",role:"Clinician",email:"clinician@example.invalid",access:{status:"Active",grants:[]}}),
+    {coll:"users",id:clin.uid,fields:{email:clin.email,kind:"staff",role:"Clinician",clinic:id,recordId:"fclin",status:"Active"}},
+    rec("patients",{id:"fp1",clinic:id,name:"Test Patient",dob:"1980-01-01",ins:"Self pay",dx:[],meds:[],medications:[],vaccines:[]}),
+    rec("notes",{id:"fn1",clinic:id,patient:"fp1",date:today,provider:"Dr Test Clinician",type:"Follow-up",status:"Draft",dx:[],addenda:[],supervisorSignatures:[],reviewRequests:[]}),
+    rec("stockItems",{id:"fph",clinic:id,name:"Phentermine hydrochloride",strength:"37.5 mg tablet",ndc:"54321-876-01",labeler:"Fictional Labs Inc.",unit:"Tablet",bulk:true,reorder:0}),
+    rec("stockLots",{id:"fbot",clinic:id,item:"fph",number:"TEST-BULK",expiry:"2099-01-31",quarantine:false}),
+    rec("stockMoves",{id:"frec",clinic:id,lot:"fbot",kind:"Received",delta:3000,schedule:"IV",reason:"Test invoice",at}),
+    ...lot("30","TEST-BULK",30),
+    rec("stockItems",{id:"fother",clinic:id,name:"Fictional other medication",strength:"10 mg tablet",unit:"Tablet",bulk:true,reorder:0}),
+    rec("stockLots",{id:"foth",clinic:id,item:"fother",number:"OTHER-1",expiry:"2099-01-31",quarantine:false,prep:{source:"fbot2",size:30}}),
+    rec("stockLots",{id:"fbot2",clinic:id,item:"fother",number:"OTHER-1",expiry:"2099-01-31",quarantine:false}),
+    rec("stockMoves",{id:"fom",clinic:id,lot:"foth",kind:"Vial preparation",delta:60,reason:"Test",at,prep:"o"})
+  ]);
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:["--no-sandbox"]});
+  const errors=[];
+  const open=async email=>{
+    const ctx=await browser.newContext({viewport:{width:1440,height:1000}}),page=await ctx.newPage();
+    page.on("pageerror",e=>errors.push(e.message));
+    page.on("response",async r=>{if(r.status()>=400&&r.url().includes("/api/"))errors.push(r.status()+" "+r.url()+" "+(await r.text()).slice(0,200))});
+    await page.addInitScript(e=>sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:"+e,refreshToken:"",exp:Date.now()+3600000})),email);
+    await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
+    await page.evaluate(cid=>{if(clinicId!==cid)clinicId=cid},id);return page;
+  };
+  const shot=async(p,n)=>{if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,n+".png")})};
+  try{
+    let page=await open("admin@example.invalid");const el=n=>page.locator('#modal-root [name="'+n+'"]'),submit=()=>page.locator("#modal-root button[type=submit]").click();
+    // Filling vials offers their labels, one for each vial.
+    await page.evaluate(()=>{nav("inventory");vialPrepForm("fph")});await el("size").fill("45");await el("vials").fill("6");await el("staff").selectOption({index:1});await el("confirmed").check();await submit();
+    await page.getByText("Print labels for these vials?").waitFor();assert.equal(await el("copies").inputValue(),"6");assert.equal(await el("schedule").inputValue(),"IV","from the bottle's receipt");await page.waitForTimeout(300);await shot(page,"vial-label-prompt");
+    const text=(await page.locator("[data-vl-preview]").innerText()).replace(/\s+/g," ");for(const t of ["MedWoRx Test Clinic","C-IV","Phentermine hydrochloride 37.5 mg tablet","QTY 45","Lot TEST-BULK","Exp 01/31/2099","Mfr Fictional Labs Inc.","NDC 54321-876-01"])assert.ok(text.includes(t),t+" in "+text);
+    // A sheet already started: six labels from position 38 use the last three places, then a second sheet.
+    await page.evaluate(()=>{window.printed=0;const o=document.body.append.bind(document.body);document.body.append=(...a)=>{o(...a);for(const f of a)if(f.tagName==="IFRAME")f.contentWindow.print=()=>{window.printed++}}});
+    await el("start").fill("38");await page.getByRole("button",{name:"Print labels"}).click();await page.waitForTimeout(400);
+    const sheet=()=>page.evaluate(()=>{const d=document.querySelector("iframe[data-vial-sheet]").contentDocument;return {html:d.documentElement.outerHTML,pages:[...d.querySelectorAll("section")].map(s=>[...s.querySelectorAll(".cell")].map(c=>[c.style.left,c.style.top]))}});
+    let s=await sheet();assert.deepEqual(s.pages.map(p=>p.length),[3,3]);assert.deepEqual(s.pages[0],[["2.25in","9.5in"],["4.25in","9.5in"],["6.25in","9.5in"]]);assert.deepEqual(s.pages[1][0],["0.25in","0.5in"]);
+    // Nothing on a label is cut off, even with long names, and a full sheet is exactly one page.
+    await page.evaluate(()=>{stockItem("fother").name="Fictional extended release amphetamine and dextroamphetamine mixed salts";stockItem("fother").strength="Fictional 12.5 mg; Other fictional 12.5 mg capsule, extended release"});
+    const view=await browser.newPage({viewport:{width:816,height:1056}});for(const l of ["fv30","foth"]){const html=await page.evaluate(l=>EdgeVial.label(stockLot(l),"IV"),l),css=/<style>[\s\S]*<\/style>/.exec(s.html)[0];await view.setContent(css+html);
+      assert.equal(await view.evaluate(()=>{const v=document.querySelector(".vl"),r=v.getBoundingClientRect();return v.scrollHeight<=v.clientHeight&&[...v.children].every(e=>{const b=e.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom+.5})&&[...v.querySelectorAll(".vl-drug,.vl-facts,.vl-note")].every(e=>e.scrollWidth<=e.clientWidth+1)}),true,l+" fits");if(process.env.SHOTS)await view.locator(".vl").screenshot({path:path.join(process.env.SHOTS,"vl-"+l+".png")})}
+    await el("start").fill("1");await el("copies").fill("40");await page.getByRole("button",{name:"Print labels"}).click();await page.waitForTimeout(400);s=await sheet();assert.deepEqual(s.pages.map(p=>p.length),[40]);await view.setContent(s.html);if(process.env.SHOTS){await view.screenshot({path:path.join(process.env.SHOTS,"vial-label-sheet.png")});}
+    const pdf=await view.pdf({preferCSSPageSize:true});assert.equal((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)||[]).length,1,"one page");if(process.env.SHOTS)require("node:fs").writeFileSync(path.join(process.env.SHOTS,"vial-label-sheet.pdf"),pdf);
+    // Wrong entries are refused, and a controlled medication can't be labeled as not controlled.
+    const n=await page.evaluate(()=>window.printed);await el("copies").fill("0");await page.getByRole("button",{name:"Print labels"}).click();await page.getByText("Enter 1 to 400 labels.").waitFor();await el("copies").fill("1");await el("schedule").selectOption("Noncontrolled");await page.getByRole("button",{name:"Print labels"}).click();await page.getByText("is a controlled substance",{exact:false}).waitFor();assert.equal(await page.evaluate(()=>window.printed),n);
+    // The barcode is a valid Code 128 number: every symbol is 11 wide, plus the stop bar.
+    assert.equal(await page.evaluate(()=>{const c=EdgeVial.code(stockLot("fv30")),d=new DOMParser().parseFromString(EdgeVial.barcode(c),"image/svg+xml"),r=[...d.querySelectorAll("g rect")],last=r.at(-1);return /^\d{10}$/.test(c)&&+last.getAttribute("x")+ +last.getAttribute("width")-10===11*7+13}),true);
+    await page.evaluate(()=>{close();return EdgeSync.flushConfirmed()});assert.ok((await store.query("records",[["coll","audit"]])).some(r=>/Stock vial labels printed: 40/.test(r.data)));
+    await page.evaluate(()=>stockDetail("fph"));await page.locator("#modal-root").getByRole("button",{name:"Vial labels"}).first().waitFor();
+    const codes=await page.evaluate(()=>Object.fromEntries(scoped("stockLots").filter(l=>l.prep).map(l=>[l.item+l.prep.size,EdgeVial.code(l)])));assert.equal(new Set(Object.values(codes)).size,3);await page.context().close();
+    // Dispensing: the scan picks the vial, and a 30-count vial scanned for a 45-count supply stops the form.
+    page=await open("clinician@example.invalid");await page.evaluate(()=>openClinicalEncounter(scoped("notes").find(n=>n.id==="fn1")));const box=page.locator("[data-vial-scan]"),scan=async v=>{await page.locator("[data-vial-input]").click();await page.keyboard.type(v);await page.keyboard.press("Enter")};
+    await page.evaluate(()=>dispenseSelect("","fph"));await scan("0000000000");await page.getByText("isn\u2019t one of this clinic",{exact:false}).waitFor();await scan(codes.fother30);await page.getByText("isn\u2019t one of the choices",{exact:false}).waitFor();
+    await scan(codes.fph45);await box.getByText("Selected: Phentermine hydrochloride 37.5 mg tablet, 45 tablets",{exact:false}).waitFor();assert.match(await el("lot").locator("option:checked").innerText(),/45-count/);await shot(page,"vial-scan-pick");await submit();
+    await box.getByText("Vial scanned",{exact:false}).waitFor();await scan(codes.fph30);await box.getByText("Wrong vial.",{exact:false}).waitFor();await shot(page,"vial-scan-wrong");
+    for(const [k,v] of Object.entries({quantity:"45",dose:"37.5 mg",route:"Oral",frequency:"Take 1 tablet by mouth every morning",indication:"Weight management"}))await el(k).fill(v);await el("dispensedById").selectOption("fclin");for(const b of await page.locator("#modal-root input[type=checkbox]").all())await b.check();
+    await submit();await page.getByText("The scanned vial doesn\u2019t match",{exact:false}).waitFor();assert.equal(await page.evaluate(()=>scoped("dispenses").length),0);
+    await scan(codes.fph45);await box.getByText("Right vial",{exact:false}).waitFor();await submit();await page.waitForFunction(()=>scoped("dispenses").length===1);await page.evaluate(()=>EdgeSync.flushConfirmed());
+    const d=JSON.parse((await store.query("records",[["clinic",id],["coll","dispenses"]]))[0].data);assert.equal(d.vialScan.code,codes.fph45);assert.equal(d.quantity,45);
+    // Scanning is optional: a form with no scan, or a cleared one, isn't blocked.
+    await page.evaluate(()=>dispenseSelect("","fph"));await submit();await page.locator("#modal-root [name=quantity]").waitFor();assert.equal(await el("vialScan").inputValue(),"");await scan(codes.fother30);await box.locator('[data-vial="clear"]').click();assert.equal(await page.locator("[data-vial-scan].bad").count(),0);
+    assert.deepEqual(errors,[]);console.log("Vial label and scan browser test passed");
+  }finally{await browser.close()}
+  process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});
