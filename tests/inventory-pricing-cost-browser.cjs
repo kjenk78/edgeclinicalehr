@@ -72,6 +72,17 @@ const base="http://localhost:18891";
     await page.evaluate(async()=>{close();await EdgeSync.flush()});
     const total=async()=>(await store.query("records",[["clinic",id],["coll","stockMoves"]])).map(r=>JSON.parse(r.data)).filter(m=>m.lot==="flot").reduce((a,m)=>a+m.delta,0);
     assert.equal(await total(),34,"server balance matches");
+    // Delete from the catalog: blocked with stock on hand, erased when never received, kept for records after use, and restorable.
+    await page.evaluate(cid=>{const at=new Date().toISOString();db.stockItems.push({id:"fdup",clinic:cid,name:"Duplicate entry",strength:"5 mg",unit:"Tablet",reorder:0},{id:"fold",clinic:cid,name:"No longer stocked",strength:"10 mg",unit:"Tablet",reorder:0});db.stockLots.push({id:"foldl",clinic:cid,item:"fold",number:"OLD-1",expiry:"2099-01-31"});db.stockMoves.push({id:"fold1",clinic:cid,lot:"foldl",kind:"Received",delta:5,reason:"Test",at});EdgeSync.schedule()},id);await page.evaluate(()=>EdgeSync.flushConfirmed());
+    await page.evaluate(cid=>{db.stockMoves.push({id:"fold2",clinic:cid,lot:"foldl",kind:"Count adjustment",delta:-5,before:5,after:0,reason:"Test used",at:new Date().toISOString()});EdgeSync.schedule()},id);await page.evaluate(()=>EdgeSync.flushConfirmed());
+    const row=t=>page.locator("tr",{has:page.locator(".stock-name",{hasText:t})}),remove=async t=>{await row(t).getByRole("button",{name:"Delete"}).click();await page.locator("#modal-root [name=reason]").fill("Entered by mistake");await page.locator("#modal-root [name=confirmed]").check();await shot("stock-delete");await page.locator("#modal-root button[type=submit]").click();await row(t).waitFor({state:"detached"})};
+    await page.evaluate(()=>{stockShowEmpty=true;render()});assert.equal(await row("Semaglutide injection").getByRole("button",{name:"Delete"}).count(),0);
+    await row("Semaglutide injection").locator(".stock-name button").click();await page.getByRole("button",{name:"Delete item"}).click();await page.getByText("still has stock on hand",{exact:false}).waitFor();assert.equal(await page.locator("#modal-root button[type=submit]").count(),0);await shot("stock-delete-blocked");await page.evaluate(()=>close());
+    await shot("stock-delete-list");await remove("Duplicate entry");assert.equal(await store.get("records","stockItems__fdup"),null);
+    await remove("No longer stocked");assert.equal((await read("stockItems","fold")).removed.reason,"Entered by mistake");
+    assert.equal(await page.evaluate(()=>{stockReceiveForm();const t=document.querySelector("#modal-root").innerText;close();return /No longer stocked|Duplicate entry/.test(t)}),false);
+    await page.getByRole("button",{name:"View or restore"}).click();await shot("stock-deleted");await page.locator("#modal-root").getByRole("button",{name:"Restore"}).click();await row("No longer stocked").waitFor();assert.equal((await read("stockItems","fold")).removed,undefined);
+    await page.evaluate(async()=>{stockShowEmpty=false;render();await EdgeSync.flushConfirmed()});assert.equal(await store.get("records","stockItems__fdup"),null);
     // Save prices unchanged, then bill a name variation and an unmatched dose.
     await page.getByRole("button",{name:"Manage medication prices"}).click();await shot("prices");
     await page.locator("dialog [data-save]").click();await page.evaluate(()=>EdgeSync.flush());
@@ -90,7 +101,7 @@ const base="http://localhost:18891";
     await page.locator("#modal-root button[type=submit]").click();
     await page.getByText("Inventory cost saved.").waitFor();
     await page.evaluate(()=>close());await page.getByRole("button",{name:"Inventory expenses"}).click();
-    await page.getByText("Recorded purchases: $135.50 · Uncosted receipts: 1").waitFor();await shot("expenses");
+    await page.getByText("Recorded purchases: $135.50 · Uncosted receipts: 2").waitFor();await shot("expenses");
     const dump=JSON.stringify((await store.query("records",[["clinic",id]])).map(r=>r.data));
     assert.ok(!/purchaseCents|shippingCents|12550/.test(dump),"costs stay out of ordinary stock records");
     assert.deepEqual(errors,[]);

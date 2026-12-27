@@ -97,3 +97,20 @@ test("staff override dispense before prescriber signature: reason, visit decisio
  assert.equal(r.attestation.status,"Pending prescriber attestation");assert.equal(r.attestation.overrideByUid,"clerk");assert.equal(r.dispensedByName,"Test clerk");
  await assert.rejects(post(clerk,{overrideReason:"Edited later"}),{status:403});
 });
+test("only the organization administrator deletes or restores catalog items, and history is kept",async()=>{
+ const at="2026-12-20T12:00:00Z",has=async id=>{const r=await store.get("records","stockItems__"+id);return r&&JSON.parse(r.data)},api=(me,action,body)=>inventoryApi(me,"POST",action,null,{clinic:"c1",...body}),del=(me,item,o={})=>api(me,"delete-item",{item,reason:"Added by mistake",confirmed:true,...o});
+ await store.commit([record("stockItems",{clinic:"c1",id:"never",name:"Never received",strength:"1 mg",unit:"Tablet",ndc:"0000-0000-01"}),record("stockItems",{clinic:"c1",id:"used",name:"Used up",strength:"2 mg",unit:"Tablet"}),record("stockLots",{clinic:"c1",id:"ul",item:"used",number:"U1",expiry:"2099-01-01"}),record("stockMoves",{clinic:"c1",id:"u1",lot:"ul",kind:"Received",delta:5,reason:"x",at}),record("stockItems",{clinic:"c2",id:"other",name:"Other clinic",strength:"1",unit:"Tablet"})]);
+ for(const me of [sub,clinician,clerk,patient])await assert.rejects(del(me,"never"),{status:403});
+ await assert.rejects(del(admin,"never",{reason:" "}),{status:400});await assert.rejects(del(admin,"never",{confirmed:false}),{status:400});await assert.rejects(del(admin,"other"),{status:404});
+ assert.equal((await del(admin,"never")).erased,true);assert.equal(await has("never"),null);
+ await assert.rejects(del(admin,"used"),{status:409});
+ await save(admin,"stockMoves",{clinic:"c1",id:"u2",lot:"ul",kind:"Count adjustment",delta:-5,before:5,after:0,reason:"Destroyed",at});
+ const r=await del(admin,"used");assert.equal(r.item.removed.reason,"Added by mistake");assert.match(r.audit.msg,/history kept: Used up 2 mg/);
+ // An ordinary save can't bring it back or receive into it; past records still name it.
+ const plain={...(await has("used"))};delete plain.removed;await save(sub,"stockItems",plain);assert.ok((await has("used")).removed);
+ await assert.rejects(save(sub,"stockMoves",{clinic:"c1",id:"u3",lot:"ul",kind:"Received",delta:5,reason:"x",at}),{status:409});
+ const rep=await inventoryApi(admin,"GET","report",new URLSearchParams({clinic:"c1",from:"2026-12-01",to:"2026-12-31"}));assert.ok(rep.movements.some(m=>m.name==="Used up"));
+ await assert.rejects(api(sub,"restore-item",{item:"used"}),{status:403});assert.equal((await api(admin,"restore-item",{item:"used"})).item.removed,undefined);await assert.rejects(api(admin,"restore-item",{item:"used"}),{status:409});
+ // Nobody can mark an item deleted with an ordinary save.
+ await save(sub,"stockItems",{...(await has("used")),removed:{by:"x"}});assert.equal((await has("used")).removed,undefined);
+});
