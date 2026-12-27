@@ -1,0 +1,35 @@
+name: Clinic agreements
+on:
+  pull_request:
+    paths:
+      - 'lib/clinic-agreements.mjs'
+      - 'lib/contracts/**'
+      - 'dist/edge-clinic-agreements.js'
+      - 'dist/workspace.html'
+      - 'lib/billing.mjs'
+      - 'lib/billing-plans.mjs'
+      - 'server.mjs'
+      - 'tests/clinic-agreements*'
+      - '.github/workflows/clinic-agreements-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  agreements:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      EDGE_STORE: memory
+      EDGE_AUTH: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check lib/clinic-agreements.mjs && node --check dist/edge-clinic-agreements.js && node --check server.mjs
+      - run: node --test tests/clinic-agreements.test.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/clinic-agreements-browser.cjs
