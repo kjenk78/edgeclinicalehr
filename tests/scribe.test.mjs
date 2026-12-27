@@ -65,6 +65,12 @@ test("monthly limit, 24-hour erase and turning it off", async () => {
   const b = await start(); assert.equal(b.maxSeconds, 7200 - before - 3600, "a second recording gets only what is left"); assert.equal(b.short, true);
   await assert.rejects(start(), code(409), "nothing is left while both run");
   await draft(me("d1"), session, { seconds: 9999 }); await draft(me("d1"), b.session, { seconds: 9999 }); assert.equal(await used(), 7200, "never past the limit"); await assert.rejects(start(), code(409));
+  // The administrator can raise the cap free of charge; no one else can, and a one-month raise lapses.
+  await assert.rejects(post(me("d1"), "site", { ...cfg, extra: 1 }), code(403)); for (const extra of [-1, 501, 1.5, "9"]) await assert.rejects(post(admin, "site", { ...cfg, extra }), code(400));
+  assert.equal((await post(admin, "site", { ...cfg, extra: 1, extraOnce: true })).extra, 1); const more = await start(); assert.equal(more.maxSeconds, 3600); await assert.rejects(start(), code(409)); await post(me("d1"), "finish", { clinic: "c1", session: more.session });
+  assert.equal((await usageReport()).clinics.find(c => c.id === "c1").scribeAmount, 0, "no charge");
+  const { _id, ...row } = await store.get("scribeSites", "c1"); await store.commit([{ coll: "scribeSites", id: "c1", fields: { ...row, extraMonth: "2020-01" } }]); await assert.rejects(start(), code(409)); assert.equal((await get(admin, "site", { clinic: "c1" })).extra, 0);
+  const every = await post(admin, "site", { ...cfg, extra: 1, extraOnce: false }); assert.deepEqual([every.extra, every.extraOnce], [1, false]); await post(admin, "site", { ...cfg, extra: 0 });
   // Forty hours is the most without the add-on, and the add-on needs its current price confirmed.
   await assert.rejects(post(admin, "site", { ...cfg, hours: 41 }), code(400)); await assert.rejects(post(admin, "site", { ...cfg, unlimited: true }), code(409)); await assert.rejects(post(admin, "site", { ...cfg, unlimited: true, addOnConfirmed: true, price: 5 }), code(409));
   assert.equal((await post(admin, "site", { ...cfg, unlimited: true, addOnConfirmed: true, price: 19 })).unlimited, true);
