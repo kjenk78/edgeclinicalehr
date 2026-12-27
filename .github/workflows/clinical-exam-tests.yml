@@ -68,6 +68,8 @@ jobs:
       - run: node tests/scribe-browser.cjs
       - run: node tests/psych-physical-exam-browser.cjs
       - run: node tests/brief-note-browser.cjs
+      - run: node tests/questionnaire-review-browser.cjs
+      - run: node tests/reminders-browser.cjs
       - run: node --test tests/security-monitor.test.mjs
       - run: node --test tests/clinic-network.test.mjs
       - run: node tests/staff-read-access-browser.cjs
