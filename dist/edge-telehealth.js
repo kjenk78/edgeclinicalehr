@@ -98,7 +98,7 @@ window.EdgeVideo=(()=>{
         }finally{s.checking=false}
       },10000);
     }catch(e){
-      if(current===s){stopTracks(s);set(s,e.status===503?"Video visits are not set up for this clinic, or the video service is unavailable.":(e instanceof VideoMessage||Number.isInteger(e.status)?String(e.message).slice(0,200):"Unable to connect to the video service."));show(s,"[data-video-preflight]",true);show(s,"[data-video-controls]",false);show(s,"[data-video-end]",s.opened)}
+      if(current===s){stopTracks(s);set(s,e.status===503?"Video visits are not set up for this clinic, or the video service is unavailable.":(e instanceof VideoMessage||Number.isInteger(e.status)?String(e.message).slice(0,200):"Unable to connect to the video service."));if(e.status===402&&/^\/pay#[A-Za-z0-9_-]{24,100}$/.test(e.pay||"")){const l=document.createElement("a");l.href=e.pay;l.target="_blank";l.rel="noopener";l.textContent=" Open the payment page";s.root.querySelector("[data-video-status]").append(l)}show(s,"[data-video-preflight]",true);show(s,"[data-video-controls]",false);show(s,"[data-video-end]",s.opened)}
     }finally{if(current===s){s.busy=false;s.root.querySelector("[data-video-connect]").disabled=false}}
   }
   async function toggle(s,camera){

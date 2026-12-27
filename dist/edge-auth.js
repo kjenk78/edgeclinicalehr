@@ -124,7 +124,7 @@ window.EdgeAuth = (() => {
       cache: "no-store"
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) { const e = new Error(j.error || "Request failed"); e.status = res.status; if (j.mfa) e.mfa = j.mfa; throw e; }
+    if (!res.ok) { const e = new Error(j.error || "Request failed"); e.status = res.status; if (j.mfa) e.mfa = j.mfa; if (j.pay) e.pay = j.pay; throw e; }
     return j;
   }
 
