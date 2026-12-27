@@ -18,6 +18,7 @@ import { scanApi } from "./lib/scan.mjs";
 import { patientLettersApi } from "./lib/patient-letters.mjs";
 import { clientAddress, clinicNetworkApi, networkAllows, requireNetwork } from "./lib/clinic-network.mjs";
 import { mayView, noteActivity, noteBlocked, noteFailure, noteSignIn, noteSuspended, requireCountry, runDaily, securityApi } from "./lib/security-monitor.mjs";
+import { scribeApi, scribeClinics, scribeTidy } from "./lib/scribe.mjs";
 import { faxApi, faxMedia, faxStatusCallback, faxClinics } from "./lib/fax.mjs";
 import { approvedScanInstaller, scanInstallerReadiness } from "./lib/scan-installer.mjs";
 import { migrationSourceApi } from "./lib/migration-source.mjs";
@@ -60,7 +61,7 @@ if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"><link rel="stylesheet" href="/edge-pharmacy.css"><link rel="stylesheet" href="/edge-rx-defaults.css"></head>') +
-  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-mfa.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-scribe.js"></script><script src="/edge-mfa.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace(/(function recentDispenseTable\(\)[\s\S]*?return ds\.length\?'<div class=")table-wrap"/,'$1table-wrap recent-dispense-table"').replace(/<small>'\+esc\(c\.scope==="all"\?"All lots":"Lots with stock"\)\+\(c\.blind\?"[^"]*blind count":""\)\+'<\/small>/,'').replace('btn("Adjust","stockadjust:"+l.id,"note","small")','btn("Add / remove / adjust","stockadjust:"+l.id,"note","small")').replace('btn("Lots","stockdetail:"+i.id,"file","small"))','btn("Lots","stockdetail:"+i.id,"file","small"))+(stockAdjusters()?btn("Adjust inventory","stockdetail:"+i.id,"note","small"):"")').replace('["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],','["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],["inventoryAdjust","Adjust inventory","Add or remove existing lot stock with documented reason"],').replace('else p.add(k)}if(extraReportTypes()','else if(k==="inventoryAdjust")p.add("inventory");else p.add(k)}if(extraReportTypes()').replace('const stockView=()=>stockManagers()||role==="Nurse";','const stockView=()=>stockManagers()||role==="Nurse"||hasGrant("inventoryAdjust");').replace('const stockAdjusters=()=>!sessionBlocked()&&','const stockAdjusters=()=>!sessionBlocked()&&(hasGrant("inventoryAdjust")||').replace('window.EDGE_REAL.me.clinic===clinicId);\nconst canDispense','window.EDGE_REAL.me.clinic===clinicId));\nconst canDispense').replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
 
@@ -93,6 +94,7 @@ const assets = new Map([
   ["/edge-patient-letters.js", {...asset("edge-patient-letters.js",JS),private:true}],
   ["/edge-fax.js", {...asset("edge-fax.js",JS),private:true}],
   ["/edge-security.js", {...asset("edge-security.js",JS),private:true}],
+  ["/edge-scribe.js", {...asset("edge-scribe.js",JS),private:true}],
   ["/edge-clinic-network.js", {...asset("edge-clinic-network.js",JS),private:true}],
   ["/edge-csmd.js", asset("edge-csmd.js", JS)],
   ["/edge-bulk.js", asset("edge-bulk.js", JS)],
@@ -187,6 +189,7 @@ async function handleApi(req, path) {
     const key = process.env.PACKET_CRON_KEY || "";
     if (!key || req.headers["x-cron-key"] !== key) throw new HttpError(403, "Not allowed.");
     await runDaily(true).catch(e => console.error("daily security check", e.message));
+    await scribeTidy().catch(e => console.error("scribe tidy", e.message));
     return runSmsReminders(true);
   }
   if (path === "/api/public-sign/followup" && req.method === "POST") return followupViaLink(await readBody(req, 16384), clientIp);
@@ -252,6 +255,7 @@ async function handleApi(req, path) {
   if (path.startsWith("/api/sign-pin/") && ["GET","POST"].includes(req.method)) { try { return await signPinApi(me,req.method,path.slice("/api/sign-pin/".length),req.method==="POST"?await readBody(req,1024):null,new URL(req.url,"http://x").searchParams); } catch (e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); } }
   if (path.startsWith("/api/csmd-query/")) return csmdQueryApi(me,req.method,path.slice("/api/csmd-query/".length),req.method==="POST"?await readBody(req,2048):null);
   if (path.startsWith("/api/csmd/") && ["GET","POST"].includes(req.method)) return csmdApi(me,req.method,path.slice("/api/csmd/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
+  if (path.startsWith("/api/scribe/") && ["GET","POST"].includes(req.method)) { const action=path.slice("/api/scribe/".length); return scribeApi(me,req.method,action,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,action==="draft"?21*1024*1024:16384):null); }
   if (path.startsWith("/api/fax/") && ["GET","POST"].includes(req.method)) { const action=path.slice("/api/fax/".length); const fb=req.method==="POST"?await readBody(req,action==="preview"?4000000:2048):null,out=await faxApi(me,req.method,action,new URL(req.url,"http://x").searchParams,fb); if(action==="send"||action==="site"&&req.method==="POST")await quiet(noteActivity(me,fb.clinic,action==="send"?"Faxed patient records":"Outbound fax turned "+(out.enabled?"on":"off"),address)); return out; }
   if (path.startsWith("/api/patient-letters/") && ["GET","POST"].includes(req.method)) return patientLettersApi(me,req.method,path.slice("/api/patient-letters/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null);
   if (path.startsWith("/api/scans/") && ["GET","POST"].includes(req.method)) {
@@ -272,7 +276,7 @@ async function handleApi(req, path) {
     const defaultClinic = me.kind === "staff" && !clinics.some(c => c.id === me.defaultClinic) ? clinics[0]?.id || "" : me.defaultClinic;
     const db=await loadDb(me);
     await recordWorkspaceDisclosure(me,db);
-    return { me: { ...me, clinics, defaultClinic,accessRevision:await accessRevision(me) }, db, telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me), securityView: await mayView(me).catch(() => false) };
+    return { me: { ...me, clinics, defaultClinic,accessRevision:await accessRevision(me) }, db, telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me), scribeClinics: await scribeClinics(me).catch(() => []), securityView: await mayView(me).catch(() => false) };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));

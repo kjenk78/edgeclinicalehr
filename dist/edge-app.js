@@ -141,8 +141,8 @@ window.EdgeSync = (() => {
     // Two-step sign-in, when it applies, comes before any record is loaded.
     let opened;
     for (let i = 0; !opened; i++) try { opened = await EdgeAuth.api("/api/session"); } catch (e) { if (!e.mfa || i > 5) throw e; await EdgeMfa.signIn(e.mfa); }
-    const { me, db, telehealthPilot, telehealthClinics, faxClinics, securityView } = opened;
-    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], securityView: securityView === true, clinics: Array.isArray(me.clinics) ? me.clinics : [] };
+    const { me, db, telehealthPilot, telehealthClinics, faxClinics, scribeClinics, securityView } = opened;
+    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], scribeClinics: Array.isArray(scribeClinics) ? scribeClinics : [], securityView: securityView === true, clinics: Array.isArray(me.clinics) ? me.clinics : [] };
   } catch (e) {
     // A clinic chosen earlier is no longer available to this login: fall back to the home clinic.
     if (e.status === 403 && !e.mfa && sessionStorage.getItem("edge-clinic")) { sessionStorage.removeItem("edge-clinic"); location.reload(); return; }
@@ -231,6 +231,8 @@ window.EdgeSync = (() => {
   setInterval(() => {
     if (ending || kiosk()) { if (kiosk()) touch(); return; }
     const idle = now() - last();
+    // A visit being recorded isn't cut off (it ends by itself within 90 minutes). The screen is hidden instead.
+    if (window.EdgeScribe?.busy()) { if (warnEl) { warnEl.remove(); warnEl = null; } if (idle >= IDLE_MS - WARN_MS && !document.getElementById("edgeScribeCover")) { const c = document.createElement("div"); c.id = "edgeScribeCover"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "Recording in progress"); c.style.cssText = "position:fixed;inset:0;z-index:100000;background:#f4f8fa;color:#193241;display:grid;place-items:center;text-align:center;font:17px/1.5 system-ui,sans-serif"; c.innerHTML = '<div><h2 style="margin:0 0 6px">Visit recording in progress</h2><p style="margin:0 0 16px">The chart is hidden for privacy.</p><button type="button" class="btn primary">Show the chart</button></div>'; c.querySelector("button").addEventListener("click", () => { c.remove(); touch(); }); document.body.append(c); } return; }
     if (idle >= IDLE_MS) end();
     else if (idle >= IDLE_MS - WARN_MS) warn(IDLE_MS - idle);
     else if (warnEl) { warnEl.remove(); warnEl = null; }

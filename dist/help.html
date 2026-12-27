@@ -180,6 +180,17 @@ mark{background:#fff1a8;padding:0}
   <p>Administrators and subadministrators see <b class="ui">Delete</b> next to each scanned or uploaded document, for example one filed to the wrong patient. This works for uploaded files (photo IDs, insurance card photos, patient uploads) in the Documents list as well as scanned documents. Signed consent forms and intake forms can't be deleted. You'll be asked for a reason. The file is removed from the chart permanently; the deletion (who, when and why) is kept in the audit log.</p>
   <h3>Upload a file</h3>
   <p>Choose <b class="ui">Upload file</b> or <b class="ui">Add scanned file</b> in the chart's Documents tile and pick a PDF or image.</p>
+  <h3 id="ai-scribe">AI scribe</h3>
+  <p>If your administrator has turned it on for you, visit notes have an <b>AI scribe</b> box near the top.</p>
+  <ol>
+    <li>Tell the patient, and anyone else in the room, that you'd like to record. Choose <b class="ui">Record visit</b>, tick the permission box and choose <b class="ui">Start recording</b>. If anyone says no, don't record.</li>
+    <li>Use the bar at the bottom to pause or cancel. A recording can last up to 60 minutes. Keep the EHR tab open. After 15 minutes without a click, the chart is hidden but the recording continues.</li>
+    <li>Choose <b class="ui">Finish and write draft</b>. Correct the draft, untick anything you don't want and choose <b class="ui">Add selected to note</b>. It goes below what you already typed.</li>
+    <li>Read the note against the visit, tick <b>I reviewed and corrected the AI scribe text</b>, then sign as usual.</li>
+  </ol>
+  <p>The scribe can mishear or leave things out. It never changes diagnoses, allergies, medications or orders; it only lists what was mentioned so you can compare it with the chart. The EHR doesn't keep the recording. A draft you don't use is erased after 24 hours, and only you can open it.</p>
+  <p><b>Administrators:</b> open <b>Manage site</b>, then <b class="ui">Settings</b> beside AI scribe, to turn it on for a clinic, choose the providers and set a monthly hour limit.</p>
+  <p>The <b class="ui">OpenEvidence</b> button opens a separate website where you use your own account. The EHR sends it nothing.</p>
   <h3 id="fax">Fax records</h3>
   <p>Clinicians, supervising physicians, subadministrators who are also providers, and the organization administrator can fax records at clinics where faxing is turned on. The fax number only sends; it can't receive faxes.</p>
   <ol>
