@@ -3958,7 +3958,8 @@ let signScrub=[];
 function noteScrubFindings(n){try{if(!window.NoteScrub||!n)return [];let pt=n.psy?.tpl&&window.PN&&PN.TEMPLATES[n.psy.tpl],p=P(n.patient)||{},ap=n.appointment&&scoped("appointments").find(a=>a.id===n.appointment);
 let prior=scoped("notes").filter(x=>x.patient===n.patient&&x.id!==n.id&&locked(x)).length,meds=(p.medications||[]).filter(m=>(m.name||"").trim()&&!/discontinu|stopp|inactive|completed/i.test(m.status||"")).length;
 let bmi=n.vitalSnapshot?.values?.bmi??(p.vitalsLog||[]).slice(-1)[0]?.values?.bmi;
-return NoteScrub.scrub({v:pt?n.psy.v||{}:{},sections:pt?pt.sections:[],note:n,patient:p,appointmentMode:ap?.mode||"",priorVisits:prior,chartMeds:meds,bmi,planText:(n.p||"")+" "+JSON.stringify(n.planItems||[])})}catch(e){console.warn("note scrub",e);return []}}
+let win=pt?PN.pxMismatch(n.psy.v).map(msg=>({msg,where:"Full physical exam"})):[],clear=pt&&(n.wounds||[]).length?(PN.pxClean(n.psy.v?.peX).Skin?.f||[]).filter(o=>["Warm, dry and intact","No rashes or lesions"].includes(o)):[];if(clear.length)win.push({msg:"The full physical exam says \u201c"+clear[0]+"\u201d, but the wound map has a wound or lesion.",where:"Full physical exam"});
+return win.concat(NoteScrub.scrub({v:pt?n.psy.v||{}:{},sections:pt?pt.sections:[],note:n,patient:p,appointmentMode:ap?.mode||"",priorVisits:prior,chartMeds:meds,bmi,planText:(n.p||"")+" "+JSON.stringify(n.planItems||[])}))}catch(e){console.warn("note scrub",e);return []}}
 function scrubBlock(f){if(!f.length)return '<div class="callout ok scrub-ok" style="margin-bottom:12px">\u2713 Note scrub found no conflicting documentation.</div>';
 return '<div class="callout scrub-flag" style="margin-bottom:12px"><strong>Note scrub: '+f.length+' possible conflict'+(f.length===1?"":"s")+' in the documentation</strong><ul style="margin:8px 0 0 18px">'+f.map(x=>'<li>'+esc(x.msg)+(x.where?' <span class="muted">('+esc(x.where)+')</span>':'')+'</li>').join("")+'</ul><div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn primary small" data-action="scrubfix">Go back and correct</button><span class="muted">or confirm below that the documentation is correct as written.</span></div></div>'}
 
@@ -4369,7 +4370,7 @@ document.addEventListener("click",e=>{let o=e.target.closest?.("[data-px-open]")
 document.addEventListener("input",e=>{let t=e.target;if(!t.closest?.("#pxRoot")||!pxCurrent())return;if(t.dataset.pxOther){let k=t.dataset.pxOther;(pxWork.x[k]=pxWork.x[k]||{f:[]}).o=t.value}if("pxMore" in t.dataset)pxWork.more=t.value});
 document.addEventListener("change",e=>{let t=e.target;
   if(t.closest?.("#pxRoot")&&pxCurrent()&&t.dataset.pxSys){PN.pxToggle(pxWork.x,t.dataset.pxSys,t.value,t.checked);let k=t.dataset.pxSys,o=t.value;pxRender();[...document.querySelectorAll("#pxRoot [data-px-sys]")].find(x=>x.dataset.pxSys===k&&x.value===o)?.focus({preventScroll:true});return}
-  if(!t.closest?.("#noteForm")||!t.checked||!/^psy_pe/.test(t.name||""))return;
+  if(!t.closest?.("#noteForm")||!t.checked||!/^psy_p/.test(t.name||""))return;
   if(t.name==="psy_pe"&&t.value==="Abnormal findings")return void setTimeout(()=>{if(page==="composer"&&!$("#pxRoot")){pxOpen("abnormal")}},60);
   // A broad normal can't be ticked over an abnormal finding already recorded in the window.
   setTimeout(()=>{if(page!=="composer"||!noteDraft?.psy?.v?.peX)return;captured();if(PN.pxConflicts(noteDraft.psy.v).some(([k,o])=>"psy_"+k===t.name&&o===t.value)){t.checked=false;captured();toast("\u201c"+t.value+"\u201d doesn\u2019t fit an abnormal finding in the full physical exam. Change it there first.")}},0)});

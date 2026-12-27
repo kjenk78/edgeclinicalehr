@@ -628,8 +628,20 @@
     ["pe", "Gait steady", "Neurologic", /gait/i], ["pe", "Gait steady", "Movement / medication effects", /gait/i], ["pe", "No focal neurological deficit", "Neurologic", /focal|nerve|sensation|asymmetric|coordination/i], ["pe", "Strength grossly normal", "Musculoskeletal", /strength/i], ["pe", "Strength grossly normal", "Neurologic", /weakness/i],
     ["pe", "No tremor", "Movement / medication effects", /tremor/i], ["pe", "Muscle tone normal", "Movement / medication effects", /rigidity|dystonia/i], ["pe", "No abnormal movements", "Movement / medication effects", /./],
     ["peGen", "No acute distress", "General", /distress|uncomfortable|intoxicated/i], ["peGen", "Well appearing", "General", /ill-|intoxicated|distress/i], ["peCv", "Regular rate/rhythm", "Cardiovascular", /cardia|irregular/i],
-    ["peResp", "Normal effort", "Respiratory", /work of breathing|accessory|tachypnea|slowed/i], ["peResp", "No visible distress", "Respiratory", /work of breathing|accessory/i], ["peNeuro", "No focal deficits on exam", "Neurologic", /focal|nerve|sensation|asymmetric|coordination/i]
+    ["peResp", "Normal effort", "Respiratory", /work of breathing|accessory|tachypnea|slowed/i], ["peResp", "No visible distress", "Respiratory", /work of breathing|accessory/i], ["peNeuro", "No focal deficits on exam", "Neurologic", /focal|nerve|sensation|asymmetric|coordination/i],
+    ["pGen", "No acute distress", "General", /distress|uncomfortable|intoxicated/i], ["pGen", "Well appearing", "General", /ill-|intoxicated|distress/i], ["pGen", "Alert", "General", /drowsy/i], ["pGen", "Alert", "Neurologic", /alertness/i],
+    ["pCv", "Regular rhythm", "Cardiovascular", /irregular/i], ["pCv", "Normal S1/S2", "Cardiovascular", /murmur|gallop/i], ["pResp", "Normal effort", "Respiratory", /work of breathing|accessory|tachypnea|slowed/i], ["pResp", "Clear to auscultation", "Respiratory", /wheezes|crackles|rhonchi|diminished/i],
+    ["pAbd", "Soft", "Abdomen", /^guarding/i], ["pAbd", "Nontender", "Abdomen", /^(tenderness|rebound)/i], ["pAbd", "Nondistended", "Abdomen", /distention/i], ["pExt", "No edema", "Extremities", /edema/i],
+    ["pExt", "Normal gait", "Neurologic", /gait/i], ["pExt", "Normal gait", "Movement / medication effects", /gait/i], ["pNeuro", "No focal deficits on exam", "Neurologic", /focal|nerve|sensation|asymmetric|coordination/i], ["pNeuro", "Alert/oriented", "Neurologic", /alertness|disoriented/i]
   ];
+  // The reverse: an abnormal choice on the note beside a normal finding in the window. Shown before signing.
+  var PX_REVERSE = [
+    ["peCv", /cardia|Irregular/, "Cardiovascular", "Regular rate and rhythm"], ["pCv", /Irregular/, "Cardiovascular", "Regular rate and rhythm"], ["pCv", /Murmur/, "Cardiovascular", "No murmurs, rubs or gallops"], ["peResp", /Labored/, "Respiratory", "Normal respiratory effort"], ["pResp", /Wheez|Crack/, "Respiratory", "Lungs clear to auscultation"],
+    ["pResp", /Wheez|Crack/, "Respiratory", "No wheezes, rales or rhonchi"], ["pAbd", /Tenderness/, "Abdomen", "Nontender"], ["pExt", /^Edema/, "Extremities", "No peripheral edema"], ["pExt", /Reduced ROM/, "Musculoskeletal", "Range of motion intact"], ["peGen", /Distressed/, "General", "Alert and in no acute distress"], ["peGen", /Ill/, "General", "Well-appearing"], ["pGen", /Ill/, "General", "Well-appearing"],
+    ["peNeuro", /Tremor/, "Movement / medication effects", "No tremor"], ["peNeuro", /Rigidity/, "Movement / medication effects", "Muscle tone normal"], ["peNeuro", /Abnormal movements/, "Movement / medication effects", "No abnormal involuntary movements"], ["peNeuro", /Gait/, "Neurologic", "Gait steady"], ["peNeuro", /Focal/, "Neurologic", "No focal deficit on exam"],
+    ["pNeuro", /Weakness/, "Musculoskeletal", "Strength 5/5 in all extremities"], ["pNeuro", /Weakness|Sensory/, "Neurologic", "No focal deficit on exam"], ["pNeuro", /Sensory/, "Neurologic", "Sensation intact"]
+  ];
+  function pxMismatch(v) { var x = pxClean(v && v.peX), out = []; PX_REVERSE.forEach(function (c) { (Array.isArray(v && v[c[0]]) ? v[c[0]] : []).forEach(function (o) { if (c[1].test(o) && ((x[c[2]] || {}).f || []).indexOf(c[3]) >= 0) out.push("\u201c" + o + "\u201d is selected on the note, but the full physical exam says \u201c" + c[3] + "\u201d."); }); }); return out; }
   function pxClean(x) {
     var out = {}; x = x && typeof x === "object" ? x : {};
     PX.forEach(function (s) {
@@ -661,9 +673,10 @@
     return PX_NOTE.filter(function (c) { var s = PX.filter(function (q) { return q.system === c[2]; })[0]; return Array.isArray(v[c[0]]) && v[c[0]].indexOf(c[1]) >= 0 && ((x[c[2]] || {}).f || []).some(function (o) { return s.abnormal.indexOf(o) >= 0 && c[3].test(o); }); }).map(function (c) { return [c[0], c[1]]; });
   }
   function pxLines(x) { x = pxClean(x); return PX.filter(function (s) { return x[s.system]; }).map(function (s) { var r = x[s.system]; return s.system.replace(" (if examined)", "") + ": " + r.f.map(function (o) { return /^(CVA|S1)/.test(o) ? o : o.charAt(0).toLowerCase() + o.slice(1); }).concat(r.o ? [r.o] : []).join("; "); }); }
-  function pxHtml(v) {
-    var lines = pxLines(v.peX), n = lines.length, more = clean(v.peD);
-    return '<div class="psy-row px-row"><span class="psy-lab">Full physical exam</span><div class="psy-opts"><button type="button" class="wm-chip" data-px-open="full" title="Every body system, with normal and abnormal findings">Full physical exam' + (n ? " (" + n + ")" : "") + '\u2026</button>' + (Array.isArray(v.pe) && v.pe.indexOf("Abnormal findings") >= 0 ? '<button type="button" class="wm-chip" data-px-open="abnormal">Choose abnormal findings\u2026</button>' : "") +
+  // The weight management follow-up keeps its own text box for details, and the wound map button that was on the Skin row.
+  function pxHtml(v, wm) {
+    var lines = pxLines(v.peX), n = lines.length, more = wm ? "" : clean(v.peD), wound = wm && !(v.pSkin || []).length && !clean(v.pSkin_x) && typeof window !== "undefined" && typeof window.PN_SKIN_EXTRA === "function" ? window.PN_SKIN_EXTRA() : "";
+    return '<div class="psy-row px-row"><span class="psy-lab">' + (wm ? "Additional findings" : "Full physical exam") + '</span><div class="psy-opts"><button type="button" class="wm-chip" data-px-open="full" title="Every body system, with normal and abnormal findings">Full physical exam' + (n ? " (" + n + ")" : "") + '\u2026</button>' + (Array.isArray(v.pe) && v.pe.indexOf("Abnormal findings") >= 0 ? '<button type="button" class="wm-chip" data-px-open="abnormal">Choose abnormal findings\u2026</button>' : "") + wound +
       (n || more ? '<ul class="px-sum">' + lines.concat(more ? ["Additional details: " + more] : []).map(function (l) { var i = l.indexOf(":"); return "<li><strong>" + esc(l.slice(0, i + 1)) + "</strong>" + esc(l.slice(i + 1)) + "</li>"; }).join("") + "</ul>" : "") + "</div></div>";
   }
 
@@ -701,7 +714,8 @@
     var t = it[0], k = it[1], label = it[2], val = v[k];
     if (t === "n") return '<p class="psy-hint">' + esc(it[1]) + '</p>';
     if (t === "wmros") return wmRosHtml(val,label==="Focused review of systems");
-    if (t === "px") return pxHtml(v);
+    if (t === "px") return pxHtml(v, it[3] === "wm");
+    if (it[4] === "if-used" && !(Array.isArray(val) && val.length) && !clean(v[k + "_x"])) return "";
     if (t === "t" && it[3] === "window") return '<input type="hidden" name="psy_' + k + '" value="' + esc(val || "") + '">';
     if (t === "t") return '<label class="psy-line"><span>' + esc(label) + '</span><input name="psy_' + k + '" value="' + esc(val || "") + '" maxlength="600"></label>';
     if (t === "a") return '<label class="psy-line psy-area"><span>' + esc(label) + '</span><textarea name="psy_' + k + '" rows="2" maxlength="3000">' + esc(val || "") + '</textarea></label>';
@@ -1372,6 +1386,12 @@
     return base.map(function (sec) {
       if (["hpi","int"].includes(sec.id)) return Object.assign({},sec,{h:"History of Present Illness",items:[]});
       if (sec.id==="ros") {var heading=focused?"Focused review of systems":"Review of systems";return Object.assign({},sec,{h:heading,items:[["wmros","wmRos",heading]]});}
+      // The follow-up leaves out HEENT/neck and Skin; the full physical exam window covers them. A draft that
+      // already has findings in either row keeps showing it.
+      if (focused && sec.id === "pe") return Object.assign({}, sec, {items: sec.items.reduce(function (out, it) {
+        if (it[1] === "peD") out.push(["px", "peX", "Examination by system", "wm"]);
+        out.push(["pHeent", "pSkin"].indexOf(it[1]) >= 0 ? it.concat("if-used") : it); return out;
+      }, [])});
       if (sec.id !== "enc") return sec;
       return Object.assign({}, sec, {items: sec.items.map(function (it) {
         return it[1] === "visit" ? ["c", "visit", "Visit type", choices, "preserve-legacy"] : it;
@@ -1397,6 +1417,6 @@
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}" +
     ".wm-ros{display:grid;gap:8px}.wm-ros-system{border:1px solid #d7e1e7;border-radius:8px;background:#fff;overflow:hidden}.wm-ros-system>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 12px;font-weight:650;list-style:none}.wm-ros-system>summary::-webkit-details-marker{display:none}.wm-ros-system>summary::before{content:'▶';font-size:11px;color:#5c6f79}.wm-ros-system[open]>summary::before{transform:rotate(90deg)}.wm-ros-system>summary small{margin-left:auto;color:#526976;font-weight:500;text-align:right}.wm-ros-body{display:grid;gap:7px;padding:9px 12px 13px;border-top:1px solid #e4ebee}.wm-ros-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 3px}.wm-ros-row{display:grid;grid-template-columns:minmax(110px,1fr) auto;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid #edf2f5;font-size:13px}.wm-ros-choice{display:inline-flex;flex-wrap:wrap;gap:3px}.wm-ros-choice label{display:inline-flex;position:relative;cursor:pointer}.wm-ros-choice input{position:absolute;opacity:0;width:1px;height:1px}.wm-ros-choice span{border:1px solid #c9d6dd;border-radius:6px;background:#fff;padding:5px 9px;white-space:nowrap;font-size:12px}.wm-ros-choice input:checked+span{border-color:#9aabb5;background:#edf2f5;color:#33454f}.wm-ros-choice input[value=denied]:checked+span{border-color:#2c7969;background:#e5f4ed;color:#185d4d;font-weight:700}.wm-ros-choice input[value=endorsed]:checked+span{border-color:#b7791f;background:#fff3d8;color:#825712;font-weight:700}.wm-ros-choice input:focus-visible+span{outline:2px solid #1678a0;outline-offset:2px}.wm-ros-other{display:grid;gap:5px;font-size:13px;font-weight:600;margin-top:5px}.wm-ros-other textarea{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:7px 9px;font:inherit;font-weight:400;resize:vertical;background:#fff}@media(max-width:640px){.wm-ros-row{grid-template-columns:1fr;gap:5px}.wm-ros-choice span{padding:5px 7px}}";
 
-  var PN = { PX: PX, pxClean: pxClean, pxToggle: pxToggle, pxNormal: pxNormal, pxAbnormal: pxAbnormal, pxConflicts: pxConflicts, labInterpretationOptions:labInterpretationOptions, TEMPLATES: TEMPLATES, render: render, renderItems: renderItems, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
+  var PN = { PX: PX, pxClean: pxClean, pxToggle: pxToggle, pxNormal: pxNormal, pxAbnormal: pxAbnormal, pxConflicts: pxConflicts, pxMismatch: pxMismatch, labInterpretationOptions:labInterpretationOptions, TEMPLATES: TEMPLATES, render: render, renderItems: renderItems, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
   if (typeof module !== "undefined" && module.exports) module.exports = PN; else root.PN = PN;
 })(typeof self !== "undefined" ? self : this);
