@@ -7,6 +7,9 @@ on:
       - 'tests/migration-export*'
       - 'tests/clinic-network*'
       - 'tests/security-monitor*'
+      - 'tests/scribe*'
+      - 'lib/scribe.mjs'
+      - 'dist/edge-scribe.js'
       - 'lib/security-monitor.mjs'
       - 'dist/edge-security.js'
       - 'lib/clinic-network.mjs'
@@ -56,6 +59,7 @@ jobs:
       - run: node tests/migration-export-browser.cjs
       - run: node tests/clinic-network-browser.cjs
       - run: node tests/security-monitor-browser.cjs
+      - run: node tests/scribe-browser.cjs
       - run: node --test tests/security-monitor.test.mjs
       - run: node --test tests/clinic-network.test.mjs
       - run: node tests/staff-read-access-browser.cjs
