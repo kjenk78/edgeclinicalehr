@@ -35,6 +35,10 @@ import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clearinghouseWorkspaceApi } from "./lib/clearinghouse-workspace-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
+import { interoperabilityPreviewApi, interoperabilityPreviewEnabled } from "./lib/interoperability-preview.mjs";
+import { createPhase2Service, isPhase2Path } from "./lib/smart-local-preview.mjs";
+import { createPhase3Service, isPhase3Path } from "./lib/onc-phase3-preview.mjs";
+import { createBackendService, isBackendPath } from "./lib/smart-backend-bulk.mjs";
 
 const pharmacyDirectory=createPharmacyDirectory({mock:isMock});
 const port = Number(process.env.PORT || "8080");
@@ -152,6 +156,7 @@ function automaticTelehealthOptions(){
   return {videoAvailable:(clinic,patient)=>clinicVideoAvailability(config,clinic,patient)};
 }
 async function handleApi(req, path) {
+  if (path === "/api/interoperability/preview" && !interoperabilityPreviewEnabled()) throw new HttpError(404, "Not found.");
   if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
   if (path === "/api/password-reset" && req.method === "POST") return passwordReset(await readBody(req, 4096));
@@ -211,6 +216,10 @@ async function handleApi(req, path) {
   // The monitor never stops someone from working if it has a problem of its own.
   if (opening) await quiet(noteSignIn(me, address));
   try { await requireNetwork(me, address, opening); await requireCountry(me, address); } catch (e) { if (opening && e.status === 403) await quiet(noteBlocked(me, address, "location")); throw e; }
+  if (path === "/api/interoperability/preview" && req.method === "POST") {
+    try { return await interoperabilityPreviewApi(me, await readBody(req, 4096)); }
+    catch(e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); }
+  }
   if (path.startsWith("/api/security/") && ["GET","POST"].includes(req.method)) return securityApi(me, req.method, path.slice("/api/security/".length), new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 65536) : null, address);
   if (path === "/api/clinic-network" && ["GET","POST"].includes(req.method)) return clinicNetworkApi(me, req.method, new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 16384) : null, address);
   if(path.startsWith("/api/pharmacy/")&&req.method==="POST"){
@@ -280,6 +289,9 @@ async function handleApi(req, path) {
   throw new HttpError(404, "Not found.");
 }
 
+const phase2Service = createPhase2Service({session});
+const phase3Service = createPhase3Service({session});
+const backendService = createBackendService();
 const server = http.createServer(async (request, response) => {
   const send = (code, body, contentType = "text/plain; charset=utf-8", extra = {}) => {
     response.writeHead(code, { ...headers, ...extra, "Content-Type": contentType, "Content-Length": body.length });
@@ -291,6 +303,18 @@ const server = http.createServer(async (request, response) => {
     return send(301, Buffer.from("Moved to " + target + "\n"), undefined, { "Location": target });
   }
   const path = (request.url || "").split("?")[0];
+  if (isBackendPath(path)) {
+    const result = await backendService(request,path);
+    return send(result.status, Buffer.from(result.body), result.contentType, result.headers);
+  }
+  if (isPhase3Path(path)) {
+    const result = await phase3Service(request,path);
+    return send(result.status, Buffer.from(result.body), result.contentType, result.headers);
+  }
+  if (isPhase2Path(path)) {
+    const result = await phase2Service(request,path);
+    return send(result.status, Buffer.from(JSON.stringify(result.data)), result.contentType, result.headers);
+  }
   // The browser-only demo has been retired; old links open the real workspace.
   if (path === "/workspace.html") return send(302, Buffer.from("Moved to /app\n"), undefined, { "Location": "/app" });
   // Direct links that open a sign-in screen (share these with staff and patients).
