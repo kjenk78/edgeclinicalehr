@@ -127,6 +127,8 @@
     const a={...(n.assessmentSelections||{})};
     const v=n.psy?.v?{...n.psy.v}:null;
     const remove=(keys,fields)=>{for(const k of keys)delete a[k];if(v)for(const [k,vals] of Object.entries(fields||{}))if(Array.isArray(v[k]))v[k]=v[k].filter(x=>!vals.includes(x));};
+    // The same for the psychiatric follow-up choices and the full physical exam window.
+    const plain=(vals,px)=>{remove([],{pe:vals});if(v?.peX&&px){const [sys,finds]=px,r=v.peX[sys];if(Array.isArray(r?.f))v.peX={...v.peX,[sys]:{...r,f:r.f.filter(x=>!finds.includes(x))}}}};
     const exam=normalizeExam(n.detailedExam);
     for(const [key,r] of Object.entries(exam)){
       const t=catalog.get(key),g=t.group;
@@ -134,6 +136,15 @@
       if(g==="cn"&&r.result!=="Intact")remove(["pe_10_5"],{pNeuro:["CN grossly intact on exam"]});
       if(g==="sensory"&&r.result!=="Intact"||g==="foot"&&t.name.includes("monofilament")&&r.result!=="Intact")remove(["pe_10_6","pe_10_15"],{pNeuro:["Sensation intact"]});
       if((g==="cn"||g==="sensory")&&r.result!=="Intact"||g==="motor"&&nonnormal)remove(["pe_10_2"],{pNeuro:["No focal deficits on exam"],peNeuro:["No focal deficits on exam"]});
+      if((g==="cn"||g==="sensory")&&r.result!=="Intact"||g==="motor"&&nonnormal)plain(["No focal neurological deficit"],["Neurologic",["No focal deficit on exam"]]);
+      if(g==="cn"&&r.result!=="Intact")plain([],["Neurologic",["Cranial nerves II to XII grossly intact"]]);
+      if(g==="sensory"&&r.result!=="Intact")plain([],["Neurologic",["Sensation intact"]]);
+      if(g==="motor"&&["Gait","Tandem gait"].includes(t.name)&&nonnormal)plain(["Gait steady"],["Neurologic",["Gait steady"]]);
+      if(g==="motor"&&t.name==="Muscle tone"&&nonnormal)plain(["Muscle tone normal"],["Movement / medication effects",["Muscle tone normal"]]);
+      if((g==="motor"||Object.hasOwn(ortho,g))&&/^([0-4]\/5)$/.test(r.result)&&t.options.includes("5/5"))plain(["Strength grossly normal"],["Musculoskeletal",["Strength 5/5 in all extremities"]]);
+      if(g==="cv"&&t.name==="Murmur"&&nonnormal)plain([],["Cardiovascular",["No murmurs, rubs or gallops"]]);
+      if(g==="cv"&&t.name==="Edema"&&nonnormal)plain(["No swelling in legs or feet"],["Extremities",["No peripheral edema"]]);
+      if(g==="eyes"&&t.name==="Pupillary response"&&nonnormal)plain(["Pupils equal and reactive"],["Head / eyes",["Pupils equal, round and reactive to light"]]);
       if((g==="motor"||Object.hasOwn(ortho,g))&&t.name==="Gait"&&nonnormal)remove(["pe_8_7","pe_10_4"],{pMsk:["Normal gait"],pExt:["Normal gait"]});
       if((g==="motor"||Object.hasOwn(ortho,g))&&/^([0-4]\/5|Unable to assess)$/.test(r.result)&&t.options.includes("5/5"))remove(["pe_8_5"],{pNeuro:["Strength intact"]});
       if(g==="motor"&&t.name.endsWith("reflex")&&r.result!=="2+")remove(["pe_10_8"]);
