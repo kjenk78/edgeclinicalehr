@@ -64,6 +64,7 @@ jobs:
       - run: node tests/migration-export-browser.cjs
       - run: node tests/clinic-network-browser.cjs
       - run: node tests/security-monitor-browser.cjs
+      - run: node tests/labcorp-setup-browser.cjs
       - run: node tests/scribe-browser.cjs
       - run: node tests/psych-physical-exam-browser.cjs
       - run: node tests/brief-note-browser.cjs
