@@ -61,7 +61,7 @@ async function start(b){
     m.ondataavailable=e=>{if(e.data.size){r.parts.push(e.data);r.bytes+=e.data.size}};
     stream.getTracks()[0].onended=()=>{if(rec===r&&live()){toast("The microphone was disconnected. Writing a draft from what was recorded.");stop()}};
     m.start(5000);try{r.lock=await navigator.wakeLock?.request("screen")}catch{}
-    close();bar();slot(at.note);toast("Recording started.");
+    close();bar();slot(at.note);toast(r.short?"Recording started. This clinic has "+Math.floor(r.maxSeconds/60)+" minutes left this month.":"Recording started.");
   }catch(e){stream.getTracks().forEach(t=>t.stop());rec=null;if(box.isConnected){b.disabled=false;out.textContent=e.message||"The recording couldn\u2019t start."}}
 }
 const hold=()=>{if(rec.since){rec.ms+=Date.now()-rec.since;rec.since=0}};
@@ -124,10 +124,10 @@ async function openSite(id,note=""){
   modal("AI scribe",'<p data-scribe-loading role="status">Loading\u2026</p>');const wait=document.querySelector("[data-scribe-loading]");
   try{
     const s=await api("site",null,"?clinic="+encodeURIComponent(id));if(!wait.isConnected)return;
-    modal("AI scribe",'<div class="stack" data-scribe-site="'+esc(id)+'" data-on="'+(s.enabled?1:"")+'"><div><strong>'+esc(c.name)+'</strong><p style="margin:4px 0">The AI scribe is <strong>'+(s.enabled?"on":"off")+'</strong>. Used this month: '+(s.used/3600).toFixed(1)+' of '+s.hours+' hours.</p></div>'+
+    modal("AI scribe",'<div class="stack" data-scribe-site="'+esc(id)+'" data-on="'+(s.enabled?1:"")+'"><div><strong>'+esc(c.name)+'</strong><p style="margin:4px 0">The AI scribe is <strong>'+(s.enabled?"on":"off")+'</strong>. Used this month: '+(s.used/3600).toFixed(1)+' of '+(s.unlimited?"unlimited":s.hours+s.extra)+' hours'+(!s.unlimited&&s.extra?' ('+s.extra+' extra at no charge)':"")+'.</p></div>'+
       (s.demo?callout("Preview mode. Recordings are not sent anywhere and drafts are made up.","warn"):s.missing.length?callout("Before anyone can record, the server setup still needs: "+s.missing.join("; ")+".","warn"):"")+
       '<fieldset style="border:0;padding:0;margin:0"><legend><strong>Providers who can use it</strong></legend>'+(s.people.length?s.people.map(p=>'<label class="check" style="margin:8px 0 0"><input type="checkbox" name="staff" value="'+esc(p.id)+'"'+(s.staff.includes(p.id)?" checked":"")+'> <span>'+esc(p.name)+'</span></label>').join(""):'<p class="muted">No active providers at this clinic.</p>')+'<p class="muted" style="margin:8px 0 0">You can use it too, once the clinic is on.</p></fieldset>'+
-      '<label class="field"><span>Monthly recording limit for this clinic (hours)</span><input class="input" type="number" name="hours" min="1" max="1000" value="'+s.hours+'"></label>'+
+      '<label class="field"><span>Monthly recording limit for this clinic (hours, up to '+s.maxHours+')</span><input class="input" type="number" name="hours" min="1" max="'+s.maxHours+'" value="'+s.hours+'"></label><p class="muted" style="margin:-6px 0 0">Recording stops at the limit until next month.</p><fieldset style="border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0"><legend style="padding:0 6px"><strong>Administrator override: extra hours at no charge</strong></legend><div style="display:flex;gap:10px;flex-wrap:wrap"><label class="field" style="flex:1;min-width:130px;margin:0"><span>Extra hours</span><input class="input" type="number" name="extra" min="0" max="'+s.maxExtra+'" value="'+s.extra+'"></label><label class="field" style="flex:2;min-width:190px;margin:0"><span>Applies</span><select class="input" name="extraOnce"><option value="1"'+(s.extra&&!s.extraOnce?"":" selected")+'>This month only</option><option value=""'+(s.extra&&!s.extraOnce?" selected":"")+'>Every month until I change it</option></select></label></div></fieldset><div style="border:1px solid var(--line);border-radius:10px;padding:12px 14px"><label class="check" style="margin:0"><input type="checkbox" name="unlimited" data-price="'+s.price+'"'+(s.unlimited?" checked data-was":"")+'> <span><strong>Unlimited AI scribe add-on: $'+s.price+' a month</strong><br>Removes the monthly limit for this whole clinic. Added to the clinic\u2019s total in Usage &amp; billing for every month it is on, even part of a month. Turning the AI scribe off also ends the add-on.</span></label></div>'+
       (s.enabled?"":'<label class="check"><input type="checkbox" name="confirmed"> <span>Our privacy agreement with Google covers this, and providers will get each patient\u2019s permission before recording.</span></label>')+
       '<div class="heading-actions">'+(s.enabled?bt("Save changes","save-on","primary")+bt("Turn off","save-off","danger"):bt("Turn on","save-on","primary"))+'</div><p role="status" aria-live="polite">'+esc(note)+'</p></div>');
   }catch(e){if(wait.isConnected)wait.textContent=e.message||"The settings couldn\u2019t be loaded."}
@@ -135,8 +135,10 @@ async function openSite(id,note=""){
 async function saveSite(b,enabled){
   const box=b.closest("[data-scribe-site]"),id=box.dataset.scribeSite,out=box.querySelector("[role=status]"),staff=[...box.querySelectorAll('[name="staff"]:checked')].map(e=>e.value),ok=box.querySelector('[name="confirmed"]');
   if(enabled&&ok&&!ok.checked){out.textContent="Check the confirmation box first.";return}
+  const plan=box.querySelector('[name="unlimited"]'),price=Number(plan.dataset.price),adding=enabled&&plan.checked&&!("was" in plan.dataset);
+  if(adding&&!confirm("Add unlimited AI scribe to this clinic for $"+price+" a month?"))return;
   b.disabled=true;out.textContent="Saving\u2026";
-  try{const s=await api("site",{clinic:id,enabled,staff,hours:Number(box.querySelector('[name="hours"]').value),confirmed:!!ok?.checked}),l=(window.EDGE_REAL.scribeClinics||[]).filter(x=>x!==id);window.EDGE_REAL.scribeClinics=s.enabled&&s.ready?[...l,id]:l;render();await openSite(id,s.enabled?"Saved. Providers see the change after they reload the EHR.":"The AI scribe is off for this clinic.")}
+  try{const s=await api("site",{clinic:id,enabled,unlimited:plan.checked,addOnConfirmed:adding,price,staff,hours:Number(box.querySelector('[name="hours"]').value),extra:Number(box.querySelector('[name="extra"]').value),extraOnce:box.querySelector('[name="extraOnce"]').value==="1",confirmed:!!ok?.checked}),l=(window.EDGE_REAL.scribeClinics||[]).filter(x=>x!==id);window.EDGE_REAL.scribeClinics=s.enabled&&s.ready?[...l,id]:l;render();await openSite(id,s.enabled?"Saved. Providers see the change after they reload the EHR.":"The AI scribe is off for this clinic.")}
   catch(e){b.disabled=false;out.textContent=e.message||"The change wasn\u2019t saved."}
 }
 document.addEventListener("click",e=>{

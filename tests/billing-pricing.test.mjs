@@ -6,7 +6,7 @@ const {store}=await import("../lib/store.mjs"),{licenseOf,licenseChanges,billing
 const s=(id,role,x={})=>({id,clinic:"c1",name:id,role,access:{status:"Active"},...x}),rec=i=>({coll:"records",id:"staff__"+i.id,fields:{coll:"staff",rid:i.id,clinic:"c1",data:JSON.stringify(i)}});
 test("EHR prices match the advertised pricing page",async()=>{
  const page=readFileSync(new URL("../dist/pricing.html",import.meta.url),"utf8"),shown=[...page.matchAll(/<strong>\$(\d+\.\d\d)<\/strong>/g)].map(m=>Number(m[1]));
- const b=await billingSettings();assert.deepEqual([b.rate,b.erxRate],shown);assert.deepEqual(shown,[49,30]);
+ const b=await billingSettings();assert.deepEqual([b.rate,b.erxRate],shown);assert.deepEqual(shown,[49,31]);
 });
 test("only clinicians are billed; support, clerical and non-provider subadministrators are free",()=>{
  for(const r of ["Nurse","Front desk","Billing","General supervisor","Subadministrator"])assert.equal(licenseOf(s("x",r)),null,r);
@@ -18,6 +18,10 @@ test("monthly usage totals use the advertised prices and stop counting someone w
  await store.commit([{coll:"records",id:"clinics__c1",fields:{coll:"clinics",rid:"c1",clinic:"c1",data:JSON.stringify({id:"c1",name:"One"})}},...[s("ann","Clinician",{erx:true}),s("sup","Supervisor"),s("mgr","Subadministrator"),s("desk","Front desk")].map(rec),
   {coll:"billingEvents",id:"old",fields:{type:"added",clinic:"c1",staffId:"mgr",name:"mgr",role:"Subadministrator",erx:"false",reason:"New account",by:"t",at:"2020-01-02T00:00:00.000Z"}}]);
  await usageReport();const again=await usageReport(),c=again.clinics.find(x=>x.id==="c1");assert.deepEqual(c.licenses.map(x=>x.name),["ann","sup"]);assert.equal(c.endCount,2);
- assert.equal(c.events.filter(e=>e.type==="removed").length,1,"recorded once");assert.equal(c.erxAmount,30);assert.equal(c.licenseAmount,c.peak*49);
+ assert.equal(c.events.filter(e=>e.type==="removed").length,1,"recorded once");assert.equal(c.erxAmount,31);assert.equal(c.licenseAmount,c.peak*49);
  await saveBillingSettings({rate:10,erxRate:5});assert.equal((await billingSettings()).rate,10,"a saved price still wins");
+});
+
+test("staff screens quote the same e-prescribing price as the bill",()=>{
+ const w=readFileSync(new URL("../dist/workspace.html",import.meta.url),"utf8"),q=[...w.matchAll(/(?:E-prescribing add-on \((?:providers, )?|Billed )\$(\d+)\/month/g)].map(m=>m[1]);assert.deepEqual(q,["31","31","31","31"]);
 });

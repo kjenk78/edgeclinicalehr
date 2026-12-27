@@ -5,7 +5,7 @@ import {spawn} from "node:child_process";
 const page=readFileSync(new URL("../dist/pricing.html",import.meta.url),"utf8"),home=readFileSync(new URL("../dist/index.html",import.meta.url),"utf8");
 test("pricing page states the prices, who is free, and no weight-loss content",()=>{
  const main=page.slice(page.indexOf("<main"),page.indexOf("</main>"));
- for(const t of [/\$49\.00[\s\S]*per clinician, per month/,/No charge[\s\S]*Support staff[\s\S]*Clerical staff/,/EPCS[\s\S]*\$30\.00/,/in available states/])assert.match(main,t);
+ for(const t of [/\$49\.00[\s\S]*per clinician, per month/,/No charge[\s\S]*Support staff[\s\S]*Clerical staff/,/EPCS[\s\S]*\$31\.00/,/in available states/])assert.match(main,t);
  for(const t of ["Telehealth","reminders","Guided documentation","Revenue management","Onsite dispensing"])assert.ok(main.includes(t),t);
  assert.doesNotMatch(page,/supervising/i);assert.doesNotMatch(main,/weight|GLP|phentermine|obesity|BMI|semaglutide/i);
  for(const [,id] of page.matchAll(/href="\/#([\w-]+)"/g))assert.ok(["contact","staff-login","patient-login","admin-login"].includes(id)||home.includes('id="'+id+'"'),id);
