@@ -22,8 +22,13 @@ test("a saved note can be added to but not rewritten or deleted, even by the adm
     for (const [coll, id] of [["commNotes", "cn0"], ["chartFlags", "cf0"]]) await assert.rejects(saveRecords(who, { deletes: [{ coll, id }] }), e => e.status === 403);
   }
 });
-test("anyone can clear a flag; the record of who stays, and it can't be reopened or reworded", async () => {
-  await put(me(1), "chartFlags", { ...(await got("chartFlags", "cf0")), text: "reworded", cleared: { by: "Forged" } }); let f = await got("chartFlags", "cf0"); assert.equal(f.text, "Hard of hearing"); assert.equal(f.cleared.by, "Billing Person");
+test("only administrators, subadministrators and staff given the permission clear a flag; who did it stays, and it can't be reopened or reworded", async () => {
+  const clear = async (who, id) => { await put(who, "chartFlags", { ...(await got("chartFlags", id)), cleared: { by: "Forged" }, canClearFlags: true }); return (await got("chartFlags", id)).cleared?.by; };
+  for (const i of [0, 1, 2, 3, 4, 6]) assert.equal(await clear({ ...me(i), canClearFlags: true }, "cf2"), undefined, roles[i]);
+  assert.equal(await clear(me(5), "cf2"), "Subadministrator Person"); assert.equal(await clear(admin, "cf3"), "Organization administrator");
+  const grant = grants => store.commit([rec("staff", { id: "s1", clinic: "c1", role: roles[1], name: roles[1] + " Person", access: { status: "Active", grants, history: [] } })]);
+  await grant(["clearflags"]);
+  await put(me(1), "chartFlags", { ...(await got("chartFlags", "cf0")), text: "reworded", cleared: { by: "Forged" } }); let f = await got("chartFlags", "cf0"); assert.equal(f.text, "Hard of hearing"); assert.equal(f.cleared.by, "Billing Person"); await grant([]);
   await put(me(2), "chartFlags", { ...f, cleared: undefined }); assert.ok((await got("chartFlags", "cf0")).cleared);
 });
 test("notes by non-providers wait for a provider's review", async () => {
@@ -42,7 +47,7 @@ test("only licensed providers can save a brief clinical note", async () => {
 });
 
 test("a flag cleared, or a note added to, before its first save keeps both steps", async () => {
-  const { stampChartRecord } = await import("../lib/chart-communications.mjs"), me = { kind: "staff", role: "Clinician", name: "Fictional Provider", recordId: "doc1" }, at = "2026-12-27T15:00:00.000Z";
+  const { stampChartRecord } = await import("../lib/chart-communications.mjs"), me = { kind: "staff", role: "Clinician", name: "Fictional Provider", recordId: "doc1", canClearFlags: true }, at = "2026-12-27T15:00:00.000Z";
   const f = stampChartRecord("chartFlags", { id: "cf-1", clinic: "c1", patient: "p1", text: "Call first", cleared: { by: "Someone else", reason: "" } }, null, me, at);
   assert.equal(f.cleared.by, "Fictional Provider"); assert.equal(f.cleared.at, at);
   const n = stampChartRecord("commNotes", { id: "n1", clinic: "c1", patient: "p1", date: "2026-12-27", contact: "Phone call", details: "Talked.", addenda: [{ id: "a1", text: "Also this.", by: "Someone else" }] }, null, me, at);
