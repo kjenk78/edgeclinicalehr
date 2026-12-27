@@ -44,6 +44,7 @@ const base="http://localhost:18891";
     await page.evaluate(cid=>{if(clinicId!==cid){clinicId=cid}nav("inventory")},id);
     const shot=async n=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,n+".png")})};
     await shot("inventory");
+    assert.equal(await page.getByRole("button",{name:/DEA audit pilot/}).count(),0,"practice ledger is not offered on real inventory");
     // Pricing and expenses sit in the header actions right after the reports button, with nothing above the page title.
     const actions=await page.locator(".heading-actions").first().locator("button").allInnerTexts();
     assert.deepEqual(actions.slice(-3).map(t=>t.trim()),["Inventory & dispensing reports","Manage medication prices","Inventory expenses"]);
@@ -83,14 +84,15 @@ const base="http://localhost:18891";
     await shot("notice");await page.locator("#no-charge-notice button").click();assert.equal(await page.locator("#no-charge-notice").count(),0);
     // Receive stock with an optional cost.
     await page.evaluate(()=>stockReceiveForm("fsem"));
-    for(const [k,v] of Object.entries({number:"TEST-N",expiry:"2099-02-28",quantity:"10",reference:"Test PO",purchaseCost:"125.50",shippingCost:"10",costInvoice:"INV-1"}))await page.locator("#modal-root [name="+k+"]").fill(v);
+    for(const [k,v] of Object.entries({number:"TEST-N",expiry:"2099-02-28",quantity:"10",supplier:"Test supplier",invoice:"INV-1",purchaseCost:"125.50",shippingCost:"10"}))await page.locator("#modal-root [name="+k+"]").fill(v);
+    await page.locator("#modal-root [name=schedule]").selectOption("Noncontrolled");
     await page.locator("#modal-root [name=confirmed]").check();await shot("receive");
     await page.locator("#modal-root button[type=submit]").click();
     await page.getByText("Inventory cost saved.").waitFor();
     await page.evaluate(()=>close());await page.getByRole("button",{name:"Inventory expenses"}).click();
     await page.getByText("Recorded purchases: $135.50 · Uncosted receipts: 1").waitFor();await shot("expenses");
     const dump=JSON.stringify((await store.query("records",[["clinic",id]])).map(r=>r.data));
-    assert.ok(!/purchaseCents|INV-1/.test(dump),"costs stay out of ordinary stock records");
+    assert.ok(!/purchaseCents|shippingCents|12550/.test(dump),"costs stay out of ordinary stock records");
     assert.deepEqual(errors,[]);
     console.log("Inventory adjustment, pricing and cost browser test passed");
   }finally{await browser.close()}

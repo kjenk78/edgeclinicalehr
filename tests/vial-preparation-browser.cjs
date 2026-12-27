@@ -79,7 +79,7 @@ const base="http://localhost:18892";
     assert.equal(await balance("fbot"),2595);assert.equal(await balance(vial.id),405);
     // Receiving the same lot number again goes to the bottle, not the vials.
     await page.evaluate(()=>stockReceiveForm("fph"));
-    for(const [k,v] of Object.entries({number:"TEST-BULK",expiry:"2099-01-31",quantity:"1000",reference:"Test PO"}))await page.locator("#modal-root [name="+k+"]").fill(v);
+    for(const [k,v] of Object.entries({number:"TEST-BULK",expiry:"2099-01-31",quantity:"1000",supplier:"Test supplier",invoice:"Test PO"}))await page.locator("#modal-root [name="+k+"]").fill(v);
     await page.locator("#modal-root [name=confirmed]").check();await submit();await flush();
     assert.equal(await balance("fbot"),3595);assert.equal(await balance(vial.id),405);
     await shot(page,"vial-detail");await page.context().close();

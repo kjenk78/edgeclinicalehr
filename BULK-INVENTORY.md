@@ -1,5 +1,7 @@
 # Bulk inventory and controlled substance tracking — staged pilot
 
+> The practice screen is no longer linked from Medication Inventory. Real receipts now record schedule, supplier and invoice number, and real counts record opening, closing or spot check. This is not a DEA certification.
+
 This draft adds a **fictional-data** bulk inventory ledger to Medication Inventory. It is separate from real patient charts, existing stock balances, prescription fulfillment and CSMD. Default-off: set `EDGE_BULK_PILOT=1` only in a dedicated fictional-data test deployment. The inventory catalog's name-based schedule-reference badges are advisory and do not enable controlled dispensing. They are not a comprehensive drug database.
 
 ## Workflow supported for test data

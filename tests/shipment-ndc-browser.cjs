@@ -38,10 +38,10 @@ const base="http://localhost:18897";
     // Receive stock starts with nothing chosen; the NDC picks the item, and changing it clears the pick.
     await page.evaluate(()=>{close();stockReceiveForm()});assert.equal(await el("item").inputValue(),"");
     await el("ndcFind").fill("1234567890");await says("Stocked product");assert.equal(await el("item").inputValue(),"fown");await shot("receive");
-    for(const [k,v] of Object.entries({number:"T-1",expiry:"2099-01-31",quantity:"30",reference:"Test PO"}))await el(k).fill(v);await el("confirmed").check();
+    for(const [k,v] of Object.entries({number:"T-1",expiry:"2099-01-31",quantity:"30",supplier:"Test supplier",invoice:"Test PO"}))await el(k).fill(v);await el("schedule").selectOption("Noncontrolled");await el("confirmed").check();
     // Choosing an item that contradicts the NDC is refused.
-    await el("item").selectOption("fother");await page.locator("#modal-root button[type=submit]").click();assert.equal(await page.evaluate(()=>db_ref().stockLots.filter(l=>l.number==="T-1").length),0);
-    await el("item").selectOption("fown");await page.locator("#modal-root button[type=submit]").click();await page.evaluate(()=>EdgeSync.flush());
+    await el("item").selectOption("fother");assert.equal(await el("confirmed").isChecked(),false,"a different item must be confirmed again");await el("schedule").selectOption("Noncontrolled");await el("confirmed").check();await page.locator("#modal-root button[type=submit]").click();assert.equal(await page.evaluate(()=>db_ref().stockLots.filter(l=>l.number==="T-1").length),0);
+    await el("item").selectOption("fown");await el("schedule").selectOption("Noncontrolled");await el("confirmed").check();await page.locator("#modal-root button[type=submit]").click();await page.evaluate(()=>EdgeSync.flush());
     assert.equal((await store.query("records",[["coll","stockLots"],["clinic",id]])).map(r=>JSON.parse(r.data)).find(l=>l.number==="T-1").item,"fown");
     // Not in the catalog: add it with the details filled in, then receive it.
     await page.evaluate(()=>{close();stockReceiveForm()});await el("ndcFind").fill(B.ndc);await says("Not in your stock list yet");assert.equal(await el("item").inputValue(),"");await shot("receive-new");
@@ -49,7 +49,28 @@ const base="http://localhost:18897";
     await el("unit").selectOption("Capsule");await el("verified").check();await page.locator("#modal-root button[type=submit]").click();
     await page.waitForFunction(()=>document.querySelector('#modal-root [name="ndcFind"]'));assert.match(await el("item").locator("option:checked").innerText(),/Fictional second · 10 mg capsule/);
     await page.evaluate(()=>EdgeSync.flush());assert.equal((await store.query("records",[["coll","stockItems"],["clinic",id]])).map(r=>JSON.parse(r.data)).find(i=>i.ndc===B.ndc).name,B.name);
-    assert.deepEqual(errors,[]);console.log("Shipment NDC autofill, stock match, stale answers and mismatch check passed.");
+    // The FDA schedule carries into the receipt, and is saved with supplier and invoice.
+    assert.equal(await el("schedule").inputValue(),"IV");assert.match(await page.locator("#modal-root [data-schedule-hint]").innerText(),/FDA listing/);await shot("receive-schedule");
+    for(const [k,v] of Object.entries({number:"T-2",expiry:"2099-01-31",quantity:"100",supplier:"Test wholesaler",invoice:"INV-77"}))await el(k).fill(v);await el("confirmed").check();
+    const moves=async()=>(await store.query("records",[["coll","stockMoves"],["clinic",id]])).map(r=>JSON.parse(r.data));
+    await page.locator("#modal-root button[type=submit]").click();await page.evaluate(()=>EdgeSync.flush());
+    let m=(await moves()).find(x=>x.invoice==="INV-77");assert.equal(m.schedule,"IV");assert.equal(m.supplier,"Test wholesaler");assert.match(m.reason,/Supplier Test wholesaler .* Invoice INV-77/);
+    // The next shipment remembers it; a known controlled medication can't be received as not controlled.
+    const own=await page.evaluate(n=>db_ref().stockItems.find(i=>i.ndc===n).id,B.ndc);
+    await page.evaluate(i=>{close();stockReceiveForm(i)},own);assert.equal(await el("schedule").inputValue(),"IV");
+    await page.evaluate(()=>{close();stockItemForm()});await el("name").fill("Phentermine");await el("name").blur();assert.equal(await el("lotSchedule").inputValue(),"IV");
+    for(const [k,v] of Object.entries({strength:"37.5 mg tablet",lotNumber:"T-3",lotExpiry:"2099-01-31",lotQty:"5"}))await el(k).fill(v);
+    await el("unit").selectOption("Tablet");await el("lotSchedule").selectOption("Noncontrolled");await el("verified").check();
+    const count=(await moves()).length;await page.locator("#modal-root button[type=submit]").click();await page.getByText("is a controlled substance").waitFor();
+    await el("lotSchedule").selectOption("IV");await page.locator("#modal-root button[type=submit]").click();await page.evaluate(()=>EdgeSync.flush());
+    assert.equal((await moves()).length,count+1);assert.equal((await moves()).find(x=>x.delta===5).schedule,"IV");
+    // Counts record when they were taken, and the report shows all of it.
+    await page.evaluate(()=>{close();countStartForm()});await page.locator("#modal-root button[type=submit]").click();assert.equal(await page.evaluate(()=>(db_ref().stockCounts||[]).length),0);
+    await el("timing").selectOption("Close of business");await page.locator("#modal-root button[type=submit]").click();await page.evaluate(()=>EdgeSync.flush());
+    assert.match(await page.locator("#modal-root h2").first().innerText(),/Close of business/);await shot("count");
+    await page.evaluate(()=>close());await page.getByRole("button",{name:"Inventory & dispensing reports"}).click();await page.locator("#inv-audit-view").selectOption("movements");
+    await page.locator("#inv-audit-data").getByText("Test wholesaler",{exact:true}).waitFor();await shot("report");await page.locator("#inv-audit-view").selectOption("counts");await page.locator("#inv-audit-data").getByText("Close of business").first().waitFor();
+    assert.deepEqual(errors,[]);console.log("Shipment NDC autofill, stock match, stale answers, mismatch check, schedule, supplier, invoice and count timing passed.");
   }finally{await browser.close()}
   process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
