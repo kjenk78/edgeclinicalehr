@@ -70,6 +70,12 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
     </form>
     <div id="ready" hidden>
       <p id="visitLine"></p>
+      <section class="vit-card" id="payCard" hidden>
+        <h2 id="payTitle"></h2>
+        <p class="muted" id="paySub"></p>
+        <div class="ins-actions" style="margin-top:10px"><a class="btn primary" id="payGo" href="#" target="_blank" rel="noopener" style="text-decoration:none">View and pay</a><button class="btn" id="payCheck" type="button">Check again</button></div>
+        <p class="error" id="payErr" role="status"></p>
+      </section>
       <section class="vit-card" id="vitCard" hidden>
         <h2 id="vitTitle">Before your visit: your readings</h2>
         <p class="muted" id="vitSub">Please enter a recent weight, blood pressure and pulse. Your clinician will review them during the visit.</p>
@@ -117,7 +123,7 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
   async function post(action,extra){
     const r=await fetch("/api/public-visit/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({link,dob,...extra})});
     let data={};try{data=await r.json()}catch{}
-    if(!r.ok){const e=new Error(data.error||data.message||"Something went wrong. Please call the clinic.");e.status=r.status;throw e}
+    if(!r.ok){const e=new Error(data.error||data.message||"Something went wrong. Please call the clinic.");e.status=r.status;if(data.pay)e.pay=data.pay;throw e}
     return data;
   }
   if(!/^[A-Za-z0-9_-]{24,100}$/.test(link)){$("sub").textContent="This video visit link isn’t complete. Open the full link from your email or text, or call the clinic.";$("dobForm").hidden=true;return}
@@ -152,9 +158,18 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
     try{await post("insurance-card",{image:combined()});$("insCard").classList.add("ins-done");$("insTitle").textContent="✓ Insurance card received";$("insSub").textContent="Thank you. It has been added to your chart.";$("insBody").hidden=true}
     catch(e){$("insErr").textContent=e.message;$("insSend").disabled=false;$("insSend").textContent="Send card to my clinic"}
   });
+  // Amount due before the visit, when the clinic asks for it here. The payment page opens in its own tab.
+  let payDue=null;
+  function payCard(p){
+    payDue=p;const c=$("payCard");c.hidden=!p;if(!p)return;
+    $("payTitle").textContent=p.amount+" is due before this visit";$("paySub").textContent=p.required?"Please pay before joining. If you already paid or can\u2019t pay online, choose Check again or call the clinic.":"You can pay now or after your visit.";
+    const u=String(p.url||"");$("payGo").href=/^\/pay#[A-Za-z0-9_-]{24,100}$/.test(u)?u:"#";$("payCheck").hidden=!p.required;
+  }
+  $("payCheck").addEventListener("click",async()=>{const b=$("payCheck");b.disabled=true;$("payErr").textContent="";try{const i=await post("open");if(i.payment)$("payErr").textContent="We don\u2019t see the payment yet. It can take a minute.";payCard(i.payment);if(!i.payment&&joinWanted)showJoin()}catch(e){$("payErr").textContent=e.message}finally{b.disabled=false}});
   // Recent weight, blood pressure and pulse, asked before the visit opens.
   let startVideo=null;
-  function showJoin(){$("joinArea").hidden=false;if(startVideo){const f=startVideo;startVideo=null;f()}}
+  let joinWanted=false;
+  function showJoin(){joinWanted=true;if(payDue&&payDue.required)return;$("joinArea").hidden=false;if(startVideo){const f=startVideo;startVideo=null;f()}}
   function vitDone(v,msg){$("vitCard").classList.add("vit-done");$("vitTitle").textContent="✓ Readings received";const t=[v.weight!=null&&"Weight "+v.weight+" lb",v.sbp!=null&&"BP "+v.sbp+"/"+v.dbp,v.pulse!=null&&"Pulse "+v.pulse].filter(Boolean).join(" · ");$("vitSub").textContent=(msg||"Thank you. Your clinician will see these readings.")+(t?" "+t:"");$("vitForm").hidden=true}
   function vitalsStep(x){
     if(!x||!x.ask){showJoin();return}
@@ -176,7 +191,7 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
       $("sub").textContent="Hi "+(info.firstName||"there")+".";
       $("visitLine").textContent="Your visit: "+info.when+".";
       $("dobForm").hidden=true;$("ready").hidden=false;
-      insuranceCard(info.insuranceCard);
+      insuranceCard(info.insuranceCard);payCard(info.payment);
       if(!info.video){$("visitLine").textContent+=" Video visits aren’t available for this appointment right now. Please call the clinic.";return}
       if(["Cancelled","No show","Completed"].includes(info.status)){$("visitLine").textContent+=" This appointment is "+String(info.status).toLowerCase()+".";return}
       startVideo=()=>window.EdgeVideo.open({appointment:"visit",role:"patient",valid:()=>!ended,change:()=>{},notify:()=>{ended=true;$("visitLine").textContent="You’ve left the video visit. You can close this page, or reopen your link to rejoin."},

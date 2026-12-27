@@ -407,6 +407,16 @@ mark{background:#fff1a8;padding:0}
     <li><b>Patient payments:</b> <b class="ui">Post payment</b>, <b class="ui">Apply credit</b>, <b class="ui">Receipt</b> and <b class="ui">Open ledger</b> under <b class="ui">Patient payments</b>.</li>
     <li><b>Mistakes:</b> use <b class="ui">Void charge</b> or <b class="ui">Reverse entry</b>; entries are never deleted.</li>
   </ul>
+  <h3 id="patient-payments">Online bills and patient payments</h3>
+  <p>Administrators and subadministrators set this up for each clinic under <b>Manage site</b>, <b class="ui">Patient payments</b>, or with <b class="ui">Patient payment setup</b> on this page. Bills and payment links start only after the clinic's Stripe account is connected.</p>
+  <ul>
+    <li><b>What is billed:</b> the visit type's set price, the patient's copay, a past due balance, and the rest of their balance. Turn on the ones your clinic uses. Staff don't type amounts.</li>
+    <li><b>Send a bill:</b> open the chart's <b class="ui">&hellip;</b> menu, or this page, and choose <b class="ui">Send invoice / bill</b>. Choose the visit, then text, email or both. The patient confirms their date of birth and pays by card on Stripe's page.</li>
+    <li><b>Before a visit:</b> each clinic chooses whether unpaid video visits and check-ins are held, only reminded, or left alone. Staff can choose <b class="ui">Let in without payment</b> on the appointment, with a reason. Kiosk check-in isn't held.</li>
+    <li><b>At the desk:</b> <b class="ui">Take payment here</b> posts the visit charge and opens the payment form. It doesn't check the visit out. Check the patient in again afterward.</li>
+    <li><b>Reminders:</b> the amount due and a payment link can be added to reminder texts and emails.</li>
+    <li><b>After payment:</b> card payments post to the patient's account by themselves and show under <b class="ui">Online bills</b>. Refunds are made in Stripe, then reversed on the patient's account.</li>
+  </ul>
   <h3 id="billing-connection">Billing connection setup</h3>
   <p>This one screen collects what a clinic needs to register with a clearinghouse such as Availity and enroll with payers. Billing staff, subadministrators and the organization administrator can open it.</p>
   <ol>

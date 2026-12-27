@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pay your bill</title>
+<style>
+:root{--line:#d9e3e8;--muted:#5e6f78;--ink:#1d2b28;--brand:#0f5f8c}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:#eef4f6}
+main{max-width:560px;margin:0 auto;padding:18px 14px 40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 6px 24px #0e3a5614}
+h1{font-size:22px;margin:0 0 4px}p{line-height:1.5;margin:8px 0}.muted{color:var(--muted)}
+label.field{display:grid;gap:6px;font-weight:600;margin:16px 0 10px}
+input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;max-width:240px}
+.btn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:11px 16px;cursor:pointer}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}.btn.wide{width:100%;font-size:17px;padding:13px}
+.btn:disabled{opacity:.6;cursor:default}.error{color:#a3261b;min-height:1.4em}
+.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:12px;margin-top:12px}
+.line{display:flex;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.line label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}.line small{display:block;color:var(--muted)}
+.total{display:flex;justify-content:space-between;font-size:20px;font-weight:700;padding:15px 0}
+.done{border:1px solid #bfe0cc;background:#f1faf4;border-radius:12px;padding:12px 14px;margin:12px 0}
+.wait{border:1px solid #ecd9a6;background:#fffaf0;border-radius:12px;padding:12px 14px;margin:12px 0}
+</style>
+</head>
+<body>
+<main><div class="card">
+  <h1 id="title">Pay your bill</h1>
+  <p class="muted" id="sub">Confirm your date of birth to see your bill.</p>
+  <form id="dobForm"><label class="field">Date of birth<input type="date" id="dob" required autocomplete="bday"></label><p class="error" id="err" role="alert"></p><button class="btn primary" type="submit" id="go">Continue</button></form>
+  <div id="bill" hidden>
+    <div class="meta"><span id="who"></span><span id="number"></span></div>
+    <div id="notice" role="status"></div>
+    <div id="lines"></div>
+    <div class="total" id="totalRow"><span>Total to pay</span><span id="total"></span></div>
+    <p id="note"></p>
+    <p class="error" id="payErr" role="alert"></p>
+    <button class="btn primary wide" type="button" id="pay">Pay</button>
+    <p class="muted" id="safe" style="font-size:14px">You’ll enter your card on Stripe’s secure page. Your clinic never sees the card number.</p>
+    <p class="muted" id="help" style="font-size:14px"></p>
+  </div>
+  <div id="demo" hidden><p class="wait"><strong>Pretend card page.</strong> For testing only. No card is charged.</p><button class="btn primary wide" type="button" id="demoPay">Pretend to pay</button></div>
+</div></main>
+<script>
+"use strict";
+(()=>{
+  const $=id=>document.getElementById(id),usd=c=>"$"+(c/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}),q=new URLSearchParams(location.search),KEY="edge-pay-link";
+  // The link stays in this tab only, so coming back from the card page can show the result. It is never sent to Stripe.
+  let link=decodeURIComponent(location.hash.slice(1));const back=q.has("done")||q.has("back"),returned=q.has("done");
+  try{if(link)sessionStorage.setItem(KEY,link);else if(back)link=sessionStorage.getItem(KEY)||"";history.replaceState(null,"",location.pathname+(q.has("demo")?location.search:""))}catch{}
+  async function post(action,body){const r=await fetch("/api/public-pay/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});let d={};try{d=await r.json()}catch{}if(!r.ok){const e=new Error(d.error||"Something went wrong. Please call the clinic.");e.status=r.status;throw e}return d}
+  if(q.has("demo")){$("sub").textContent="";$("dobForm").hidden=true;$("demo").hidden=false;$("demoPay").onclick=async()=>{$("demoPay").disabled=true;await post("demo",{id:q.get("demo"),pay:true});location.href="/pay?done=1"};return}
+  if(!/^[A-Za-z0-9_-]{24,100}$/.test(link)){$("dobForm").hidden=true;$("sub").textContent=returned?"Thank you. Your payment was sent to your clinic. You can close this page.":"This payment link isn’t complete. Open the full link from your email or text, or call the clinic.";return}
+  if(returned)$("sub").textContent="Thank you. Confirm your date of birth to see your payment.";
+  let dob="",bill=null,tries=0;
+  const picked=()=>bill.lines.filter(l=>l.required||document.querySelector('[data-line="'+l.key+'"]')?.checked);
+  function sum(){const t=picked().reduce((a,l)=>a+l.amount,0);$("total").textContent=usd(t);$("pay").textContent="Pay "+usd(t);$("pay").disabled=!t;return t}
+  function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+  function show(b){
+    bill=b;$("dobForm").hidden=true;$("bill").hidden=false;$("title").textContent=b.clinic;$("sub").textContent="Hi "+(b.firstName||"there")+". "+(b.when?"This bill is for your visit on "+b.when+".":"This is your account balance.");$("who").textContent=[b.address,b.phone].filter(Boolean).join(" · ");$("number").textContent=b.number;
+    const n=$("notice");n.replaceChildren();if(b.lastPaid)n.append(el("p","✓ Payment received: "+usd(b.lastPaid.amount)+" on "+new Date(b.lastPaid.at).toLocaleDateString()+". Thank you.","done"));
+    const waiting=returned&&!b.lastPaid||b.processing;if(waiting)n.append(el("p","Your payment is being confirmed. This page updates by itself.","wait"));
+    if(b.lastPaid&&!b.total&&b.video)n.append(el("p","Go back to your video visit page and choose Check again to join."));
+    const box=$("lines");box.replaceChildren();for(const l of b.lines){const r=el("div","","line"),left=el(l.required?"span":"label");if(!l.required){const c=el("input");c.type="checkbox";c.dataset.line=l.key;c.checked=!b.lines.some(x=>x.required);c.onchange=sum;left.append(c)}const t=el("span",l.label);if(!l.required)t.append(el("small","Optional today"));left.append(t);r.append(left,el("strong",usd(l.amount)));box.append(r)}
+    const due=b.total>0;if(!due&&!b.lastPaid&&!waiting)n.append(el("p","Nothing is due right now. Thank you.","done"));
+    $("totalRow").hidden=!due;$("pay").hidden=!due||!b.ready||waiting;$("safe").hidden=$("pay").hidden;$("note").textContent=due?b.note||"":"";$("help").textContent=(due&&!b.ready?"Online payment isn’t available right now. ":"")+(b.phone?"Questions about this bill? Call "+b.phone+".":"Questions about this bill? Call your clinic.");if(due)sum();
+    if(waiting&&tries++<20)setTimeout(()=>post("open",{link,dob}).then(show,()=>{}),4000);
+  }
+  $("dobForm").addEventListener("submit",async e=>{e.preventDefault();$("err").textContent="";$("go").disabled=true;dob=$("dob").value;try{show(await post("open",{link,dob}))}catch(x){$("err").textContent=x.message}finally{$("go").disabled=false}});
+  $("pay").addEventListener("click",async()=>{const b=$("pay"),amount=sum();$("payErr").textContent="";b.disabled=true;b.textContent="Opening the secure card page…";try{const r=await post("checkout",{link,dob,amount,lines:picked().map(l=>l.key)});if(!/^(https:\/\/checkout\.stripe\.com\/|\/pay\?demo=)/.test(r.url))throw new Error("The payment page couldn’t be opened. Please call the clinic.");location.href=r.url}catch(x){$("payErr").textContent=x.message;sum()}});
+})();
+</script>
+</body>
+</html>
