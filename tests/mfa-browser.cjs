@@ -18,7 +18,7 @@ const base="http://localhost:18899";
   try{
     // Off by default: nobody is asked anything. The administrator turns it on from the console.
     const own=await login("owner");await ready(own);assert.equal(await own.locator("[data-mfa-self]").count(),0);
-    await own.evaluate(()=>nav("accessconsole"));await own.locator('[data-mfa-line="__org__"]').getByText("Off").waitFor();await own.locator('[data-mfa-line="'+id+'"]').getByText("Off").waitFor();
+    await own.evaluate(()=>nav("accessconsole"));await own.locator('[data-mfa-line="org-admins"]').getByText("Off").waitFor();await own.locator('[data-mfa-line="'+id+'"]').getByText("Off").waitFor();
     await own.locator('[data-mfa-open="'+id+'"]').first().click();await own.locator("[data-mfa-admin]").waitFor();await own.locator('[name=mode][value=required]').check();await shot(own,"console");
     await own.getByRole("button",{name:"Save MFA settings"}).click();await own.getByText("Saved. Two-step sign-in is required.").waitFor();await own.evaluate(()=>close());assert.match(await own.locator('[data-mfa-line="'+id+'"]').innerText(),/Required · 0 of 2/);
     await own.waitForTimeout(1100); // sign-in times are whole seconds
@@ -37,14 +37,14 @@ const base="http://localhost:18899";
     const secret=(await sub.locator(".mfa-key").innerText()).replace(/\s/g,"");await sub.locator("[name=code]").fill(totpCode(secret,step()));await sub.getByRole("button",{name:"Confirm"}).click();await finish(sub);await ready(sub);
     assert.deepEqual(outside.filter(u=>u.includes(secret)),[]);
     await sub.evaluate(()=>nav("settings"));await sub.locator('[data-mfa-open="'+id+'"]').first().click();await sub.locator("[data-mfa-admin]").waitFor();assert.equal(await sub.locator("[data-mfa-reset]").count(),1);await shot(sub,"sub");
-    assert.equal(await sub.evaluate(async()=>{try{await EdgeAuth.api("/api/mfa-admin/settings?clinic=__org__");return 200}catch(e){return e.status}}),404);
+    assert.equal(await sub.evaluate(async()=>{try{await EdgeAuth.api("/api/mfa-admin/settings?clinic=org-admins");return 200}catch(e){return e.status}}),404);
     await sub.locator('[data-mfa-reset="s-desk"]').click();await sub.getByText("Reset for Test desk.").waitFor();assert.equal(await sub.locator("[data-mfa-reset]").count(),0);
     assert.equal(await d2.evaluate(async()=>{try{await EdgeAuth.api("/api/session");return 200}catch(e){return e.status+e.mfa.state}}),"403setup","a reset ends open sessions");
     // A person's own window: change to texts, and see what is on.
     await sub.evaluate(()=>close());await sub.getByRole("button",{name:"Sign-in security"}).click();await sub.getByText("10 recovery codes left").waitFor();await shot(sub,"self");await sub.getByRole("button",{name:"Change method"}).click();await sub.getByRole("button",{name:/Text me a code/}).click();await sub.locator("[name=phone]").fill("6155550188");await sub.getByRole("button",{name:"Send code"}).click();await sub.locator("[name=code]").waitFor();await sub.locator("[name=code]").fill(text());await sub.getByRole("button",{name:"Confirm"}).click();await finish(sub);
     assert.equal(await sub.evaluate(async()=>(await EdgeAuth.api("/api/session")).me.mfa.method),"sms");
     // Administrators: can't require it for themselves before their own works.
-    await own.locator('[data-mfa-open="__org__"]').click();await own.locator("[data-mfa-admin]").waitFor();await own.locator('[name=mode][value=required]').check();await own.getByRole("button",{name:"Save MFA settings"}).click();await own.getByText("so you can't be locked out").waitFor();
+    await own.locator('[data-mfa-open="org-admins"]').click();await own.locator("[data-mfa-admin]").waitFor();await own.locator('[name=mode][value=required]').check();await own.getByRole("button",{name:"Save MFA settings"}).click();await own.getByText("so you can't be locked out").waitFor();
     await own.locator('[name=mode][value=optional]').check();await own.getByRole("button",{name:"Save MFA settings"}).click();await own.getByText("Saved. Two-step sign-in is optional.").waitFor();await own.evaluate(()=>close());await own.getByRole("button",{name:"Set up two-step sign-in"}).click();await own.getByText("is off for your account").waitFor();
     // Phone width.
     const small=await login("desk");await small.setViewportSize({width:375,height:800});await small.locator("#mfa-cover").waitFor();assert.ok(await small.locator("#mfa-cover").evaluate(e=>e.scrollWidth<=e.clientWidth+1));

@@ -54,12 +54,12 @@ function signIn(info){return new Promise(ok=>{style();const cover=document.creat
 const on=()=>window.EDGE_REAL?.me?.mfa?.mode&&EDGE_REAL.me.mfa.mode!=="off"&&EDGE_REAL.me.kind!=="patient";
 const selfButton=()=>on()?'<button type="button" class="btn small" data-mfa-self>'+(EDGE_REAL.me.mfa.method?"Sign-in security":"Set up two-step sign-in")+'</button>':"";
 async function openSelf(){modal("Sign-in security",'<div data-mfa-root><p role="status">Loading\u2026</p></div>',"","Close");const root=document.querySelector("[data-mfa-root]");try{const s=await call("status");if(root.isConnected)steps(root,()=>{close();render();toast("Sign-in security updated.")}).show(s,"home")}catch(e){if(root.isConnected)root.textContent=e.message}}
-const can=cid=>!external&&!sessionBlocked()&&(orgAdmin()||cid!=="__org__"&&role==="Subadministrator"&&cid===clinicId);
+const can=cid=>!external&&!sessionBlocked()&&(orgAdmin()||cid!=="org-admins"&&role==="Subadministrator"&&cid===clinicId);
 const button=(cid,label="Manage MFA")=>window.EDGE_REAL&&can(cid)?'<button type="button" class="btn small" data-mfa-open="'+esc(cid)+'">'+icon("shield","tiny")+esc(label)+'</button>':"";
 const MODES={off:"Off",optional:"Optional",required:"Required"},HOW={app:"Authenticator app",sms:"Texted code"},known=new Map();
 const line=v=>v?MODES[v.mode]+(v.mode==="off"?"":" \u00b7 "+v.people.filter(p=>p.method).length+" of "+v.people.filter(p=>p.login).length+" set up"):"\u2026";
 function sitePanel(cs){
-  if(!window.EDGE_REAL)return "";const rows=[...(orgAdmin()?[["__org__","Organization administrators"]]:[]),...cs.filter(c=>can(c.id)).map(c=>[c.id,c.name])];if(!rows.length)return "";
+  if(!window.EDGE_REAL)return "";const rows=[...(orgAdmin()?[["org-admins","Organization administrators"]]:[]),...cs.filter(c=>can(c.id)).map(c=>[c.id,c.name])];if(!rows.length)return "";
   queueMicrotask(()=>rows.forEach(async([cid])=>{if(known.has(cid))return;known.set(cid,null);try{put(await admin("settings",cid))}catch{known.delete(cid);document.querySelectorAll('[data-mfa-line="'+CSS_ID(cid)+'"]').forEach(x=>x.textContent="Couldn\u2019t load")}}));
   return '<div style="height:18px"></div>'+panel("Two-step sign-in (MFA)","Ask staff for a code as well as a password: an authenticator app, a texted code, or either.","",'<div class="table-wrap"><table><thead><tr><th>Applies to</th><th>Setting</th><th></th></tr></thead><tbody>'+rows.map(([cid,name])=>'<tr><td><strong>'+esc(name)+'</strong></td><td data-mfa-line="'+esc(cid)+'">'+esc(line(known.get(cid)))+'</td><td>'+button(cid)+'</td></tr>').join("")+'</tbody></table></div>');
 }
@@ -68,7 +68,7 @@ const put=v=>{known.set(v.clinic,v);document.querySelectorAll('[data-mfa-line="'
 const admin=(action,clinic,body)=>EdgeAuth.api("/api/mfa-admin/"+action+(body?"":"?"+new URLSearchParams({clinic})),body?{method:"POST",body:JSON.stringify({clinic,...body})}:undefined);
 let state=null;
 async function openAdmin(cid,msg=""){
-  if(!can(cid))return toast("Only administrators and subadministrators can manage two-step sign-in.");const org=cid==="__org__",name=org?"Organization administrators":db.clinics.find(c=>c.id===cid)?.name||"";
+  if(!can(cid))return toast("Only administrators and subadministrators can manage two-step sign-in.");const org=cid==="org-admins",name=org?"Organization administrators":db.clinics.find(c=>c.id===cid)?.name||"";
   modal("Two-step sign-in (MFA)",'<p data-mfa-wait role="status">Loading\u2026</p>',"","",true);const wait=document.querySelector("[data-mfa-wait]");
   try{const v=put(await admin("settings",cid));if(!wait.isConnected||!can(cid))return;state=v;
     const box=(n,label,small)=>'<label class="check" style="display:block;margin:6px 0"><input type="checkbox" name="'+n+'"'+(v[n]?" checked":"")+(v.ready[n]?"":" disabled")+'> <span><strong>'+label+'</strong> <small class="muted">'+(v.ready[n]?small:"Not available: "+(n==="sms"?"text messaging isn\u2019t connected":"this server isn\u2019t ready for authenticator apps"))+'</small></span></label>';
