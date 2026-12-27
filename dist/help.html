@@ -79,6 +79,7 @@ mark{background:#fff1a8;padding:0}
   <div class="h">Setup</div>
   <a href="#setup">Set up a new clinic</a>
   <a href="#settings">Clinic &amp; team settings</a>
+  <a href="#branches">Branches</a>
   <a href="#roles">What each role sees</a>
   <a href="#admin">Administrator console</a>
   <a href="#credentialing">Provider credentialing</a>
@@ -551,11 +552,35 @@ mark{background:#fff1a8;padding:0}
   </ul>
 </section>
 
+<section id="branches">
+  <h2>Branches</h2>
+  <p>Use branches when one owner, or partner clinics, run more than one site. Each branch has its own name, address, NPI, EIN, DEA, patients, stock, integrations and staff access. A patient seen at two branches has a separate chart at each.</p>
+  <h3>Add a branch</h3>
+  <ol>
+    <li>Go to <b class="ui">Branches</b> under Settings and choose <b class="ui">Request a branch</b> (administrators choose <b class="ui">Add a branch</b>).</li>
+    <li>Enter the branch's details. You can add its NPI, EIN, DEA and license now or later.</li>
+    <li>Under <b>Setup</b>, choose <b>Same as another branch</b> and pick the primary branch or any other one. You can also copy only some things, or start blank.</li>
+    <li>Choose how EdgeClinical bills the branch: the same as the branch it copies, per clinician, or one price for the site.</li>
+    <li>The organization administrator approves it. The person who asked becomes its subadministrator.</li>
+  </ol>
+  <div class="tip"><b>Never copied:</b> patients, stock, staff, DEA numbers, Stripe keys, clearinghouse account numbers, fax and text numbers, and CSMD logins. Set those up for each branch. Reminder texts and online booking start off.</div>
+  <h3>Manage a branch</h3>
+  <p>Choose <b class="ui">Manage</b> to see what's left to set up. To open its scheduling, payments and other settings, choose <b class="ui">Switch to this branch</b>.</p>
+  <h3>Match a branch to another one later</h3>
+  <p>Open the branch, choose <b class="ui">Match another branch</b>, and pick what to copy, including insurance billing details. Items with the same name are replaced. Anything only this branch has stays. It's a one-time copy, so later changes at either branch don't carry over.</p>
+  <h3>Choose which staff can open which branch</h3>
+  <ol>
+    <li>In <b class="ui">Branches</b>, choose <b class="ui">Staff access</b> next to the group.</li>
+    <li>Pick each person's role at each branch, or <b>No access</b>.</li>
+  </ol>
+  <p>Staff sign in once and switch branches from the top of the page. Someone can have a different role at each branch. Only the organization administrator can add or remove a subadministrator. Enter each provider's license and DEA for the new address in <b>Provider credentialing</b>.</p>
+</section>
+
 <section id="roles">
   <h2>What each role sees</h2>
   <p>The menu shows only what a person's role allows. These are the starting points:</p>
   <ul>
-    <li><b>Subadministrator:</b> runs one clinic: schedule, checkout, patients, review queue, patient payments, reports, team, forms, templates, inventory, portal access and scanners. A subadministrator who is also a provider can chart too.</li>
+    <li><b>Subadministrator:</b> runs their clinic and its branches: schedule, checkout, patients, review queue, patient payments, reports, team, forms, templates, inventory, portal access and scanners. A subadministrator who is also a provider can chart too.</li>
     <li><b>Clinician:</b> schedule, rooming, patients, encounters, orders and results, telehealth, inventory, reports and record releases.</li>
     <li><b>Nurse:</b> schedule, rooming and vitals, patients, forms and inventory.</li>
     <li><b>Front desk:</b> schedule, checkout, patients, patient payments, forms, kiosk and reports.</li>
@@ -661,6 +686,9 @@ mark{background:#fff1a8;padding:0}
     <li>Suspend an account when someone leaves so it isn't counted next month.</li>
     <li><b class="ui">Export CSV</b> saves the month's figures.</li>
   </ul>
+  <h3 id="special-billing">Special billing</h3>
+  <p>Bill a site at one monthly price, however many clinicians work there, or at its own price per clinician. Choose <b class="ui">Set special billing</b> next to the site, enter the price, and choose whether e-prescribing and AI scribe are included or extra. A price applies to the whole month it starts in and never changes a month that has passed.</p>
+  <p>Subadministrators can ask for one site price from <b>Branches</b>. Nothing changes until the organization administrator approves it.</p>
 </section>
 
 <section id="trouble">
