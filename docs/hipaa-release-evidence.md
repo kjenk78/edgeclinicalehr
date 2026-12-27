@@ -50,6 +50,10 @@ ONC certification is outside this release.
   data already delivered into an earlier browser before privilege changes.
 
 ## Workforce MFA activation (do NOT activate without testing)
+> Superseded: two-step sign-in is now run by the EHR server (`lib/mfa.mjs`) and managed in the Administrator console,
+> per clinic. Leave `EDGE_WORKFORCE_MFA_ENROLLMENT` and `EDGE_REQUIRE_WORKFORCE_MFA` unset; the steps below describe the
+> earlier Google-run option and must not be combined with it.
+
 1. In the BAA-covered intended Google Cloud project, verify Identity Platform
    administrative settings, TOTP provider enabled using Google's official
    approach, verified staff email requirements, and recovery process.

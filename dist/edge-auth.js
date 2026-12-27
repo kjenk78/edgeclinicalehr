@@ -2,7 +2,7 @@
 // Real-account sign-in for EdgeClinical EHR (Google Identity Platform REST API).
 // Tokens live in sessionStorage, so closing the browser tab signs the person out.
 window.EdgeAuth = (() => {
-  const KEY = "edge-session";
+  const KEY = "edge-session", MFA = "edge-mfa";
   let configPromise = null;
   const config = () => configPromise ||= fetch("/api/config", { cache: "no-store" }).then(r => r.json());
 
@@ -33,7 +33,9 @@ window.EdgeAuth = (() => {
 
   // A fresh login opens the account preference; refreshes keep the selected
   // site and current view for this session.
-  function clearWorkspaceSelection() { sessionStorage.removeItem("edge-clinic"); sessionStorage.removeItem("edge-view"); }
+  // Issued by the server after a correct sign-in code; useless without this same sign-in.
+  const setMfa = v => v ? sessionStorage.setItem(MFA, v) : sessionStorage.removeItem(MFA);
+  function clearWorkspaceSelection() { sessionStorage.removeItem(MFA); sessionStorage.removeItem("edge-clinic"); sessionStorage.removeItem("edge-view"); }
   // Native dialog, no external QR generator and no persisted authenticator
   // secrets, verification codes or Google MFA pending credentials.
   function factorDialog({title,description,secret="",choices=[],digits=6,action="Verify",code=true}){
@@ -82,7 +84,7 @@ window.EdgeAuth = (() => {
   }
   async function signIn(email, password, options={}) {
     const c = await config();
-    if (c.mock) { clearWorkspaceSelection(); write({ idToken: "mock:" + email.trim().toLowerCase(), refreshToken: "", exp: Date.now() + 3600e3 }); return; }
+    if (c.mock) { clearWorkspaceSelection(); write({ idToken: "mock:" + email.trim().toLowerCase() + "#" + Math.floor(Date.now() / 1000), refreshToken: "", exp: Date.now() + 3600e3 }); return; }
     let j;
     try { j = await identity("accounts:signInWithPassword", { email: email.trim(), password, returnSecureToken: true }); }
     catch (e) {
@@ -118,11 +120,11 @@ window.EdgeAuth = (() => {
     const t = await token();
     const res = await fetch(path, {
       ...options,
-      headers: { ...(options.headers || {}), "Authorization": "Bearer " + t, ...(options.body ? { "Content-Type": "application/json" } : {}), ...(sessionStorage.getItem("edge-clinic") ? { "X-Edge-Clinic": sessionStorage.getItem("edge-clinic") } : {}) },
+      headers: { ...(options.headers || {}), "Authorization": "Bearer " + t, ...(sessionStorage.getItem(MFA) ? { "X-Edge-Mfa": sessionStorage.getItem(MFA) } : {}), ...(options.body ? { "Content-Type": "application/json" } : {}), ...(sessionStorage.getItem("edge-clinic") ? { "X-Edge-Clinic": sessionStorage.getItem("edge-clinic") } : {}) },
       cache: "no-store"
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) { const e = new Error(j.error || "Request failed"); e.status = res.status; throw e; }
+    if (!res.ok) { const e = new Error(j.error || "Request failed"); e.status = res.status; if (j.mfa) e.mfa = j.mfa; throw e; }
     return j;
   }
 
@@ -133,5 +135,5 @@ window.EdgeAuth = (() => {
   const checkCode = oobCode => identity("accounts:resetPassword", { oobCode });
   const setPassword = (oobCode, newPassword) => identity("accounts:resetPassword", { oobCode, newPassword });
 
-  return { config, signIn, signOut, token, api, sendPasswordEmail, checkCode, setPassword, isSignedIn: () => !!read() };
+  return { config, signIn, signOut, token, api, setMfa, sendPasswordEmail, checkCode, setPassword, isSignedIn: () => !!read() };
 })();
