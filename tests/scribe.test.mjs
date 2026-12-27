@@ -36,7 +36,7 @@ test("recording needs consent, a patient of this clinic and an open note", async
 test("the draft comes back clean, and the audio is never stored", async () => {
   sent = []; const { session } = await start(), r = await draft(me("d1"), session);
   assert.equal(r.draft.plan, "Return if worse"); assert.deepEqual(r.draft.mentioned, [{ kind: "Allergy", text: "Penicillin" }]);
-  assert.match(sent[0][0], /^https:\/\/us-central1-aiplatform\.googleapis\.com\/v1\/projects\/fictional\/locations\/us-central1\/publishers\/google\/models\/gemini-fictional:generateContent$/);
+  assert.match(sent[0][0], /^https:\/\/aiplatform\.us\.rep\.googleapis\.com\/v1\/projects\/fictional\/locations\/us\/publishers\/google\/models\/gemini-fictional:generateContent$/);
   assert.equal(sent[0][1].contents[0].parts[0].inlineData.data, AUDIO); assert.equal(/Zed|p1/.test(JSON.stringify(sent[0][1])), false, "no patient name or id is sent");
   assert.equal(JSON.stringify(await store.query("scribeSessions")).includes(AUDIO.slice(0, 80)), false);
   await assert.rejects(post(me("d2"), "finish", { clinic: "c1", session }), code(404)); await assert.rejects(draft(admin, session), code(404), "even the administrator can't open another person's draft");
