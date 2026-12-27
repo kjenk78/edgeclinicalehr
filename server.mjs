@@ -68,8 +68,9 @@ const home = asset("index.html", HTML);
 const assets = new Map([
   ["/", home],
   ["/index.html", home],
-  ["/robots.txt", { body: Buffer.from("User-agent: *\nAllow: /$\nAllow: /privacy\nDisallow: /app\nDisallow: /api/\nDisallow: /sign\nDisallow: /visit\nDisallow: /book\nDisallow: /activate\nDisallow: /questionnaires\nDisallow: /login/\nDisallow: /help\n\nSitemap: https://edgeclinicalehr.com/sitemap.xml\n"), contentType: "text/plain; charset=utf-8" }],
-  ["/sitemap.xml", { body: Buffer.from('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>https://edgeclinicalehr.com/</loc></url>\n<url><loc>https://edgeclinicalehr.com/privacy</loc></url>\n</urlset>\n'), contentType: "application/xml; charset=utf-8" }],
+  ["/robots.txt", { body: Buffer.from("User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /pricing\nAllow: /pricing.js\nAllow: /style.css\nDisallow: /app\nDisallow: /api/\nDisallow: /sign\nDisallow: /visit\nDisallow: /book\nDisallow: /activate\nDisallow: /questionnaires\nDisallow: /login/\nDisallow: /help\n\nSitemap: https://edgeclinicalehr.com/sitemap.xml\n"), contentType: "text/plain; charset=utf-8" }],
+  ["/sitemap.xml", { body: Buffer.from('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>https://edgeclinicalehr.com/</loc></url>\n<url><loc>https://edgeclinicalehr.com/pricing</loc></url>\n<url><loc>https://edgeclinicalehr.com/privacy</loc></url>\n</urlset>\n'), contentType: "application/xml; charset=utf-8" }],
+  ["/pricing", asset("pricing.html", HTML)], ["/pricing/", asset("pricing.html", HTML)], ["/pricing.js", asset("pricing.js", JS)],
   ["/privacy", asset("privacy.html", HTML)], ["/privacy/", asset("privacy.html", HTML)],
   ["/app", { body: realWorkspace, contentType: HTML, private: true }],
   ["/help", { ...asset("help.html", HTML), private: true }], ["/help/", { ...asset("help.html", HTML), private: true }],
