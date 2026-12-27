@@ -142,3 +142,6 @@ Identity session revocation: https://firebase.google.com/docs/auth/admin/manage-
 
 No self-certification is implied. Confirm applicable HIPAA/Privacy/Security
 Rule updates and national/state requirements with the privacy officer.
+
+## Authentication activity visibility
+Organization administrator access is required to inspect sign-in, blocked and failed attempts, authentication/access events and related findings. Staff receive only authorized operational activity in the workspace audit projection. Clinic-scoped security status views and emails omit authentication/access counts and findings, including mixed after-hours alerts. Owner and verified active organization administrators receiving whole-system reports retain the full audit trail and urgent alerts. No historical events are modified or deleted; previously emailed reports cannot be recalled.
