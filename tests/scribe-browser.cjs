@@ -20,6 +20,9 @@ const base="http://127.0.0.1:18983";
   await admin.evaluate(id=>siteManageForm(id),clinic);await admin.locator('[data-scribe^="site:"]').click();await admin.getByRole("button",{name:"Turn on",exact:true}).click();await say(admin,"Check the confirmation box first.");
   await admin.getByLabel("Fictional Provider").check();await admin.locator('[name="confirmed"]').check();assert.equal(await admin.locator("[data-scribe-site] [role=status]").innerText(),"");await shot(admin,"scribe-settings");await admin.getByRole("button",{name:"Turn on",exact:true}).click();await say(admin,"Saved. Providers see the change");
   const other=await as("doc2@example.invalid");await open(other,"n2");assert.equal(await other.locator("[data-scribe-panel]").count(),0,"only the chosen provider");
+  // The unlimited add-on shows on the clinic's bill.
+  await admin.locator('[name="unlimited"]').check();await shot(admin,"scribe-addon");await admin.getByRole("button",{name:"Save changes"}).click();await say(admin,"of unlimited hours");await admin.evaluate(()=>{close();nav("billingusage")});await admin.getByRole("cell",{name:"$19.00"}).first().waitFor();await shot(admin,"scribe-bill");
+  await admin.evaluate(id=>EdgeScribe&&document.body.insertAdjacentHTML("beforeend",EdgeScribe.siteRow(id).button),clinic);await admin.locator('[data-scribe^="site:"]').last().click();await admin.locator('[name="unlimited"]').uncheck();await admin.getByRole("button",{name:"Save changes"}).click();await say(admin,"of 40 hours");
   // Consent comes first, then recording.
   await doc.enter();await open(doc,"n1");await doc.locator("[data-scribe-panel]").scrollIntoViewIfNeeded();await shot(doc,"scribe-note");
   await doc.getByRole("button",{name:"Record visit"}).click();await doc.getByRole("button",{name:"Start recording"}).click();await say(doc,"once everyone has agreed");await shot(doc,"scribe-consent");

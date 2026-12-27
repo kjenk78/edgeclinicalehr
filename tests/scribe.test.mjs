@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 Object.assign(process.env, { EDGE_STORE: "memory", EDGE_AUTH: "mock", GOOGLE_CLOUD_PROJECT: "fictional", EDGE_SCRIBE_MODE: "live", EDGE_SCRIBE_BAA_CONFIRMED: "true", EDGE_SCRIBE_MODEL: "gemini-fictional" });
-const { store } = await import("../lib/store.mjs"), { scribeApi, scribeClinics, scribeConfig, scribeTidy } = await import("../lib/scribe.mjs"), { saveRecords } = await import("../lib/api.mjs");
+const { store } = await import("../lib/store.mjs"), { scribeApi, scribeClinics, scribeConfig, scribeTidy } = await import("../lib/scribe.mjs"), { saveRecords } = await import("../lib/api.mjs"), { usageReport } = await import("../lib/billing.mjs");
 const rec = (coll, x) => ({ coll: "records", id: coll + "__" + x.id, fields: { coll, rid: x.id, clinic: x.clinic || x.id, patient: coll === "patients" ? x.id : x.patient || "", data: JSON.stringify(x) } });
 const doc = (id, clinic = "c1", role = "Clinician", o = {}) => ({ id, clinic, role, name: "Dr. " + id, access: { status: "Active", grants: [], history: [] }, ...o });
 await store.commit([rec("clinics", { id: "c1", name: "North" }), rec("clinics", { id: "c2", name: "South" }), rec("staff", doc("d1")), rec("staff", doc("d2")), rec("staff", doc("n1", "c1", "Nurse")), rec("staff", doc("d3", "c2")), rec("patients", { id: "p1", clinic: "c1", name: "Zed Private", dx: [] }), rec("patients", { id: "p2", clinic: "c2", name: "Far Private", dx: [] }), rec("notes", { id: "locked1", clinic: "c1", patient: "p1", status: "Signed", signedBody: {} })]);
@@ -59,10 +59,22 @@ test("a failed draft can be tried again; odd answers are refused", async () => {
 });
 
 test("monthly limit, 24-hour erase and turning it off", async () => {
-  const { session } = await start(); await draft(me("d1"), session, { seconds: 7200 });
-  await assert.rejects(start(), code(409)); assert.ok((await get(admin, "site", { clinic: "c1" })).used >= 7200);
+  const cfg = { clinic: "c1", enabled: true, staff: ["d1"], hours: 2 }, used = async () => (await get(admin, "site", { clinic: "c1" })).used;
+  for (const s of await store.query("scribeSessions", [["status", "recording"]])) await post(me("d1"), "finish", { clinic: "c1", session: s._id });
+  const { session, maxSeconds } = await start(); assert.equal(maxSeconds, 3600); const before = await used();
+  const b = await start(); assert.equal(b.maxSeconds, 7200 - before - 3600, "a second recording gets only what is left"); assert.equal(b.short, true);
+  await assert.rejects(start(), code(409), "nothing is left while both run");
+  await draft(me("d1"), session, { seconds: 9999 }); await draft(me("d1"), b.session, { seconds: 9999 }); assert.equal(await used(), 7200, "never past the limit"); await assert.rejects(start(), code(409));
+  // Forty hours is the most without the add-on, and the add-on needs its current price confirmed.
+  await assert.rejects(post(admin, "site", { ...cfg, hours: 41 }), code(400)); await assert.rejects(post(admin, "site", { ...cfg, unlimited: true }), code(409)); await assert.rejects(post(admin, "site", { ...cfg, unlimited: true, addOnConfirmed: true, price: 5 }), code(409));
+  assert.equal((await post(admin, "site", { ...cfg, unlimited: true, addOnConfirmed: true, price: 19 })).unlimited, true);
+  const free = await start(); assert.equal(free.maxSeconds, 3600); await post(me("d1"), "finish", { clinic: "c1", session: free.session });
+  const bill = async m => (await usageReport(m)).clinics.find(c => c.id === "c1"), now = new Date().toISOString().slice(0, 7), next = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5), 15)).toISOString().slice(0, 7);
+  assert.equal((await bill(now)).scribeAmount, 19); assert.equal((await bill("2020-01")).scribeAmount, 0); assert.equal((await bill(next)).scribeAmount, 19, "it carries on each month");
+  await post(admin, "site", { ...cfg, unlimited: false }); await assert.rejects(start(), code(409), "the limit is back at once"); assert.equal((await bill(now)).scribeAmount, 19, "still billed for the month it was on"); assert.equal((await bill(next)).scribeAmount, 0); assert.equal((await usageReport(now)).totals.scribeAmount, 19);
+  await post(admin, "site", { ...cfg, unlimited: true, addOnConfirmed: true, price: 19 });
   await scribeTidy(Date.now() + 23 * 3600e3); assert.ok((await store.get("scribeSessions", session)).draft); await scribeTidy(Date.now() + 25 * 3600e3); assert.equal((await store.get("scribeSessions", session)).draft, "");
-  await post(admin, "site", { clinic: "c1", enabled: false, staff: ["d1"], hours: 100 }); await assert.rejects(start(), code(403)); assert.deepEqual(await scribeClinics(me("d1")), []);
+  await post(admin, "site", { ...cfg, enabled: false, unlimited: true }); assert.equal((await bill(next)).scribeAmount, 0, "turning the scribe off ends the add-on"); await assert.rejects(start(), code(403)); assert.deepEqual(await scribeClinics(me("d1")), []);
 });
 
 test("the server refuses to sign unreviewed AI text", async () => {
