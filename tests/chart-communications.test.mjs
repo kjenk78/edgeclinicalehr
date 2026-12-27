@@ -40,3 +40,11 @@ test("other clinics, patients and bad entries are refused", async () => {
 test("only licensed providers can save a brief clinical note", async () => {
   const n = { id: "bn1", clinic: "c1", patient: "p1", brief: true, status: "Draft", s: "x", dx: [] }; for (const i of [0, 1, 2, 4, 5]) await assert.rejects(put(me(i), "notes", n), e => e.status === 403, roles[i]); await put(me(3), "notes", n); assert.equal((await got("notes", "bn1")).brief, true);
 });
+
+test("a flag cleared, or a note added to, before its first save keeps both steps", async () => {
+  const { stampChartRecord } = await import("../lib/chart-communications.mjs"), me = { kind: "staff", role: "Clinician", name: "Fictional Provider", recordId: "doc1" }, at = "2026-12-27T15:00:00.000Z";
+  const f = stampChartRecord("chartFlags", { id: "cf-1", clinic: "c1", patient: "p1", text: "Call first", cleared: { by: "Someone else", reason: "" } }, null, me, at);
+  assert.equal(f.cleared.by, "Fictional Provider"); assert.equal(f.cleared.at, at);
+  const n = stampChartRecord("commNotes", { id: "n1", clinic: "c1", patient: "p1", date: "2026-12-27", contact: "Phone call", details: "Talked.", addenda: [{ id: "a1", text: "Also this.", by: "Someone else" }] }, null, me, at);
+  assert.deepEqual(n.addenda.map(a => [a.text, a.by]), [["Also this.", "Fictional Provider"]]); assert.equal(n.needsReview, false);
+});
