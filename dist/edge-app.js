@@ -128,7 +128,19 @@ window.EdgeSync = (() => {
     while (saving) await saving;
     if (failed) throw new Error("Other changes have not saved. Resolve the save error before continuing.");
   }
-  return { schedule, flush, flushConfirmed, invite, accept, refresh };
+  // The server merged this chart into another one: forget it, and anything still filed under it, without
+  // sending deletions. Its records were taken in under the kept chart.
+  function dropPatient(id) {
+    const db = window.db_ref?.();
+    if (!db || !id) return;
+    for (const c of collections(db)) {
+      const gone = db[c].filter(x => c === "patients" ? x.id === id : x.patient === id);
+      if (!gone.length) continue;
+      db[c] = db[c].filter(x => !gone.includes(x));
+      for (const x of gone) baseline?.colls[c]?.delete(x.id);
+    }
+  }
+  return { schedule, flush, flushConfirmed, invite, accept, refresh, dropPatient };
 })();
 
 (async () => {
