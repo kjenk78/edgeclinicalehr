@@ -40,7 +40,8 @@ test("optional leaves a password sign-in working until the person sets it up; th
 });
 test("texted codes: US mobiles only, one use, newest only, and sending is limited",async()=>{
  await assert.rejects(self(bob,"setup-start",{method:"sms",phone:"12"}),{status:400});
- await self(bob,"setup-start",{method:"sms",phone:"(615) 555-0123"});const first=lastText();await self(bob,"setup-start",{method:"sms",phone:"6155550123"});const second=lastText();
+ await assert.rejects(self(bob,"setup-start",{method:"sms",phone:"6155550123"}),{status:400},"no text without the consent box");
+ await self(bob,"setup-start",{method:"sms",phone:"(615) 555-0123",consent:true});const first=lastText();await self(bob,"setup-start",{method:"sms",phone:"6155550123",consent:true});const second=lastText();
  if(first!==second)await assert.rejects(self(bob,"setup-confirm",{code:first}),{status:400});const b=await self(bob,"setup-confirm",{code:second});assert.ok(b.session);
  const again={...bob,authTime:now()+9};assert.equal((await mfaCheck(req(),again)).mfa.phone.slice(-4),"0123");await self(again,"send");const c=lastText();
  const both=await Promise.allSettled([self(again,"verify",{code:c}),self(again,"verify",{code:c})]);assert.equal(both.filter(x=>x.status==="fulfilled").length,1,"the same code can't be used twice at once");
