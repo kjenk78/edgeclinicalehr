@@ -45,8 +45,9 @@ const base="http://localhost:18896";
   const d=await until(async()=>(await row("dispenses",x=>x.encounter==="n1"))[0],"dispense saved"),o=(await row("rxOrders",x=>x.id===d.rxOrder))[0];
   assert.equal(o.signedBy,"Dana Rivers, NP");assert.equal(o.stockAttestation.staffId,"mine");assert.equal(o.stockAttestation.via,"Administrator login");assert.equal(d.dispensedByName,"Dana Rivers, NP");
   assert.ok(!JSON.stringify([d,o]).includes("4827"));
-  // Another clinician's visit still can't be signed.
-  f=await fill("n2");await f.locator("[name=pin]").fill("4827");await f.locator('button[type="submit"]').click();await p.getByText("Only Dr Other Clinician can sign this").first().waitFor();
+  // Another clinician's visit can't be signed: it opens the form that sends the supply to that clinician, with no PIN.
+  await p.evaluate(()=>{close();noteDraft=JSON.parse(JSON.stringify(db.notes.find(x=>x.id==="n2")));page="composer";render();dispenseForm("lt")});
+  const other=p.locator('form[data-form="overridedispense"]');await other.waitFor();assert.equal(await other.locator('[name="provider"]').inputValue(),"Dr Other Clinician");assert.equal(await other.locator("[name=pin]").count(),0);
   assert.equal((await row("dispenses",()=>true)).length,1);
   assert.doesNotMatch(await p.locator("#edge-save-status").innerText().catch(()=>""),/not saved/);assert.deepEqual(errors,[]);
   await browser.close();console.log("Administrator as linked clinician browser test passed");process.exit(0);
