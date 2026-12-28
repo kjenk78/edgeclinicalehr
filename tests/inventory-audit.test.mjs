@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";
+const {signPinApi}=await import("../lib/sign-pin.mjs");
 const {store}=await import("../lib/store.mjs");
 const {saveRecords}=await import("../lib/api.mjs");
 const {inventoryApi}=await import("../lib/inventory-audit.mjs");
@@ -54,6 +55,19 @@ test("prescriber tied to encounter and actual handoff staff validated against cl
  await assert.rejects(saveSupply(clinician,{}, {},pt,{...m,delta:-6}),{status:400});
  await assert.rejects(saveSupply(clerk),{status:403});
  await assert.rejects(saveSupply(admin),{status:403});
+ // Linked to their own record, the administrator still needs that clinician's PIN for this order, and only that clinician.
+ const boss={...admin,uid:"boss",email:"boss@example.invalid"},own=JSON.parse((await store.get("records","staff__clinician")).data),put=x=>store.commit([{coll:"records",id:"staff__clinician",fields:{coll:"staff",rid:"clinician",clinic:"c1",patient:"",data:JSON.stringify(x)}}]);
+ await assert.rejects(saveSupply(boss),{status:403});
+ await put({...own,adminLink:"boss@example.invalid"});
+ await assert.rejects(saveSupply(boss),/signing PIN/);
+ await signPinApi(boss,"POST","set",{clinic:"c1",pin:"4827"});
+ await assert.rejects(signPinApi(boss,"POST","verify",{clinic:"c1",note:"rx1",pin:"1357",order:true}),{status:403});
+ await signPinApi(boss,"POST","verify",{clinic:"c1",note:"another-order",pin:"4827",order:true});
+ await assert.rejects(saveSupply(boss),/signing PIN/,"a PIN check covers one order");
+ await signPinApi(boss,"POST","verify",{clinic:"c1",note:"rx1",pin:"4827",order:true});
+ await assert.rejects(saveSupply(boss,{provider:"Someone Else"},{provider:"Someone Else"}),{status:403});
+ await put({...own,adminLink:"boss@example.invalid",access:{status:"Suspended"}});await assert.rejects(saveSupply(boss),{status:403});
+ await put(own);await assert.rejects(saveSupply(boss),{status:403},"unticking the box ends it at once");
  const saved=await saveSupply(clinician,{}, {signedBy:"Spoofed",signedAt:"1900-01-01"});
  const r=JSON.parse((await store.get("records","dispenses__d1")).data);assert.equal(r.prescriberStaffId,"clinician");assert.equal(r.dispensedByName,"Test clerk");assert.equal(r.recordedByUid,"clin");
  const order=JSON.parse((await store.get("records","rxOrders__rx1")).data);assert.equal(order.signedBy,"Dr Example");assert.equal(order.stockAttestation.uid,"clin");assert.equal(order.stockAttestation.staffId,"clinician");assert.notEqual(order.signedAt,"1900-01-01");assert.equal(order.dispenseId,r.id);assert.equal(saved.inventoryRecords.length,2);
