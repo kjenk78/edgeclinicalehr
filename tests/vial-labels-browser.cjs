@@ -73,6 +73,27 @@ const base="http://localhost:18893";
     await submit();await page.getByText("The scanned vial doesn\u2019t match",{exact:false}).waitFor();assert.equal(await page.evaluate(()=>scoped("dispenses").length),0);
     await scan(codes.fph45);await box.getByText("Right vial",{exact:false}).waitFor();await submit();await page.waitForFunction(()=>scoped("dispenses").length===1);await page.evaluate(()=>EdgeSync.flushConfirmed());
     const d=JSON.parse((await store.query("records",[["clinic",id],["coll","dispenses"]]))[0].data);assert.equal(d.vialScan.code,codes.fph45);assert.equal(d.quantity,45);
+    // The patient label can compensate for a DYMO driver feeding the label sideways.
+    await page.evaluate(()=>{window.patientPrints=0;const append=document.body.appendChild.bind(document.body);document.body.appendChild=f=>{const r=append(f);if(f.dataset?.patientLabel!==undefined)f.contentWindow.print=()=>{window.patientPrints++};return r}});
+    const patientPrint=async(size,rotation,copies)=>{
+      await page.evaluate(id=>dispenseLabelForm(id),d.id);
+      await el("size").selectOption(size);await el("rotation").selectOption(rotation);await el("copies").fill(String(copies));
+      const n=await page.evaluate(()=>window.patientPrints);await submit();await page.waitForFunction(n=>window.patientPrints===n+1,n);
+      return page.evaluate(()=>[...document.querySelectorAll("iframe[data-patient-label]")].at(-1).contentDocument.documentElement.outerHTML);
+    };
+    const viewLabels=await browser.newPage({viewport:{width:500,height:500}});
+    for(const [size,rotation,w,h,rxW,rxH,copies] of [
+      ["225x125","normal",162,90,216,120,1],["225x125","right",90,162,120,216,2],["225x125","left",90,162,120,216,1],["3x2","right",216,144,288,192,1],["4x2","left",288,144,384,192,1]
+    ]){
+      const html=await patientPrint(size,rotation,copies);await viewLabels.setContent(html);
+      const info=await viewLabels.evaluate(()=>[...document.querySelectorAll(".rx-label")].map(e=>{let r=e.getBoundingClientRect();return {w:r.width,h:r.height,within:!e.parentElement.matches(".dymo-page")||(()=>{let p=e.parentElement.getBoundingClientRect();return Math.abs(p.left-r.left)<.5&&Math.abs(p.top-r.top)<.5&&Math.abs(p.width-r.width)<.5&&Math.abs(p.height-r.height)<.5})(),text:e.innerText}}));
+      assert.equal(info.length,copies);for(const r of info){assert.equal(r.w,rxW);assert.equal(r.h,rxH);assert.ok(r.within);for(const t of ["Test Patient","Phentermine","45","TEST-BULK","Dr Test Clinician","Take 1 tablet by mouth every morning"])assert.ok(r.text.includes(t),t+" in "+r.text)}
+      const pdf=await viewLabels.pdf({preferCSSPageSize:true});const pdfText=pdf.toString("latin1");assert.equal((pdfText.match(/\/Type\s*\/Page[^s]/g)||[]).length,copies);
+      const box=/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdfText);assert.ok(box);assert.ok(Math.abs(Number(box[1])-w)<1);assert.ok(Math.abs(Number(box[2])-h)<1);
+    }
+    // Non-DYMO output does not modify the saved device rotation.
+    await page.evaluate(id=>dispenseLabelForm(id),d.id);assert.equal(await el("rotation").inputValue(),"left");await page.evaluate(()=>close());
+    await viewLabels.close();
     // Scanning is optional: a form with no scan, or a cleared one, isn't blocked.
     await page.evaluate(()=>dispenseSelect("","fph"));await submit();await page.locator("#modal-root [name=quantity]").waitFor();await page.waitForTimeout(250);assert.equal(await el("vialScan").inputValue(),"");await scan(codes.fother30);await box.locator('[data-vial="clear"]').click();assert.equal(await page.locator("[data-vial-scan].bad").count(),0);
     assert.deepEqual(errors,[]);console.log("Vial label and scan browser test passed");
