@@ -37,6 +37,7 @@ const base="http://localhost:18897",DANA="Dana Rivers, NP",OTHER="Dr Other Clini
   const admin=await open("admin@example.invalid");
   await visit(admin,"walkin2");f=form(admin,"overridedispense");await f.waitFor();assert.deepEqual(await choices(f),[DANA,OTHER]);await f.locator('[name="provider"]').scrollIntoViewIfNeeded();await shot(admin,"choose");await finish(f,DANA);
   d=await until(async()=>(await all("dispenses",x=>x.encounter==="walkin2"))[0],"administrator supply");assert.equal(d.provider,DANA);assert.equal(d.override,true);
+  await admin.getByText("Print patient label").first().waitFor(); // the label window opens once the supply is saved
   assert.equal((await until(async()=>(await all("notes",n=>n.id==="walkin2"&&n.provider))[0],"visit provider")).provider,DANA,"the visit is assigned to the chosen prescriber");
   await visit(admin,"booked");f=form(admin,"overridedispense");await f.waitFor();assert.equal(await f.locator('[name="provider"]').inputValue(),OTHER,"defaults to the appointment provider");
   // The clinician still signs directly; choosing a colleague instead sends it to that colleague.
