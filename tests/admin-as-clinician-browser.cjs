@@ -28,8 +28,8 @@ const base="http://localhost:18896";
   // Not linked: the clinician's signature is refused.
   assert.equal(await p.evaluate(()=>ownStockPrescriber("Dana Rivers, NP")),false);
   // Tick "This clinician is me" on the credentials form.
-  await p.evaluate(()=>staffCredForm("mine"));await p.locator("[name=isme]").check();await p.locator("[name=isme]").scrollIntoViewIfNeeded();await shot("box");
-  await p.getByRole("button",{name:"Save credentials"}).click();
+  await p.evaluate(()=>staffCredForm("mine"));await p.getByRole("button",{name:"This clinician is me"}).click();await p.locator("[name=isme]").check();await p.locator("[name=isme]").scrollIntoViewIfNeeded();await shot("box");
+  await p.locator('form[data-form="credlogin"] button[type="submit"]').click();
   await until(async()=>(await row("staff",s=>s.id==="mine"&&s.adminLink==="admin@example.invalid"))[0],"link saved");
   assert.equal(await p.evaluate(()=>ownStockPrescriber("Dana Rivers, NP")),true);assert.equal(await p.evaluate(()=>ownStockPrescriber("Dr Other Clinician")),false);
   await p.evaluate(async cid=>EdgeAuth.api("/api/sign-pin/set",{method:"POST",body:JSON.stringify({clinic:cid,pin:"4827"})}),id);

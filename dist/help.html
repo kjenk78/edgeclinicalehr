@@ -386,7 +386,7 @@ mark{background:#fff1a8;padding:0}
     <li>From the note or checkout, choose <b class="ui">Dispense from stock</b> (or <b class="ui">Dispense for visit</b>).</li>
     <li>Pick the item and lot, confirm quantity and days' supply, and choose <b class="ui">Dispense now</b>. If the visit has no appointment, choose the <b class="ui">Prescribing clinician</b> from the list. Print the bottle label with <b class="ui">Print label</b>. For DYMO 30334 rolls (2¼ × 1¼ in), set the Windows printer’s Advanced Paper Size to 30334 Multipurpose (not Zip Disk); select the same paper size in the browser, no margins and 100% scale. Start with Standard wide page. If printing sideways, choose <b class="ui">DYMO rotation</b> and test one label. The patient label highlights the full dosing instructions in the middle, with identifying details above and clinic/prescriber and prescription details below. A recognized prescriber credential may be shortened for space. All text, including the safety and applicable controlled-substance transfer warning, must fit on one label. If the small label cannot fit, use a larger label; do not dispense using a clipped label.</li>
   </ol>
-  <p>Controlled-substance dispenses need prescriber attestation. Organization administrators who are also the clinician can sign with their signing PIN after ticking <b class="ui">This clinician is me</b> in their own <b class="ui">Credentials</b>. If staff dispense, the prescriber gets a Work inbox item to attest in the note.</p>
+  <p>Controlled-substance dispenses need prescriber attestation. Organization administrators who are also the clinician can sign with their signing PIN after turning on <b class="ui">This clinician is me</b> in their own <b class="ui">Credentials</b>. If staff dispense, the prescriber gets a Work inbox item to attest in the note.</p>
   <h3>Inventory</h3>
   <ul>
     <li><b class="ui">Receive stock</b> or <b class="ui">Receive by NDC</b> when shipments arrive. Enter the package NDC, with or without hyphens, and the medication, strength and manufacturer fill in; check them against the label. Record the controlled-substance schedule, supplier and invoice number for every shipment; they appear in <b class="ui">Inventory &amp; dispensing reports</b>. <b class="ui">Scan shipment document</b> attaches the packing slip.</li>
@@ -407,7 +407,7 @@ mark{background:#fff1a8;padding:0}
     <li>In the chart or note, choose <b class="ui">CSMD report</b>. The check is made under an individual clinician's identity.</li>
     <li>Until the state connection is activated, it opens the official CSMD portal for you to search. Record that you reviewed it.</li>
   </ol>
-  <p>The organization administrator can run checks as their own clinician record: open <b>Credentials</b> on that record and tick <b>This clinician is me</b>.</p>
+  <p>The organization administrator can run checks as their own clinician record: open <b>Credentials</b> on that record and choose <b>This clinician is me</b>.</p>
   <h3>Daily dispensing reports (state reporting)</h3>
   <ol>
     <li>Administrators: open <b>Administrator console → Manage site → State CSMD setup</b> and fill in the clinic's DEA, NPI, address and contact.</li>
@@ -551,7 +551,7 @@ mark{background:#fff1a8;padding:0}
   <h2>Clinic &amp; team settings</h2>
   <ul>
     <li><b>Team:</b> <b class="ui">Add person</b> adds a provider or staff member. Click a name to see their extra access, and <b class="ui">Edit access</b> to change it. <b class="ui">More</b> holds Credentials, Signing PIN, Change role and Deactivate.</li>
-    <li><b>Credentials:</b> <b class="ui">More → Credentials</b> on a team member's row stores NPI, licenses, DEA and the optional state controlled-substance registration.</li>
+    <li><b>Credentials:</b> <b class="ui">More → Credentials</b> on a team member's row opens their NPI, licenses, DEA and other registrations. See <a href="#credentialing">Provider credentialing</a>.</li>
     <li><b>Signing PINs:</b> <b class="ui">More → Signing PIN</b> on a clinician's row resets or assigns a PIN.</li>
     <li><b>Sections:</b> the activity log, team, text messaging, links and schedules open and close with their arrows.</li>
   </ul>
@@ -635,7 +635,7 @@ mark{background:#fff1a8;padding:0}
   <h3 id="view-only">View-only access</h3>
   <p>View only lets a staff member read an area without changing anything in it. Use it, for example, to let front desk staff read encounter notes.</p>
   <ol>
-    <li>In the <b>Administrator console</b>, open <b>Staff access &amp; permissions</b>, find the person and choose <b class="ui">Manage</b>. In <b>Clinic &amp; team settings</b>, use the access button on the person's row.</li>
+    <li>In the <b>Administrator console</b>, open <b>Staff access &amp; permissions</b>, open the clinic, find the person and choose <b class="ui">Manage</b>. Click a name to see their access; <b class="ui">More</b> holds report access, password reset, clinic sites and e-prescribing. In <b>Clinic &amp; team settings</b>, use <b class="ui">Edit access</b> on the person's row.</li>
     <li>Beside each area choose <b>Off</b>, <b>View only</b> or <b>Full access</b>. Areas that come with the person's role say <b>Included with role</b>.</li>
     <li>Enter a reason and save. The person sees the change after they reload the EHR.</li>
   </ol>
@@ -651,9 +651,12 @@ mark{background:#fff1a8;padding:0}
 
 <section id="credentialing">
   <h2>Provider credentialing</h2>
-  <p>Open <b class="ui">Provider credentialing</b> under Administration. It keeps each provider's NPI, state licenses, DEA registrations and supervising physician, and lists anything expired or expiring within 90 days.</p>
+  <p>Each person's credentials are part of their Team profile. Go to <b>Clinic &amp; team settings → Team</b>, click the name, then <b class="ui">Manage credentials</b> (also under <b class="ui">More</b>). It holds the NPI, state licenses, DEA and state registrations, supervising physician and change history.</p>
+  <p><b class="ui">Provider credentialing</b> under Administration shows every provider at the clinic, one short row each, with anything expired or expiring within 90 days first. Click a name for details, or <b class="ui">Open profile</b> to make changes.</p>
   <ul>
-    <li>Choose <b class="ui">Manage credentials</b> to update a provider, or <b class="ui">Assign supervisor</b> to set who co-signs their notes.</li>
+    <li>Each clinic keeps its own records. Someone who works at two clinics needs their credentials entered at each.</li>
+    <li>Use <b class="ui">Assign supervising physician</b> to set who co-signs a provider's notes.</li>
+    <li><b>Who can see license and DEA numbers:</b> the organization administrator. Subadministrators can only if the administrator turns it on under <b class="ui">Credential access settings</b>.</li>
     <li>Billing, CSMD reports and e-prescribing use the NPI and DEA entered here.</li>
     <li>The EHR reminds you of dates. It doesn't check licenses with the state or the DEA.</li>
   </ul>
@@ -705,7 +708,7 @@ mark{background:#fff1a8;padding:0}
   <details><summary>A button or change I was told about isn't showing</summary><p>Reload the page to get the newest version: <b>Ctrl + Shift + R</b> (Windows) or <b>Cmd + Shift + R</b> (Mac). Some buttons only appear for certain roles; ask your administrator to check your role and access.</p></details>
   <details><summary>I was signed out unexpectedly</summary><p>The EHR signs you out after inactivity to protect patient information. Sign in again; saved drafts are kept. Unsaved typing may be lost, so use <b class="ui">Save draft</b> often.</p></details>
   <details><summary>I can't sign a note</summary><ul><li>Make sure required fields and the attestation box are complete.</li><li>"That PIN isn't right": check you're entering your own 4-digit signing PIN.</li><li>"Too many wrong PINs": wait 15 minutes or ask your administrator to reset your PIN.</li><li>"Your signing PIN check expired": sign again; each PIN entry is good for about 2 minutes.</li></ul></details>
-  <details><summary>"An individual clinician account is required" for a CSMD check</summary><p>CSMD checks must be tied to one clinician. Sign in with your own clinician login. Organization administrators: open <b>Credentials</b> on your clinician record and tick <b>This clinician is me</b>, then reload the page.</p></details>
+  <details><summary>"An individual clinician account is required" for a CSMD check</summary><p>CSMD checks must be tied to one clinician. Sign in with your own clinician login. Organization administrators: open <b>Credentials</b> on your clinician record and choose <b>This clinician is me</b>, then reload the page.</p></details>
   <details><summary>The patient's camera won't turn on in a video visit</summary><ul><li>Ask the patient to allow camera and microphone when the browser asks, or tap the camera icon in the address bar and choose Allow.</li><li>Close other apps that use the camera (Zoom, Teams, FaceTime).</li><li>On iPhone use Safari; on Android or computers use Chrome or Edge.</li><li>Have them reopen the link or send a new one with <b class="ui">Resend telehealth link</b>.</li></ul></details>
   <details><summary>A patient didn't get an email</summary><p>Check the email address on the chart, and ask the patient to check spam or junk folders. Resend the link, or text it instead.</p></details>
   <details><summary>Text messages aren't delivered</summary><p>Check the patient's mobile number and that texting is turned on for the clinic. Patients who replied STOP won't receive texts until they reply START. Carriers may delay or block texts from a toll-free number that is still being verified.</p></details>

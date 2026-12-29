@@ -6,7 +6,7 @@ const base="http://127.0.0.1:18994",shots=process.env.SHOTS;
  const {store}=await import("../lib/store.mjs"),{loadDb}=await import("../lib/api.mjs");
  const clinic=(await loadDb({kind:"admin",uid:"o"})).clinics[0].id;
  const person=(id,name,role,access)=>{const x={id,clinic,name,role,email:id+"@example.invalid",access:{status:"Active",history:[],grants:[],...access}};return [{coll:"records",id:"staff__"+id,fields:{coll:"staff",rid:id,clinic,patient:"",data:JSON.stringify(x)}},{coll:"invites",id:encodeURIComponent(x.email),fields:{kind:"staff",role,clinic,recordId:id}}]};
- await store.commit([...person("alex","Alex Morgan, MD","Supervising physician"),...person("jamie","Jamie Cole, RN","Nurse",{grants:["schedule","registration","rooming","payments","inbox","kiosk","clearflags","mergecharts"],viewGrants:["encounters","clinicalchart","reminders"]}),...person("riley","Riley Brooks, NP","Clinician",{grants:["schedule","registration","rooming","payments","billing","inventory","inventoryAdjust","inventoryCostView","inbox","telehealth","forms","templates"]}),...person("pat","Pat Reyes","Subadministrator")]);
+ await store.commit([...person("alex","Alex Morgan, MD","Supervising physician"),...person("jamie","Jamie Cole, RN","Nurse",{grants:["schedule","registration","rooming","payments","inbox","kiosk","clearflags","mergecharts"],viewGrants:["encounters","clinicalchart","reminders"]}),...person("riley","Riley Brooks, NP","Clinician",{grants:["schedule","registration","rooming","payments","billing","inventory","inventoryAdjust","inventoryCostView","inbox","telehealth","forms","templates"]}),...person("pat","Pat Reyes","Subadministrator"),...person("casey","Casey Lane, FNP","Clinician"),...person("drew","Drew Hall, PMHNP","Clinician")]);
  await import("../server.mjs");for(let i=0;i<40;i++){try{if((await fetch(base+"/health")).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:["--no-sandbox"]}),errors=[];
  const login=async email=>{const page=await(await browser.newContext({viewport:{width:1500,height:950}})).newPage();page.setDefaultTimeout(12000);page.on("pageerror",e=>errors.push(e.message));await page.addInitScript(e=>window===window.top&&sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:"+e,refreshToken:"",exp:Date.now()+3600000})),email);await page.goto(base+"/app");await page.waitForFunction(()=>window.EDGE_REAL?.me&&typeof nav==="function");await page.evaluate(()=>nav("settings"));return page};
@@ -24,6 +24,19 @@ const base="http://127.0.0.1:18994",shots=process.env.SHOTS;
   for(const n of ["Credentials","Signing PIN","Change role","Deactivate","Delete"])assert.ok(await riley.getByRole("button",{name:n,exact:true}).isVisible(),n);
   assert.equal(await jamie.getByRole("button",{name:"Signing PIN"}).count(),0);
   if(shots)await tile.screenshot({path:shots+"/team2.png"});
+  // Credentials open from the person's row: several licenses, a DEA, supervision and history in one profile.
+  const modal0=p.locator("#modal-root");
+  assert.ok(await jamie.getByText("Nothing entered yet").isVisible());
+  await riley.getByRole("button",{name:"Credentials",exact:true}).click();await modal0.getByText("Provider credentials · Riley Brooks, NP").waitFor();
+  await modal0.getByRole("button",{name:"Edit identification"}).click();await modal0.locator('[name="npi"]').fill("1234567893");await modal0.locator('button[type="submit"]').click();
+  for(const [st,exp,num] of [["TN","2099-01-31","TEST-1"],["MI","2020-01-31","TEST-2"]]){await modal0.getByRole("button",{name:"Add license"}).click();await modal0.locator('[name="type"]').fill("APRN");await modal0.locator('[name="number"]').fill(num);await modal0.locator('[name="state"]').selectOption(st);await modal0.locator('[name="expiration"]').fill(exp);await modal0.locator('button[type="submit"]').click();await modal0.getByRole("button",{name:"Add license"}).waitFor()}
+  await modal0.getByRole("button",{name:"Add DEA registration"}).click();await modal0.locator('[name="number"]').fill("AB1234560");await modal0.locator('[name="state"]').selectOption("TN");await modal0.locator('[name="expiration"]').fill("2099-01-31");await modal0.locator('button[type="submit"]').click();await p.getByText("That DEA number isn't valid").first().waitFor();
+  await modal0.locator('[name="number"]').fill("AB1234563");await modal0.locator('button[type="submit"]').click();await modal0.getByRole("button",{name:"Add DEA registration"}).waitFor();
+  assert.match(await modal0.innerText(),/••••EST-1|••••ST-1/);assert.doesNotMatch(await modal0.innerText(),/AB1234563/);
+  if(shots)await modal0.locator(".modal").screenshot({path:shots+"/cred1.png"});
+  await p.evaluate(()=>close());await riley.getByText("Credential expired").waitFor();await riley.locator(".team-name").click();assert.ok(await riley.getByText("NPI on file",{exact:false}).isVisible());if(shots)await tile.screenshot({path:shots+"/cred2.png"});
+  await p.evaluate(()=>nav("credentialing"));const pr=p.locator(".team-item",{hasText:"Riley Brooks"});await pr.getByText("Expired",{exact:true}).first().waitFor();assert.equal(await pr.getByText(/ST-2/).isVisible(),false);await pr.locator(".team-name").click();assert.ok(await pr.getByText(/ST-2/).isVisible());assert.doesNotMatch(await pr.innerText(),/AB1234563|1234567893/);await p.waitForTimeout(3500);if(shots)await p.screenshot({path:shots+"/cred3.png"});
+  await pr.getByRole("button",{name:"Open profile"}).click();await modal0.getByText("Provider credentials · Riley Brooks, NP").waitFor();await p.evaluate(()=>close());await p.evaluate(()=>nav("settings"));await jamie.waitFor();
   // Redrawing the page keeps what was open; the whole tile still folds away and comes back.
   await p.evaluate(()=>render());assert.ok(await jamie.getByText(/Encounter notes/).isVisible());
   await fold.click();assert.equal(await tile.locator(".team-item").count(),0);await fold.click();await jamie.waitFor();
@@ -31,6 +44,13 @@ const base="http://127.0.0.1:18994",shots=process.env.SHOTS;
   await jamie.getByRole("button",{name:"Edit access"}).click();await modal.getByText("Jamie Cole",{exact:false}).first().waitFor();assert.ok(await modal.locator('[name="grant_schedule"]').isVisible());await p.evaluate(()=>close());
   await riley.getByRole("button",{name:"Change role",exact:true}).click();await modal.getByRole("dialog").waitFor();await p.evaluate(()=>close());
   for(const [n,t] of [["Provider","Add provider"],["Staff member",/Add staff|Add/]]){await tile.getByRole("button",{name:"Add person"}).click();await modal.getByText("Who are you adding?").waitFor();if(shots&&n==="Provider")await p.screenshot({path:shots+"/team3.png"});await modal.getByRole("button",{name:n,exact:true}).click();await modal.locator('[name="name"]').waitFor();assert.match(await modal.getByRole("dialog").getAttribute("aria-label"),new RegExp(t));await p.evaluate(()=>close())}
+  // The Administrator console lists staff the same way, by clinic.
+  await p.evaluate(()=>{nav("accessconsole");if(!staffAccessOpen){staffAccessOpen=true;render()}});
+  const group=p.locator("details.site-group").first();await group.locator("summary .site-name").click();const cr=n=>group.locator(".team-item",{hasText:n});
+  await cr("Riley Brooks").getByRole("button",{name:/^More/}).click();for(const n of ["Credentials","Signing PIN","Report access","Reset password","Add clinic site","Add e-prescribing"])assert.ok(await cr("Riley Brooks").getByRole("button",{name:n,exact:true}).isVisible(),n);
+  await cr("Jamie Cole").locator(".team-name").click();assert.ok(await cr("Jamie Cole").getByText(/Password reset: None/).isVisible());if(shots)await group.screenshot({path:shots+"/console.png"});
+  await cr("Jamie Cole").getByRole("button",{name:"Manage",exact:true}).click();await modal.getByText(/Manage staff/).waitFor();await p.evaluate(()=>close());
+  await group.evaluate(e=>e.open=true);await group.getByRole("button",{name:"Add person"}).click();await modal.getByRole("button",{name:"Provider",exact:true}).click();await modal.locator('[name="name"]').waitFor();await p.evaluate(()=>{close();nav("settings")});await jamie.waitFor();
   await p.setViewportSize({width:390,height:844});assert.ok(await tile.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"fits a phone");if(shots)await tile.screenshot({path:shots+"/team4.png"});
   // A subadministrator without the console can edit others, never delete them, and cannot act on their own row.
   const s=await login("pat@example.invalid"),st=s.locator("section.panel.fold",{has:s.getByRole("heading",{name:"Team",exact:true})}),sf=st.locator(".fold-toggle");
@@ -38,6 +58,8 @@ const base="http://127.0.0.1:18994",shots=process.env.SHOTS;
   const sj=st.locator(".team-item",{hasText:"Jamie Cole"});await sj.getByRole("button",{name:/^More/}).click();
   assert.ok(await sj.getByRole("button",{name:"Change role"}).isVisible());assert.equal(await sj.getByRole("button",{name:"Delete"}).count(),0);assert.equal(await st.getByRole("button",{name:"Add person"}).count(),0);
   assert.equal(await st.locator(".team-item",{hasText:"Pat Reyes"}).getByRole("button",{name:"Edit access"}).count(),0);
+  // Without Credential access: no credential buttons, and no numbers in the browser at all.
+  assert.equal(await st.getByRole("button",{name:/redentials/}).count(),0);assert.equal(await s.evaluate(()=>/AB1234563|TEST-1/.test(JSON.stringify(db))),false);
   assert.deepEqual(errors,[]);console.log("PASS: team rows, access detail, More, tile fold, Add person, phone width and subadministrator limits.");
  }finally{await browser.close()}process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
