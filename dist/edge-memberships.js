@@ -11,7 +11,7 @@ window.EdgeMembership=(()=>{
  const sel=(label,key,list,value="")=>'<label class="field"><span>'+esc(label)+'</span><select class="input" name="'+key+'">'+options(list,value)+'</select></label>';
  const sheet=(html)=>'<div class="stack" data-membership-modal>'+html+'<p role="status" aria-live="polite" class="muted"></p></div>';
  let session=null;
- function settingsPanel(){return available()&&canManageTeam()?'<div style="height:18px"></div>'+panel("Membership management","Optional for this clinic; disabled by default.",button("Membership settings","open","small"),'<div class="panel-body"><p class="muted">Create recurring membership plans and manage patient enrollment. Existing patient checkout and visit charges are unchanged.</p></div>'):""}
+ function settingsPanel(){return available()&&canManageTeam()?panel("Membership management","Optional for this clinic; disabled by default.",button("Membership settings","open","small"),'<div class="panel-body"><p class="muted">Create recurring membership plans and manage patient enrollment. Existing patient checkout and visit charges are unchanged.</p></div>')+'<div style="height:18px"></div>':""}
  function billingPanel(pid=""){return available()&&canPayments()?'<div data-membership-slot="'+esc(pid||"")+'" data-clinic="'+esc(clinicId)+'"></div>':""}
  async function fill(box){
    box.dataset.loaded="1";const c=box.dataset.clinic,a=window.EDGE_REAL?.me?.uid;
