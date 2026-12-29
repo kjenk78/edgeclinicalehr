@@ -23,7 +23,7 @@ window.EdgeSharedBranch=(()=>{
    box.dataset.filled="1";const c=box.dataset.clinic,a=window.EDGE_REAL?.me?.uid,type=box.dataset.sharedSlot;
    try{
      const s=await status(c,a);if(!boxValid(box,c,a))return;
-     if(type==="settings"){if(s.manage)box.innerHTML='<div style="height:18px"></div>'+panel("Shared branch patient charts",s.enabled?"Enabled at this clinic":"Optional; off by default",btn("Manage group sharing","settings"),'<div class="panel-body"><p class="muted">Choose participating clinics. Grant branch-wide search and clinical record viewing separately in staff access.</p></div>');return}
+     if(type==="settings"){if(s.manage)box.innerHTML=panel("Shared branch patient charts",s.enabled?"Enabled at this clinic":"Optional; off by default",btn("Manage group sharing","settings"),'<div class="panel-body"><p class="muted">Choose participating clinics. Grant branch-wide search and clinical record viewing separately in staff access.</p></div>')+'<div style="height:18px"></div>';return}
      if(!s.enabled&&!(type==="chart"&&s.manage))return;
      if(type==="booking"){if(s.search)box.innerHTML='<div style="margin-top:10px">'+btn("Search all participating branches","booking","small soft")+'<div data-shared-results></div></div>';return}
      if(type==="chart"){
