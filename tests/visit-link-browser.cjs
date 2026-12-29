@@ -49,6 +49,7 @@ const base="http://localhost:18899",DANA="Dana Rivers, NP",OTHER="Dr Other Clini
   await desk.evaluate(()=>saveApptCheckout({id:"a3",confirmed:"yes",amount:"40.00",kind:"Cash pay visit",reason:"x",expectedFee:document.querySelector('[name="expectedFee"]').value}));await desk.waitForTimeout(500);assert.equal(await desk.evaluate(()=>db.patientCharges.length),1,"no second charge without confirming");
   // Linking from that window settles it: the visit is already checked out.
   await btn(desk,"Link note").click();await btn(desk,"Link").click();await until(async()=>(await all("notes",n=>n.id==="n3"&&n.appointment==="a3"))[0],"signed note linked");
+  await desk.waitForFunction(()=>db.notes.find(n=>n.id==="n3")?.appointment==="a3"); // the server has it first; the screen follows a moment later
   assert.equal(JSON.stringify((await all("notes",n=>n.id==="n3"))[0].signedBody),before,"signed content unchanged");
   assert.equal(await desk.evaluate(()=>apptCheckoutReady(db.appointments.find(a=>a.id==="a3"))),false);assert.equal(await desk.evaluate(()=>checkoutStatus(db.notes.find(n=>n.id==="n3"))),"Checked out");
   // A true second visit the same day can still be charged once staff confirm it.
