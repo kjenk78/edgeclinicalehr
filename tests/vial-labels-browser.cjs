@@ -13,7 +13,7 @@ const base="http://localhost:18893";
   const clin=await verifyIdToken("mock:clinician@example.invalid");
   const lot=(k,number,size)=>[rec("stockLots",{id:"fv"+k,clinic:id,item:"fph",number,expiry:"2099-01-31",quarantine:false,prep:{source:"fbot",size}}),rec("stockMoves",{id:"fvm"+k,clinic:id,lot:"fv"+k,kind:"Vial preparation",delta:size*4,reason:"Test",at,prep:"t"+k})];
   await store.commit([
-    rec("clinics",{...c,name:"MedWoRx Test Clinic"}),
+    rec("clinics",{...c,name:"MedWoRx Test Clinic Weight Loss",address:"1234 Example Road, Sampletown, TN 37000",phone:"555-010-0000"}),
     rec("staff",{id:"fclin",clinic:id,name:"Dr Test Clinician",role:"Clinician",email:"clinician@example.invalid",access:{status:"Active",grants:[]}}),
     {coll:"users",id:clin.uid,fields:{email:clin.email,kind:"staff",role:"Clinician",clinic:id,recordId:"fclin",status:"Active"}},
     rec("patients",{id:"fp1",clinic:id,name:"Test Patient",dob:"1980-01-01",ins:"Self pay",dx:[],meds:[],medications:[],vaccines:[]}),
@@ -32,7 +32,7 @@ const base="http://localhost:18893";
   const open=async email=>{
     const ctx=await browser.newContext({viewport:{width:1440,height:1000}}),page=await ctx.newPage();
     page.on("pageerror",e=>errors.push(e.message));
-    page.on("response",async r=>{if(r.status()>=400&&r.url().includes("/api/"))errors.push(r.status()+" "+r.url()+" "+(await r.text()).slice(0,200))});
+    page.on("response",async r=>{if(r.status()>=400&&r.url().includes("/api/"))errors.push(r.status()+" "+r.url()+" "+(await r.text().catch(()=>"response unavailable")).slice(0,200))});
     await page.addInitScript(e=>sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:"+e,refreshToken:"",exp:Date.now()+3600000})),email);
     await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
     await page.evaluate(cid=>{if(clinicId!==cid)clinicId=cid},id);return page;
@@ -78,19 +78,26 @@ const base="http://localhost:18893";
     const patientPrint=async(size,rotation,copies)=>{
       await page.evaluate(id=>dispenseLabelForm(id),d.id);
       await el("size").selectOption(size);await el("rotation").selectOption(rotation);await el("copies").fill(String(copies));
-      const n=await page.evaluate(()=>window.patientPrints);await submit();await page.waitForFunction(n=>window.patientPrints===n+1,n);
+      const n=await page.evaluate(()=>window.patientPrints);await submit();await page.waitForFunction(n=>window.patientPrints===n+1||document.querySelector("#toast")?.textContent.includes("does not fit"),n);assert.equal(await page.evaluate(()=>window.patientPrints),n+1, size+" "+rotation+": "+await page.locator("#toast").textContent());
       return page.evaluate(()=>[...document.querySelectorAll("iframe[data-patient-label]")].at(-1).contentDocument.documentElement.outerHTML);
     };
+    // Reproduce the physical 450 Turbo failure with long clinic, prescription and provider text.
+    await page.evaluate(id=>{let original=labelSource;labelSource=key=>{let dr=original(key);return key===id&&dr?{...dr,provider:"Dr Test Clinician, DNP, PMHNP-BC, FNP-C, AGNP-C",frequency:window.labelTestLong?"Take as directed. ".repeat(80):"Take 1 tablet (37.5 mg) by mouth in the morning and 1/2 tablet in the afternoon"}:dr}},d.id);
     const viewLabels=await browser.newPage({viewport:{width:500,height:500}});
     for(const [size,rotation,w,h,rxW,rxH,copies] of [
       ["225x125","normal",162,90,216,120,1],["225x125","right",90,162,120,216,2],["225x125","left",90,162,120,216,1],["3x2","right",216,144,288,192,1],["4x2","left",288,144,384,192,1]
     ]){
       const html=await patientPrint(size,rotation,copies);await viewLabels.setContent(html);
-      const info=await viewLabels.evaluate(()=>[...document.querySelectorAll(".rx-label")].map(e=>{let r=e.getBoundingClientRect();return {w:r.width,h:r.height,within:!e.parentElement.matches(".dymo-page")||(()=>{let p=e.parentElement.getBoundingClientRect();return Math.abs(p.left-r.left)<.5&&Math.abs(p.top-r.top)<.5&&Math.abs(p.width-r.width)<.5&&Math.abs(p.height-r.height)<.5})(),text:e.innerText}}));
-      assert.equal(info.length,copies);for(const r of info){assert.equal(r.w,rxW);assert.equal(r.h,rxH);assert.ok(r.within);for(const t of ["Test Patient","Phentermine","45","TEST-BULK","Dr Test Clinician","Take 1 tablet by mouth every morning"])assert.ok(r.text.includes(t),t+" in "+r.text)}
+      const info=await viewLabels.evaluate(()=>[...document.querySelectorAll(".rx-label")].map(e=>{let r=e.getBoundingClientRect(),foot=e.querySelector(".rx-l-foot"),f=foot.getBoundingClientRect(),safe=f.top>=r.top&&f.left>=r.left&&f.bottom<=r.bottom&&f.right<=r.right&&e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1;return {w:r.width,h:r.height,safe,within:!e.parentElement.matches(".dymo-page")||(()=>{let p=e.parentElement.getBoundingClientRect();return Math.abs(p.left-r.left)<.5&&Math.abs(p.top-r.top)<.5&&Math.abs(p.width-r.width)<.5&&Math.abs(p.height-r.height)<.5})(),text:e.innerText}}));
+      assert.equal(info.length,copies);for(const r of info){assert.equal(r.w,rxW);assert.equal(r.h,rxH);assert.ok(r.within);assert.ok(r.safe,size+" "+rotation+" footer and label content entirely in bounds");for(const t of ["Test Patient","Phentermine","45","TEST-BULK","Dr Test Clinician","Take 1 tablet (37.5 mg) by mouth in the morning and 1/2 tablet in the afternoon","MedWoRx Test Clinic Weight Loss","555-010-0000","Keep out of reach of children. Store as directed.","Caution: Federal law prohibits the transfer of this drug to any person other than the patient for whom it was prescribed."])assert.ok(r.text.includes(t),t+" in "+r.text)}
       const pdf=await viewLabels.pdf({preferCSSPageSize:true});const pdfText=pdf.toString("latin1");assert.equal((pdfText.match(/\/Type\s*\/Page[^s]/g)||[]).length,copies);
       const box=/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdfText);assert.ok(box);assert.ok(Math.abs(Number(box[1])-w)<1);assert.ok(Math.abs(Number(box[2])-h)<1);
     }
+    const sheetLabels=await patientPrint("sheet","normal",2);await viewLabels.setContent(sheetLabels);const sheetPdf=await viewLabels.pdf({preferCSSPageSize:true});assert.equal((sheetPdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)||[]).length,1);assert.equal(await viewLabels.locator(".rx-label").count(),2);
+    assert.equal(await page.evaluate(()=>patientLabelNeedsTransferWarning({name:"acetaminophen"})),false);assert.equal(await page.evaluate(()=>patientLabelNeedsTransferWarning({name:"pregabalin",schedule:"V"})),false);assert.equal(await page.evaluate(()=>patientLabelNeedsTransferWarning({name:"Example Rx",schedule:"II"})),true);
+    // An impossibly long instruction is never silently clipped or printed. No audit/print issued.
+    await page.evaluate(()=>{window.labelTestLong=true});
+    await page.evaluate(id=>dispenseLabelForm(id),d.id);await el("size").selectOption("225x125");await el("rotation").selectOption("normal");const before=await page.evaluate(()=>window.patientPrints);await submit();await page.getByText("This complete label does not fit the DYMO 30334 safely.",{exact:false}).waitFor();assert.equal(await page.evaluate(()=>window.patientPrints),before);await page.evaluate(()=>{window.labelTestLong=false;close()});
     // Non-DYMO output does not modify the saved device rotation.
     await page.evaluate(id=>dispenseLabelForm(id),d.id);assert.equal(await el("rotation").inputValue(),"left");await page.evaluate(()=>close());
     await viewLabels.close();
