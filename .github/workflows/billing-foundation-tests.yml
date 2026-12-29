@@ -40,6 +40,7 @@ jobs:
       - run: node tests/team-list-browser.cjs
       - run: node tests/record-removal-browser.cjs
       - run: node tests/my-credentials-browser.cjs
+      - run: node tests/popup-back-browser.cjs
       - run: node tests/injection-void-browser.cjs
       - run: node tests/inventory-pricing-cost-browser.cjs
       - run: node tests/vial-preparation-browser.cjs
