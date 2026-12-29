@@ -17,7 +17,24 @@ window.EdgeClinicAgreements=(()=>{
   }
   function downloadLink(type,tag){return '<a class="btn small" download="EdgeClinical-'+h(type.toUpperCase())+'-'+h(tag)+'.pdf" href="'+url+'">Download / print PDF</a>'}
   function button(clinic){return '<button type="button" class="btn small" data-action="clinicagreements:'+h(clinic)+'">Clinic agreements</button>'}
+  // Clinic settings: only agreements both sides have signed.
   async function open(ctx){
+    clearPdf();if(!ctx.valid())return;
+    ctx.modal("Clinic agreements",'<div id="edge-agreement-content"><p class="muted">Loading agreements…</p></div>',"","Close",true);
+    const node=root(),active=()=>root()===node&&ctx.valid();
+    try{
+      const info=await EdgeAuth.api(base+"signed?"+query(ctx.clinic));if(!active())return;
+      node.innerHTML='<p class="muted" style="margin-top:0">Fully signed agreements for <strong>'+h(info.clinic)+'</strong>. Each clinic site, including each branch, has its own.</p>'+(info.signed.length?info.signed.map((a,i)=>'<div class="settings-card" style="margin-top:12px"><div class="row"><div><strong>'+h(a.title)+'</strong><p class="muted">Signed '+h(new Date(a.signedAt).toLocaleDateString())+' · Clinic: '+h(a.clinicSigner||"on file")+' · EdgeClinical EHR: '+h(a.edgeSigner)+'</p></div><button type="button" class="btn primary small" data-signed="'+i+'">View</button></div></div>').join(""):'<div class="settings-card"><strong>No fully signed agreements yet</strong><p class="muted">They appear here by themselves once both sides have signed.</p></div>')+(info.administrator&&window.EdgeAgreementSend?'<div class="heading-actions" style="margin-top:14px">'+EdgeAgreementSend.button("Send or manage agreements")+'</div>':"");
+      node.querySelectorAll("[data-signed]").forEach(b=>b.onclick=()=>active()&&signedCopy(ctx,info.signed[Number(b.dataset.signed)]));
+    }catch(e){if(active())node.textContent=e.message||"Unable to load agreements."}
+  }
+  async function signedCopy(ctx,a){
+    clearPdf();ctx.modal(a.title,'<div id="edge-agreement-content"><p class="muted">Opening the signed copy…</p></div>',"","Close",true);const node=root(),active=()=>root()===node&&ctx.valid();
+    try{const d=await EdgeAuth.api(base+"signed-copy?"+new URLSearchParams({clinic:ctx.clinic,type:a.type,version:a.version,attempt:a.attempt}));if(!active())return;const frame=pdf(d.data,node);
+      node.innerHTML='<div class="row" style="margin-bottom:10px"><button type="button" class="btn small" id="edge-agreement-back">Back to agreements</button><strong>Fully signed</strong>'+downloadLink(a.type,"executed")+'</div>'+frame;document.getElementById("edge-agreement-back").onclick=()=>active()&&open(ctx);
+    }catch(e){if(active())node.textContent=e.message||"Unable to open the signed copy."}
+  }
+  async function manage(ctx){
     clearPdf();
     if(!ctx.valid())return;
     ctx.modal("Clinic agreements",'<div id="edge-agreement-content"><p class="muted">Loading agreements…</p></div>',"","Close",true);
@@ -29,6 +46,7 @@ window.EdgeClinicAgreements=(()=>{
         info.agreements.map(a=>'<div class="settings-card" style="margin-top:12px"><div class="row"><div><strong>'+h(a.title)+'</strong><p class="muted">'+h(a.status)+' · Version '+h(a.version)+'</p></div><button type="button" class="btn primary small" data-contract="'+h(a.type)+'">Review agreement</button></div>'+
         (a.clientSignedAt?'<p class="muted">Clinic signed: '+h(new Date(a.clientSignedAt).toLocaleString())+'</p>':'')+(a.repSignedAt?'<p class="muted">Executed: '+h(new Date(a.repSignedAt).toLocaleString())+'</p>':'')+
         (a.history?.length?'<div><strong>Voided, unexecuted copies</strong>'+a.history.map(x=>'<div class="row" style="margin-top:6px"><span class="muted">'+h(x.reason)+' · '+h(new Date(x.voidedAt).toLocaleString())+'</span><button type="button" class="btn small" data-archived="'+a.type+'" data-attempt="'+x.attempt+'">View copy</button></div>').join("")+'</div>':'')+'</div>').join("");
+      if(ctx.home){node.insertAdjacentHTML("beforeend",'<div class="heading-actions" style="margin-top:14px"><button type="button" class="btn small" id="edge-agreement-home">Back to all sites</button></div>');document.getElementById("edge-agreement-home").onclick=()=>active()&&ctx.home()}
       node.querySelectorAll("[data-contract]").forEach(b=>b.onclick=()=>active()&&review(ctx,b.dataset.contract));
       node.querySelectorAll("[data-archived]").forEach(b=>b.onclick=()=>active()&&review(ctx,b.dataset.archived,b.dataset.attempt));
     }catch(e){if(active())node.textContent=e.message||"Unable to load agreements."}
@@ -50,7 +68,7 @@ window.EdgeClinicAgreements=(()=>{
         (a.canVoid?'<div class="settings-card" style="margin-top:12px"><strong>Void pending agreement</strong><p class="muted">Preserves the unexecuted signed copy and permits preparation of a new agreement.</p><label class="field"><span>Reason</span><input id="edge-agreement-void-reason" maxlength="240"></label><button class="btn danger small" type="button" id="edge-agreement-void" disabled>Void and reissue</button></div>':'')+
         '<p class="muted" role="status" id="edge-agreement-status" style="margin-top:10px"></p>';
       const $=id=>document.getElementById("edge-agreement-"+id);
-      $("back").onclick=()=>active()&&open(ctx);
+      $("back").onclick=()=>active()&&(ctx.home?ctx.home():manage(ctx));
       const call=async(action,extra,btn)=>{
         if(!active()||btn.disabled)return;
         btn.disabled=true;$("status").textContent="Saving…";
@@ -74,5 +92,5 @@ window.EdgeClinicAgreements=(()=>{
       }
     }catch(e){if(active())node.textContent=e.message||"Unable to prepare agreement."}
   }
-  return {button,open};
+  return {button,open,manage,review};
 })();

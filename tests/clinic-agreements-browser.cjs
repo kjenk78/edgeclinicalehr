@@ -25,7 +25,9 @@ async function api(path,data,email=owner,expected=200){
   await p.goto(base+"/app");await p.waitForFunction(()=>typeof window.db_ref==="function");return p;
  }
  const org=await pageFor(owner);
- async function orgOpen(){await org.evaluate(id=>siteManageForm(id),clinic);await org.getByRole("button",{name:"Clinic agreements",exact:true}).click();await org.getByRole("dialog",{name:"Clinic agreements"}).getByText("Fictional Subscriber LLC",{exact:true}).waitFor()}
+ // The in-app review, approve, sign and countersign screens; clinic settings themselves list only fully signed copies.
+ const openManage=async p=>{await p.evaluate(id=>window.EdgeClinicAgreements.manage({clinic:id,valid:()=>true,modal,toast}),clinic);await p.getByRole("dialog",{name:"Clinic agreements"}).getByRole("heading",{name:"Fictional Subscriber LLC",exact:true}).waitFor()};
+ const orgOpen=()=>openManage(org);
  async function choose(page){await page.getByRole("dialog",{name:"Clinic agreements"}).getByRole("button",{name:"Review agreement",exact:true}).nth(1).click();await page.getByRole("dialog",{name:"Master Subscription Agreement"}).locator("iframe").waitFor();}
  await orgOpen();await choose(org);
  const approve=org.getByRole("button",{name:"Approve template",exact:true});assert.equal(await approve.isDisabled(),true);
@@ -33,8 +35,7 @@ async function api(path,data,email=owner,expected=200){
  await org.getByText("Ready to sign",{exact:true}).waitFor();
  const subscriber=await pageFor(client);
  await subscriber.evaluate(()=>nav("settings"));
- await subscriber.getByRole("button",{name:"Clinic agreements",exact:true}).click();
- await subscriber.getByRole("dialog",{name:"Clinic agreements"}).getByRole("heading",{name:"Fictional Subscriber LLC",exact:true}).waitFor();await choose(subscriber);
+ await subscriber.getByRole("button",{name:"Clinic agreements",exact:true}).click();await subscriber.getByText("No fully signed agreements yet").waitFor();await openManage(subscriber);await choose(subscriber);
  const signed=subscriber.getByRole("button",{name:"Electronically sign agreement",exact:true});assert.equal(await signed.isDisabled(),true);
  await subscriber.getByLabel("Full legal name (typed electronic signature)").fill("Sample Clinic Officer");await subscriber.getByLabel("Title / authority").fill("Owner");
  await subscriber.getByLabel(/I confirm that the Subscriber name/).check();assert.equal(await signed.isDisabled(),true);

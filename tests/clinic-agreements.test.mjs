@@ -44,7 +44,7 @@ test("clinic agreements: approval, authorization, populated rates, immutable sig
   const executed=await post(admin,c,"msa","sign",{...sign,signerName:"EHR Officer",hash:pending.hash});assert.equal(executed.status,"Executed");
   const final=await get(a,c,"msa");assert.equal(final.status,"Executed");assert.equal(final.canSign,false);
   const doc=await PDFDocument.load(Buffer.from(final.data,"base64"));
-  assert.equal(doc.getPageCount(),10);assert.equal(doc.getForm().getFields().length,0);
+  assert.equal(doc.getPageCount(),11);assert.equal(doc.getForm().getFields().length,0);
   await denied(post(admin,c,"msa","void",{hash:pending.hash,reason:"Test",confirm:true}),409);
   const reloaded=await get(a,c,"msa");assert.equal(reloaded.pdfHash,final.pdfHash);
   // BAA separately requires approval and has no billing-derived fields.

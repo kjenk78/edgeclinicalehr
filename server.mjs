@@ -13,7 +13,7 @@ import { mockNdcFetch } from "./lib/rx-ndc.mjs";
 import { enavviApi, receiveWebhook } from "./lib/enavvi.mjs";
 import { payApi, publicPayApi, receiveStripe, visitPayment, assertVisitPaid, payClinics, runPayReminders } from "./lib/patient-payments.mjs";
 import { readFileSync, existsSync } from "node:fs";
-import { telehealthLink, checkVisitLink, insuranceCardViaVisit, vitalsViaVisit, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
+import { publicLimit, telehealthLink, checkVisitLink, insuranceCardViaVisit, vitalsViaVisit, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { signalwireInbound, signalwireDelivery } from "./lib/sms.mjs";
 import { contact } from "./lib/contact.mjs";
@@ -21,6 +21,7 @@ import { scanApi } from "./lib/scan.mjs";
 import { patientLettersApi } from "./lib/patient-letters.mjs";
 import { membershipApi, runMembershipDues } from "./lib/memberships.mjs";
 import { clinicAgreementsApi } from "./lib/clinic-agreements.mjs";
+import { agreementRequestsApi, agreementLinkApi } from "./lib/agreement-requests.mjs";
 import { clientAddress, clinicNetworkApi, networkAllows, requireNetwork } from "./lib/clinic-network.mjs";
 import { mayView, noteActivity, noteBlocked, noteFailure, noteSignIn, noteSuspended, requireCountry, runDaily, securityApi } from "./lib/security-monitor.mjs";
 import { scribeApi, scribeClinics, scribeTidy } from "./lib/scribe.mjs";
@@ -72,7 +73,7 @@ if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"><link rel="stylesheet" href="/edge-pharmacy.css"><link rel="stylesheet" href="/edge-rx-defaults.css"></head>') +
-  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-duplicate-charts.js"></script><script src="/edge-branches.js"></script><script src="/edge-removal.js"></script><script src="/edge-my-credentials.js"></script><script src="/edge-shared-branch-charts.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-clinic-agreements.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-labcorp.js"></script><script src="/edge-scribe.js"></script><script src="/edge-brief-notes.js"></script><script src="/edge-vial-labels.js"></script><script src="/edge-visit-link.js"></script><script src="/edge-patient-payments.js"></script><script src="/edge-memberships.js"></script><script src="/edge-mfa.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-duplicate-charts.js"></script><script src="/edge-branches.js"></script><script src="/edge-removal.js"></script><script src="/edge-agreement-send.js"></script><script src="/edge-my-credentials.js"></script><script src="/edge-shared-branch-charts.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-clinic-agreements.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-labcorp.js"></script><script src="/edge-scribe.js"></script><script src="/edge-brief-notes.js"></script><script src="/edge-vial-labels.js"></script><script src="/edge-visit-link.js"></script><script src="/edge-patient-payments.js"></script><script src="/edge-memberships.js"></script><script src="/edge-mfa.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace(/(function recentDispenseTable\(\)[\s\S]*?return ds\.length\?'<div class=")table-wrap"/,'$1table-wrap recent-dispense-table"').replace(/<small>'\+esc\(c\.scope==="all"\?"All lots":"Lots with stock"\)\+\(c\.blind\?"[^"]*blind count":""\)\+'<\/small>/,'').replace('btn("Adjust","stockadjust:"+l.id,"note","small")','btn("Add / remove / adjust","stockadjust:"+l.id,"note","small")').replace('btn("Lots","stockdetail:"+i.id,"file","small"))','btn("Lots","stockdetail:"+i.id,"file","small"))+(stockAdjusters()?btn("Adjust inventory","stockdetail:"+i.id,"note","small"):"")').replace('["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],','["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],["inventoryAdjust","Adjust inventory","Add or remove existing lot stock with documented reason"],').replace('else p.add(k)}if(extraReportTypes()','else if(k==="inventoryAdjust")p.add("inventory");else p.add(k)}if(extraReportTypes()').replace('const stockView=()=>stockManagers()||role==="Nurse";','const stockView=()=>stockManagers()||role==="Nurse"||hasGrant("inventoryAdjust");').replace('const stockAdjusters=()=>!sessionBlocked()&&','const stockAdjusters=()=>!sessionBlocked()&&(hasGrant("inventoryAdjust")||').replace('window.EDGE_REAL.me.clinic===clinicId);\nconst canDispense','window.EDGE_REAL.me.clinic===clinicId));\nconst canDispense').replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
 
@@ -91,6 +92,7 @@ const assets = new Map([
   ["/help", { ...asset("help.html", HTML), private: true }], ["/help/", { ...asset("help.html", HTML), private: true }],
   ["/activate", { ...asset("activate.html", HTML), private: true }],
   ["/questionnaires", { ...asset("questionnaires.html", HTML), private:true }],
+  ["/agreement", { ...asset("agreement.html", HTML), private: true }],
   ["/sign", { ...asset("sign.html", HTML), private: true }],
   ["/visit", { ...asset("visit.html", HTML), private: true }],
   ["/book", { ...asset("book.html", HTML), private: true }],
@@ -125,6 +127,7 @@ const assets = new Map([
   ["/edge-bulk.js", asset("edge-bulk.js", JS)],
   ["/edge-mfa.js", asset("edge-mfa.js", JS)],
   ["/edge-my-credentials.js", {...asset("edge-my-credentials.js", JS),private:true}],
+  ["/edge-agreement-send.js", {...asset("edge-agreement-send.js", JS),private:true}],
   ["/edge-removal.js", {...asset("edge-removal.js", JS),private:true}],
   ["/vendor/qrcode.js", { ...asset("vendor/qrcode.js", JS), cache: true }],
   ["/edge-inventory-audit.js", asset("edge-inventory-audit.js", JS)],
@@ -193,6 +196,10 @@ async function handleApi(req, path) {
   const clientIp = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
   if (path === "/api/public-screening/open" && req.method === "POST") return openQuestionnaireLink(await readBody(req,4096),clientIp);
   if (path === "/api/public-screening/submit" && req.method === "POST") return submitQuestionnaireLink(await readBody(req,32768),clientIp);
+  if (path.startsWith("/api/public-agreement/") && req.method === "POST") {
+    publicLimit(clientIp || "unknown");
+    try { return await agreementLinkApi(path.slice("/api/public-agreement/".length), await readBody(req, 4096), { ip: clientIp, userAgent: req.headers["user-agent"] || "" }); } catch (e) { throw e.status ? new HttpError(e.status, e.message) : e; }
+  }
   if (path === "/api/public-sign/open" && req.method === "POST") return openSignLink(await readBody(req, 4096), clientIp);
   if (path === "/api/packet/reminders/run" && req.method === "POST") {
     const key = process.env.PACKET_CRON_KEY || "";
@@ -269,6 +276,10 @@ async function handleApi(req, path) {
   }
   if (path === "/api/admin/clinic-status" && req.method === "POST") { const b = await readBody(req, 8192), out = await setClinicStatus(me, b); await quiet(noteActivity(me, b?.clinic, b?.status === "Suspended" ? "Clinic suspended" : "Clinic restored", address)); return out; }
   if (path === "/api/admin/delete-patient" && req.method === "POST") { const out = await deletePatient(me, await readBody(req, 4096)); await quiet(noteActivity(me, "", "Patient chart deleted", address)); return out; }
+  if (path.startsWith("/api/agreement-requests/") && ["GET","POST"].includes(req.method)) {
+    try { return await agreementRequestsApi(me, req.method, path.slice("/api/agreement-requests/".length), new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 16384) : null); }
+    catch (e) { throw e.status ? new HttpError(e.status, e.message) : e; }
+  }
   if (path.startsWith("/api/credentials/") && ["GET","POST"].includes(req.method)) {
     try { return await credentialRequestsApi(me, req.method, path.slice("/api/credentials/".length), new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 4096) : null); }
     catch (e) { throw e.status ? new HttpError(e.status, e.message) : e; }
@@ -444,7 +455,7 @@ const server = http.createServer(async (request, response) => {
     return send(405, Buffer.from("Method not allowed\n"), undefined, { "Allow": "GET, HEAD" });
   }
   // Serve only the explicitly-listed files. No arbitrary filesystem access.
-  const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : (path.startsWith("/book/") || path.startsWith("/register/")) && path.length < 120 ? assets.get("/book") : assets.get(path);
+  const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : path.startsWith("/agreement/") && path.length < 120 ? assets.get("/agreement") : (path.startsWith("/book/") || path.startsWith("/register/")) && path.length < 120 ? assets.get("/book") : assets.get(path);
   if (!entry) return send(404, Buffer.from("Not found\n"));
   // Browsers ask for video in pieces, and iPhones won't play it without them.
   if (entry.ranges) {
