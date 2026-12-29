@@ -39,6 +39,14 @@ test("a subadministrator cannot turn on their own access; the administrator can"
   await put(sub, "providerCredentials", { ...shortened, npi: "" }); assert.equal((await get("providerCredentials", "cr")).dea[0].number, "FAKE-DEA");
   await put(sub, "providerCredentials", { ...await get("providerCredentials", "cr"), npi: "1000000004" }); assert.equal((await get("providerCredentials", "cr")).npi, "1000000004");
 });
+test("only the administrator deletes entries; a subadministrator's save puts them back", async () => {
+  const sub = who("sub", "Subadministrator"), full = await get("providerCredentials", "cr"); assert.equal(full.dea.length, 1);
+  await put(sub, "providerCredentials", { ...full, dea: [], licenses: [{ id: "l2", number: "ADDED", state: "TN" }], stateCs: null, history: [], removedEntries: ["l"] });
+  let now = await get("providerCredentials", "cr"); assert.equal(now.dea[0].number, "FAKE-DEA"); assert.deepEqual(now.licenses.map(x => x.id).sort(), ["l", "l2"]); assert.equal(now.stateCs.number, "FAKE-CS"); assert.equal(now.history.length, full.history.length); assert.equal("removedEntries" in now, false);
+  await assert.rejects(saveRecords(sub, { upserts: [], deletes: [{ coll: "providerCredentials", id: "cr" }] }), /can't be deleted/);
+  await put(admin, "providerCredentials", { ...now, dea: [], removedEntries: ["d"] }); await put(sub, "providerCredentials", { ...now, npi: "1234567893" });
+  now = await get("providerCredentials", "cr"); assert.deepEqual(now.dea, []); assert.equal(now.npi, "1234567893");
+});
 test("someone else's saved staff license survives a save that never saw it", async () => {
   const seen = (await loadDb(who("nurse", "Nurse"))).staff.find(x => x.id === "desk"); assert.equal(seen.creds, undefined);
   await put(who("nurse", "Nurse"), "staff", seen); assert.equal((await get("staff", "desk")).creds.license.number, "STAFF-desk");
