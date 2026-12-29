@@ -59,3 +59,44 @@ for scanFiles/scanIndex. Scan objects are currently separate from native chart
 export and transfer workflows; pilot scans must be manually downloaded before
 migration. No scan portal visibility is added. Do not enable the pilot for
 actual patient records.
+
+## Clinic scanning methods and Ambir Web Connect
+
+In Clinic & team settings → Devices & scanners → Scanner settings, an organization
+administrator or the selected site's subadministrator can enable any combination
+of Camera, Windows Scan Manager and Ambir Web Connect. Existing sites default to
+camera and Windows Scan Manager; Ambir is opt-in. Add scanned file is always
+available, even when all direct methods are disabled. Settings persist separately
+per clinic in `scanSettings`; settings changes are audited. The scan dialog
+loads fresh settings and the server rejects newly submitted direct scans from
+disabled methods. Existing documents remain accessible.
+
+For Ambir, install the signed model-specific TWAIN driver and
+[Ambir Web Connect](https://ambir.com/ambirscan-web-connect-sdk/) on each approved
+workstation. Test connection in Scanner settings. Insert the card in the
+scanner, click Scan with Ambir in the patient chart, select the device if more
+than one is detected, and scan the front and back separately. Preview and
+confirm the complete result before filing it. No EdgeClinical Windows
+Scan Manager installation is required for this method; the Ambir local service
+must be running. The integration directly calls the vendor's documented
+HTTPS REST API at `https://localhost:53052/api/twain/`. OCR and barcode reading
+are disabled, no demographics or EHR credentials are sent, and the captured
+images use the existing authenticated patient-specific save and final preview.
+No automatic background scans or vendor cloud upload are initiated.
+
+**Pilot/release gate:** Ambir's current documented local API has no application
+authentication and accepts any origin. Localhost binding alone is not an origin
+security control. IT must evaluate and enforce managed-browser/local-network
+access to approved origins, restrict other untrusted browsing on scanning
+workstations, confirm the vendor installer/driver signature and trusted
+certificate, review vendor local data retention/temporary-file handling and
+test with fictional records before clinical use. Never bypass certificate or
+browser security warnings. Test actual model, front/back, wrong-patient
+navigation, cancellation, local data cleanup and legibility. Closing the chart
+aborts the browser's request; it does not guarantee the physical device stops,
+so allow its current job to finish before starting another. Hardware and
+browser permission behavior are not established by mocked integration tests.
+
+Vendor REST and security references:
+- https://github.com/AmbirTechnology/AmbirScanWebConnect/blob/main/docs/docs/rest-api.md
+- https://github.com/AmbirTechnology/AmbirScanWebConnect/blob/main/docs/docs/guides/browser-security.md

@@ -1,11 +1,31 @@
 "use strict";
-// Scanner bridge uses a user-selected local folder, never a network listener.
+// Scanner bridge uses a user-selected local folder or opt-in Ambir HTTPS loopback API.
 // The custom URL carries only a random job ID, never patient information.
 window.EdgeScan = (() => {
   const MAX = 600 * 1024, origin = "/api/scans/";
   let folder = null, folderVersion = 0, folderScope = "", active = null;
   let statusPromise = null;
   const status = () => statusPromise ||= EdgeAuth.api(origin+"status").catch(e=>{statusPromise=null;throw e});
+  const methods = ctx => EdgeAuth.api(origin+"settings?"+new URLSearchParams({clinic:ctx.clinic}));
+  const methodLabels = {camera:"Camera (webcam or tablet)",windows:"Windows Scan Manager",ambir:"Ambir Web Connect"};
+  const AMBIR = "https://localhost:53052/api/twain/";
+  // Vendor API: no patient demographics, EHR credentials, remote host, OCR or barcode requests.
+  // Use the workstation's trusted HTTPS certificate; never bypass browser security.
+  async function ambirCall(action, body, controller, limit=65536) {
+    if(!["scanners","scan"].includes(action))throw new Error("Invalid Ambir request.");
+    const timeout=setTimeout(()=>controller.abort(),action==="scan"?120000:15000);
+    try{
+      const r=await fetch(AMBIR+action,{method:body?"POST":"GET",mode:"cors",credentials:"omit",redirect:"error",cache:"no-store",referrerPolicy:"no-referrer",signal:controller.signal,...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
+      if(!r.ok)throw new Error("Ambir service or scanner unavailable.");
+      const reader=r.body?.getReader();if(!reader)throw new Error("Empty Ambir response.");
+      const decoder=new TextDecoder();let size=0,str="";
+      for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw new Error("Ambir response exceeded the scan size limit.")}str+=decoder.decode(value,{stream:true})}
+      const result=JSON.parse(str+decoder.decode());
+      if(result?.success!==true)throw new Error("Ambir could not complete the request.");
+      return result;
+    }finally{clearTimeout(timeout)}
+  }
+  const ambirProblem=()=> "Ambir could not connect or capture. Check the scanner, signed Web Connect installation, trusted certificate and browser local-network permission. If needed, add a scanned file instead.";
   const q = ctx => new URLSearchParams({clinic:ctx.clinic,patient:ctx.patient});
   const $ = id => document.getElementById(id);
   const h = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -17,6 +37,7 @@ window.EdgeScan = (() => {
   function usable(s) {return active===s && s.ctx.valid() && $("edge-scan-modal")?.dataset.session===s.id}
   function cleanup(s) {
     if(!s)return;
+    s.ambirController?.abort();
     stopCamera(s);
     for(const u of s.urls||[])URL.revokeObjectURL(u);
     s.urls=[];s.files=[];s.prepared=null;
@@ -55,7 +76,30 @@ window.EdgeScan = (() => {
 
   async function settings(ctx) {
     if(!ctx.valid())return;
-    ctx.modal("Devices & scanners",'<div id="edge-scan-settings"><div class="settings-card" style="margin-bottom:14px"><h3>Scan without an installer</h3><p>Use your existing Brother or other manufacturer’s scanning app (or Windows Scan), save a PDF, JPEG or PNG to a private folder, then open the patient’s Documents and choose <strong>Add scanned file</strong>. Select the document type and verify the preview before saving. No ScanInbox connection is required.</p><button class="btn primary" type="button" data-action="nav:patients">Open patient directory</button></div><h3>Optional direct scanner connection</h3><p>Native Scan Manager 2.0 · Windows 10/11 · WIA driver and .NET Framework 4.8+</p><p role="status" class="muted">'+h(installerMessage())+'</p><div class="heading-actions">'+(window.EDGE_SCAN_INSTALLER_READY?'<a class="btn" href="/downloads/EdgeClinical_Scan_Manager_Setup.exe" download>Download Windows installer</a>':'')+managerLink()+'<button class="btn" type="button" id="edge-scan-folder-select">Connect ScanInbox folder</button></div><p class="muted" id="edge-scan-settings-status" role="status">'+connectionText(ctx)+'</p><ol><li>Install the approved signed manager when available, or use the no-install workflow above.</li><li>Open the installed manager, choose your scanner, test the connection and save.</li><li>In the folder chooser, paste <code>%LOCALAPPDATA%\\EdgeClinical\\ScanInbox</code> into the address bar, press Enter, then select the folder. Only the local dedicated ScanInbox is supported.</li></ol><p>Reconnect after refreshing the browser. Verify automatic duplex and multipage support with fictional documents first. Do not use a shared or synced folder.</p></div>');
+    ctx.modal("Devices & scanners",'<div id="edge-scan-settings"><div class="settings-card" style="margin-bottom:14px"><h3>Clinic scanning methods</h3><p>Choose the direct capture methods staff see at <strong>'+h(ctx.clinicName)+'</strong>. Add scanned file remains available as a fallback.</p><div id="edge-scan-method-options">Loading clinic settings…</div><p role="status" id="edge-scan-method-status" class="muted"></p></div><div class="settings-card" style="margin-bottom:14px"><h3>Ambir Web Connect</h3><p>Install the manufacturer’s signed driver and Web Connect local service on each supported workstation. <a href="https://ambir.com/ambirscan-web-connect-sdk/" target="_blank" rel="noopener noreferrer">Official Ambir setup and downloads</a>.</p><p class="muted">Pilot with fictional cards only until IT has verified device security, browser permissions, local data handling and scan quality. Ambir documents an unauthenticated localhost service accepting requests from any origin; restrict workstation browsing and local-network access to approved origins. Do not bypass certificate warnings.</p><button class="btn" type="button" id="edge-scan-ambir-test">Test Ambir connection</button><p id="edge-scan-ambir-status" role="status" class="muted"></p></div><div class="settings-card" style="margin-bottom:14px"><h3>Scan without an installer</h3><p>Use your existing Brother or other manufacturer’s scanning app (or Windows Scan), save a PDF, JPEG or PNG to a private folder, then open the patient’s Documents and choose <strong>Add scanned file</strong>. Select the document type and verify the preview before saving. No ScanInbox connection is required.</p><button class="btn primary" type="button" data-action="nav:patients">Open patient directory</button></div><h3>Optional direct scanner connection</h3><p>Native Scan Manager 2.0 · Windows 10/11 · WIA driver and .NET Framework 4.8+</p><p role="status" class="muted">'+h(installerMessage())+'</p><div class="heading-actions">'+(window.EDGE_SCAN_INSTALLER_READY?'<a class="btn" href="/downloads/EdgeClinical_Scan_Manager_Setup.exe" download>Download Windows installer</a>':'')+managerLink()+'<button class="btn" type="button" id="edge-scan-folder-select">Connect ScanInbox folder</button></div><p class="muted" id="edge-scan-settings-status" role="status">'+connectionText(ctx)+'</p><ol><li>Install the approved signed manager when available, or use the no-install workflow above.</li><li>Open the installed manager, choose your scanner, test the connection and save.</li><li>In the folder chooser, paste <code>%LOCALAPPDATA%\\EdgeClinical\\ScanInbox</code> into the address bar, press Enter, then select the folder. Only the local dedicated ScanInbox is supported.</li></ol><p>Reconnect after refreshing the browser. Verify automatic duplex and multipage support with fictional documents first. Do not use a shared or synced folder.</p></div>');
+    const settingsBox=$("edge-scan-settings"),stillHere=()=>ctx.valid()&&$("edge-scan-settings")===settingsBox;
+    const renderMethods=info=>{
+      if(!stillHere())return;
+      const box=$("edge-scan-method-options");
+      if(!info.canManage){box.textContent="Only clinic administrators can change these settings.";return}
+      box.innerHTML=Object.entries(methodLabels).map(([key,label])=>'<label class="check" style="display:flex;margin:8px 0"><input type="checkbox" data-scan-method="'+key+'" '+(info.methods.includes(key)?"checked":"")+'> '+h(label)+'</label>').join("")+'<label class="check" id="edge-scan-ambir-approval" style="margin:12px 0;display:none"><input type="checkbox" id="edge-scan-ambir-ack"> I will use Ambir on approved workstations and validate with fictional cards before clinical use.</label><button type="button" class="btn primary" id="edge-scan-method-save">Save scanning methods</button>';
+      const picks=()=>[...box.querySelectorAll("[data-scan-method]:checked")].map(b=>b.dataset.scanMethod);
+      const update=()=>{$("edge-scan-ambir-approval").style.display=picks().includes("ambir")?"flex":"none"};
+      box.querySelectorAll("[data-scan-method]").forEach(el=>el.onchange=update);update();
+      $("edge-scan-method-save").onclick=async()=>{if(!stillHere())return;
+        const b=$("edge-scan-method-save"),chosen=picks(),ambirPilotConfirmed=$("edge-scan-ambir-ack").checked;
+        if(chosen.includes("ambir")&&!ambirPilotConfirmed){msg("edge-scan-method-status","Confirm the Ambir pilot requirements before saving.");return}
+        b.disabled=true;
+        try{const result=await EdgeAuth.api(origin+"settings",{method:"POST",body:JSON.stringify({clinic:ctx.clinic,methods:chosen,ambirPilotConfirmed})});if(stillHere()){renderMethods(result);msg("edge-scan-method-status","Saved for this clinic. Staff will see the new options the next time they open a scan.")}}
+        catch(e){if(stillHere())msg("edge-scan-method-status",e.message||"Unable to save settings.")}
+        finally{b.disabled=false}
+      };
+    };
+    methods(ctx).then(renderMethods).catch(()=>{if(stillHere())msg("edge-scan-method-options","Unable to load clinic settings. Close and try again.")});
+    $("edge-scan-ambir-test").onclick=async()=>{if(!stillHere())return;const b=$("edge-scan-ambir-test");b.disabled=true;const controller=new AbortController();
+      try{const result=await ambirCall("scanners",null,controller);if(stillHere())msg("edge-scan-ambir-status",Array.isArray(result.scanners)&&result.scanners.length?result.scanners.length+" scanner(s) detected. Test a fictional scan in a chart.":"Web Connect is responding, but no scanners were detected.")}
+      catch{if(stillHere())msg("edge-scan-ambir-status",ambirProblem())}finally{b.disabled=false}
+    };
     $("edge-scan-folder-select").onclick=async()=>{const b=$("edge-scan-folder-select");b.disabled=true;try{await chooseFolder(ctx);msg("edge-scan-settings-status",connectionText(ctx))}catch(e){msg("edge-scan-settings-status",folderProblem(e))}finally{b.disabled=false}};
     try{const info=await status();if(!info.enabled)msg("edge-scan-settings-status","Scanning is turned off on the server. Documents can\u2019t be saved yet.")}catch(e){msg("edge-scan-settings-status",e.message)}
   }
@@ -106,28 +150,32 @@ window.EdgeScan = (() => {
   function open(ctx,preset="",mode="scanner") {
     if(!ctx.valid())return;
     if(active)cleanup(active);
-    const s={id:crypto.randomUUID(),saveId:crypto.randomUUID(),ctx,category:preset,fixedCategory:preset,files:[],urls:[],source:"File capture",busy:false,enabled:false,manual:mode==="file",card:preset==="Insurance Card"};
+    const s={id:crypto.randomUUID(),saveId:crypto.randomUUID(),ctx,category:preset,fixedCategory:preset,files:[],urls:[],source:"File capture",busy:false,enabled:false,manual:mode==="file",methods:[],card:preset==="Insurance Card"};
     active=s;
     ctx.modal(s.manual?"Add scanned file":preset?"Scan "+preset:"Scan document",
       '<div id="edge-scan-modal" data-session="'+s.id+'"><div class="settings-card" style="margin-bottom:12px"><strong>'+h(ctx.name)+'</strong><div class="muted">'+(ctx.inventory?h(ctx.clinicName)+' · clinic inventory file, not a patient chart':'DOB '+h(ctx.dob||"Not recorded")+' · Patient ID '+h(ctx.patient)+' · '+h(ctx.clinicName))+'</div></div>'+
       '<label class="field"><span>Document type</span><select id="edge-scan-category" '+(preset?'disabled':'required')+'><option value="">Select document type</option>'+ctx.labels.map(v=>'<option '+(v===preset?"selected":"")+'>'+h(v)+'</option>').join("")+'</select></label>'+(ctx.inventory?'<label class="field" style="margin-top:10px"><span>Reference (PO, invoice, order form or tracking number)</span><input id="edge-scan-ref" maxlength="80" placeholder="e.g. PO 10482 or invoice INV-5531"></label>':'')+
-      '<div class="heading-actions" style="margin:12px 0"><button type="button" class="btn '+(s.manual?'primary':'')+'" id="edge-scan-pick" disabled>Add scanned file</button><button type="button" class="btn" id="edge-scan-camera" disabled>Use camera</button><span class="heading-actions" '+(s.manual?'style="display:none"':'')+'><button type="button" class="btn" id="edge-scan-connect">Connect scanner folder</button>'+managerLink()+'<button type="button" class="btn primary" id="edge-scan-start" disabled>Scan page</button></span></div>'+(s.manual?'<p class="muted">Use a PDF or image from your existing scanner app. Select the document type, then add the file. No Scan Manager installation is needed.</p>':"")+
+      '<div class="heading-actions" style="margin:12px 0"><button type="button" class="btn '+(s.manual?'primary':'')+'" id="edge-scan-pick" disabled>Add scanned file</button><button type="button" class="btn" id="edge-scan-camera" style="display:none" disabled>Use camera</button><button type="button" class="btn" id="edge-scan-ambir" style="display:none" disabled>Scan with Ambir</button><select id="edge-scan-ambir-device" aria-label="Ambir scanner" style="display:none"></select><span id="edge-scan-windows" class="heading-actions" style="display:none"><button type="button" class="btn" id="edge-scan-connect">Connect scanner folder</button>'+managerLink()+'<button type="button" class="btn primary" id="edge-scan-start" disabled>Scan page</button></span></div>'+(s.manual?'<p class="muted">Use a PDF or image from your existing scanner app. Select the document type, then add the file. No Scan Manager installation is needed.</p>':"")+
       (s.card?'<div id="edge-scan-cue" class="scan-cue" role="status" aria-live="polite"></div>':'')+'<label class="field" id="edge-scan-exp-wrap" style="margin:0 0 12px;'+(preset==="Identification"?"":"display:none")+'"><span>ID expiration date (optional)</span><input type="date" id="edge-scan-expires"></label><input type="file" id="edge-scan-input" accept=".pdf,.jpg,.jpeg,.png" hidden multiple><input type="file" id="edge-scan-photo" accept="image/jpeg,image/png" capture="environment" hidden><div id="edge-scan-cam" hidden style="margin:0 0 12px"><video id="edge-scan-video" playsinline muted autoplay style="width:100%;max-height:52vh;background:#0b1f26;border-radius:10px;object-fit:contain"></video><div class="heading-actions" style="margin-top:8px"><button type="button" class="btn primary" id="edge-scan-snap">Capture</button><button type="button" class="btn" id="edge-scan-camstop">Cancel camera</button><span class="muted">Fill the frame with the card on a dark, flat surface; avoid glare.</span></div></div><p class="muted" id="edge-scan-message" role="status">Checking availability…</p><div id="edge-scan-preview" style="display:grid;gap:8px"></div>'+
       '<label class="check" style="margin:12px 0"><input type="checkbox" id="edge-scan-confirm"> '+(ctx.inventory?'I verified the document type, reference and all pages.':'I verified the correct patient, document type and all pages.')+'</label><button type="button" id="edge-scan-save" class="btn primary" disabled>'+(ctx.inventory?'Save to inventory documents':'Save to patient documents')+'</button></div>',"","Close",true);
     const category=$("edge-scan-category");
     category.onchange=()=>{s.category=category.value;$("edge-scan-exp-wrap").style.display=s.category==="Identification"?"":"none";s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;refresh(s)};
     $("edge-scan-confirm").onchange=()=>refresh(s);
-    $("edge-scan-connect").onclick=async()=>{try{await chooseFolder(ctx);if(usable(s))msg("edge-scan-message","Inbox connected. Place the document on the scanner and select Scan.")}catch(e){if(usable(s))msg("edge-scan-message",folderProblem(e))}finally{refresh(s)}};
+    $("edge-scan-connect").onclick=async()=>{if(!usable(s)||!s.methods.includes("windows")||s.busy||!s.enabled)return;try{await chooseFolder(ctx);if(usable(s))msg("edge-scan-message","Inbox connected. Place the document on the scanner and select Scan.")}catch(e){if(usable(s))msg("edge-scan-message",folderProblem(e))}finally{refresh(s)}};
     $("edge-scan-pick").onclick=()=>$("edge-scan-input").click();
     // Camera capture: webcam, tablet or phone camera. Frames stay in memory only.
     $("edge-scan-camera").onclick=()=>startCamera(s);
+    $("edge-scan-ambir").onclick=()=>captureAmbir(s);
     $("edge-scan-camstop").onclick=()=>{stopCamera(s);refresh(s)};
     $("edge-scan-snap").onclick=()=>snapCamera(s);
-    $("edge-scan-photo").onchange=async e=>{try{const f=e.currentTarget.files[0];if(f&&usable(s)&&s.category&&s.enabled)await addFile(s,await shrinkImage(f),"Camera capture")}catch(err){if(usable(s))msg("edge-scan-message",err.message)}finally{if(usable(s)){$("edge-scan-photo").value="";refresh(s)}}};
+    $("edge-scan-photo").onchange=async e=>{try{const f=e.currentTarget.files[0];if(f&&usable(s)&&s.category&&s.enabled&&s.methods.includes("camera"))await addFile(s,await shrinkImage(f),"Camera capture")}catch(err){if(usable(s))msg("edge-scan-message",err.message)}finally{if(usable(s)){$("edge-scan-photo").value="";refresh(s)}}};
     $("edge-scan-input").onchange=async e=>{try{if(!usable(s)||!s.category||!s.enabled)return;const files=[...e.currentTarget.files];if(s.files.length+files.length>6)throw new Error("Select at most six pages per scan.");for(const f of files)await addFile(s,f,"Scan to folder");}catch(e){if(usable(s))msg("edge-scan-message",e.message)}finally{if(usable(s))$("edge-scan-input").value="";refresh(s)}};
     $("edge-scan-start").onclick=()=>capture(s);
     $("edge-scan-save").onclick=()=>save(s);
-    status().then(info=>{if(!usable(s))return;s.enabled=info.enabled;msg("edge-scan-message",info.enabled?(preset?"Scan a page or add a scanned PDF/image.":"Choose the document type before scanning."):"Scanning is turned off on the server. Documents can\u2019t be saved yet.");refresh(s)}).catch(e=>{if(usable(s))msg("edge-scan-message",e.message)});
+    Promise.all([status(),methods(ctx)]).then(([info,config])=>{if(!usable(s))return;s.methods=s.manual?[]:config.methods;s.enabled=info.enabled;
+      $("edge-scan-camera").style.display=s.methods.includes("camera")?"":"none";
+      $("edge-scan-ambir").style.display=s.methods.includes("ambir")?"":"none";
+      $("edge-scan-windows").style.display=s.methods.includes("windows")?"":"none";msg("edge-scan-message",info.enabled?(preset?"Scan a page or add a scanned PDF/image.":"Choose the document type before scanning."):"Scanning is turned off on the server. Documents can\u2019t be saved yet.");refresh(s)}).catch(e=>{if(usable(s))msg("edge-scan-message",e.message)});
     // Cancel local capture if the dialog or chart is closed by other workspace actions.
     const obs=new MutationObserver(()=>{if(!usable(s)){obs.disconnect();cleanup(s)}});obs.observe(document.getElementById("modal-root"),{childList:true,subtree:true});
   }
@@ -143,7 +191,7 @@ window.EdgeScan = (() => {
     throw new Error("The photo is too large to save. Move closer to the card and try again.");
   }
   async function startCamera(s){
-    if(!usable(s)||!s.category||!s.enabled)return;
+    if(!usable(s)||!s.category||!s.enabled||s.busy||!s.methods.includes("camera"))return;
     if(!navigator.mediaDevices?.getUserMedia){$("edge-scan-photo").click();return}
     try{
       s.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
@@ -172,19 +220,23 @@ window.EdgeScan = (() => {
   function refresh(s) {
     if(!usable(s))return;
     const type=s.ctx.labels.includes(s.category);
-    $("edge-scan-connect").disabled=s.busy||!s.enabled||!type;
+    $("edge-scan-connect").disabled=s.busy||!s.enabled||!type||!s.methods.includes("windows");
     $("edge-scan-category").disabled=s.busy||!!s.ctx.preset||s.ctx.labels.includes(s.fixedCategory);
     // A fixed category is set by the dedicated button; do not allow relabeling.
     if(s.fixedCategory)$("edge-scan-category").disabled=true;
     const hasPDF=s.files.some(f=>f.type==="application/pdf");
     const max=s.card?2:6,full=s.files.length>=max;
     if(s.card){const cue=$("edge-scan-cue");if(cue){const n=s.files.length;cue.className="scan-cue"+(n>=2||s.frontOnly?" done":"");cue.innerHTML=n===0?'<strong>Step 1 of 2: FRONT of the card</strong><span>Scan, photograph or upload the front of the insurance card.</span>':n===1&&!s.frontOnly?'<strong>Step 2 of 2: BACK of the card</strong><span>Turn the card over and scan, photograph or upload the back.</span> <button type="button" class="btn small" id="edge-scan-noback">Back is blank \u2014 save front only</button>':'<strong>\u2713 Front'+(s.frontOnly?' only':' and back')+' captured</strong><span>'+(s.frontOnly?'The front':'Both sides')+' will be saved as one image.</span>';const nb=$("edge-scan-noback");if(nb)nb.onclick=()=>{s.frontOnly=true;s.saveId=crypto.randomUUID();refresh(s)}}}
-    $("edge-scan-start").disabled=s.busy||!s.enabled||!type||!readyFolder(s.ctx)||hasPDF||full||(s.card&&s.frontOnly);
+    $("edge-scan-start").disabled=s.busy||!s.enabled||!type||!s.methods.includes("windows")||!readyFolder(s.ctx)||hasPDF||full||(s.card&&s.frontOnly);
     $("edge-scan-start").textContent=folderVersion===2?(s.files.length?"Scan more pages":"Scan document"):(s.files.length?"Scan another page":"Scan page");
-    const nativeLink=$("edge-scan-manager-open");if(nativeLink){nativeLink.style.display=s.busy?"none":"";}
+    const nativeLink=$("edge-scan-manager-open");if(nativeLink)nativeLink.style.display="none";
+    $("edge-scan-connect").style.display=readyFolder(s.ctx)?"none":"";
+    $("edge-scan-start").style.display=readyFolder(s.ctx)?"":"none";
 
     $("edge-scan-pick").disabled=s.busy||!s.enabled||!type||hasPDF||full||(s.card&&s.frontOnly);
-    $("edge-scan-camera").disabled=s.busy||!s.enabled||!type||hasPDF||full||!!s.stream||(s.card&&s.frontOnly);
+    $("edge-scan-camera").disabled=s.busy||!s.enabled||!type||hasPDF||full||!!s.stream||!s.methods.includes("camera")||(s.card&&s.frontOnly);
+    $("edge-scan-ambir").disabled=s.busy||!s.enabled||!type||hasPDF||full||!!s.stream||!s.methods.includes("ambir")||(s.card&&s.frontOnly);
+    $("edge-scan-ambir-device").disabled=s.busy;
     const snap=$("edge-scan-snap");if(snap)snap.disabled=s.busy||hasPDF||full;
     const cardReady=!s.card||s.files.length>=2||(s.frontOnly&&s.files.length===1);
     $("edge-scan-save").disabled=s.busy||!s.enabled||!type||!s.files.length||!cardReady||!$("edge-scan-confirm").checked;
@@ -213,8 +265,46 @@ window.EdgeScan = (() => {
     }).join("");
     $("edge-scan-preview").querySelectorAll("[data-page-remove]").forEach(b=>b.onclick=()=>{if(!usable(s)||s.busy)return;s.files.splice(+b.dataset.pageRemove,1);s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;preview(s);refresh(s)});
   }
+  async function captureAmbir(s) {
+    if(!usable(s)||s.busy||!s.enabled||!s.ctx.labels.includes(s.category)||!s.methods.includes("ambir")||s.stream||s.files.some(f=>f.type==="application/pdf")||s.files.length>=(s.card?2:6)||s.frontOnly)return;
+    s.busy=true;refresh(s);
+    const controller=new AbortController();s.ambirController=controller;
+    const old=s.files.slice(),oldSource=s.source;
+    try {
+      const selector=$("edge-scan-ambir-device");
+      let scannerName=selector.value;
+      if(!scannerName){
+        msg("edge-scan-message","Finding locally connected Ambir-compatible scanners…");
+        const result=await ambirCall("scanners",null,controller);
+        if(!usable(s))return;
+        const names=[...new Set((Array.isArray(result.scanners)?result.scanners:[]).filter(d=>d&&typeof d.name==="string"&&d.name.length>0&&d.name.length<=256&&d.isOnline!==false).map(d=>d.name))].slice(0,50);
+        if(!names.length)throw new Error("No available scanner.");
+        selector.replaceChildren(...names.map(name=>new Option(name,name)));
+        scannerName=names[0];
+        if(names.length>1){selector.style.display="";msg("edge-scan-message","Choose your scanner, then click Scan with Ambir.");return}
+      }
+      msg("edge-scan-message","Scanning locally. Insert one side/page, then wait for the preview.");
+      const result=await ambirCall("scan",{scannerName,parameters:{resolution:300,colorMode:"Color",duplexMode:"Simplex",pageSize:"Auto",autoRotate:false,autoDeskew:true,autoCrop:true,imageFormat:"Jpeg",jpegQuality:90,barcodeReadingEnabled:false,ocrEnabled:false,requestTimeoutSeconds:90}},controller,24*1024*1024);
+      if(!usable(s))return;
+      const pages=result.images,remaining=(s.card?2:6)-s.files.length;
+      if(!Array.isArray(pages)||!pages.length||pages.length>remaining||(result.imageCount!==undefined&&result.imageCount!==pages.length))throw new Error("Incomplete or oversized Ambir scan. Review the scanner and try one page at a time.");
+      // Validate every returned page before adding it; reject URI/paths, non-images and unbounded payloads.
+      const files=[];
+      for(const page of pages){
+        if(!page||!["image/jpeg","image/png"].includes(page.mimeType)||typeof page.base64Data!=="string"||page.base64Data.length>16*1024*1024||!/^[A-Za-z0-9+/]+={0,2}$/.test(page.base64Data))throw new Error("Invalid Ambir image.");
+        const blob=from64(page.base64Data,page.mimeType);
+        const normalized=await jpeg(blob,2200,.88);
+        if(!usable(s))return;
+        files.push(new File([normalized.blob],"ambir-page.jpg",{type:"image/jpeg"}));
+      }
+      for(const f of files){if(!usable(s))return;await addFile(s,f,"Ambir scanner")}
+      if(usable(s))msg("edge-scan-message","Ambir capture ready. Review every page; turn the card over and scan again if needed.");
+    }catch(e){
+      if(usable(s)){s.files=old;s.source=oldSource;s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;preview(s);$("edge-scan-ambir-device").replaceChildren();$("edge-scan-ambir-device").style.display="none";msg("edge-scan-message",ambirProblem())}
+    }finally{s.ambirController=null;s.busy=false;refresh(s)}
+  }
   async function capture(s) {
-    if(!usable(s)||s.busy||!s.enabled||!s.category||!readyFolder(s.ctx))return;
+    if(!usable(s)||s.busy||!s.enabled||!s.category||!s.methods.includes("windows")||!readyFolder(s.ctx))return;
     s.busy=true;refresh(s);
     const dir=folder,version=folderVersion,id=crypto.randomUUID(),remaining=6-s.files.length;
     const prefix="scan-"+id,request=prefix+".request",legacy=prefix+".jpg",manifest=prefix+".json",cancel=prefix+".cancel";
