@@ -68,3 +68,32 @@ test("administrators and own-clinic subadministrators delete scans with a reason
   const again=await scanApi(admin,"POST","restore",new URLSearchParams(),{doc:{id:b.id,clinic:"c1",patient:"p1",category:"Insurance Card",type:"image/png",data:png}});assert.equal(again.skipped,true);
   const b2=upload();await run(front,b2);assert.equal((await del(admin,{id:b2.id,reason:"Duplicate"})).deleted,true);
 });
+
+test("clinic-specific scanner options are managed by own-clinic subadmins and org admin only",async()=>{
+ const sub={kind:"staff",uid:"test-sub",role:"Subadministrator",clinic:"c1"};
+ const get=(me,c)=>scanApi(me,"GET","settings",new URLSearchParams({clinic:c}));
+ const put=(me,c,methods,ambirPilotConfirmed=false)=>scanApi(me,"POST","settings",new URLSearchParams(),{clinic:c,methods,ambirPilotConfirmed});
+ assert.deepEqual(await get(front,"c1"),{methods:["camera","windows"],canManage:false});
+ await assert.rejects(put(front,"c1",["ambir"],true),{status:403});
+ await assert.rejects(put(sub,"c2",["camera"]),{status:403});
+ await assert.rejects(get(sub,"c2"),{status:403});
+ await assert.rejects(get(patient,"c1"),{status:403});
+ await assert.rejects(put(admin,"c3",["camera"]),{status:403});
+ await assert.rejects(put(sub,"c1",["ambir"]),{status:400});
+ await assert.rejects(put(sub,"c1",["camera","camera"]),{status:400});
+ await assert.rejects(put(sub,"c1",["bogus"]),{status:400});
+ await assert.rejects(run(front,upload({source:"Ambir scanner"})),{status:403});
+ assert.deepEqual(await put(sub,"c1",["ambir"],true),{methods:["ambir"],canManage:true});
+ assert.deepEqual(await get(nurse,"c1"),{methods:["ambir"],canManage:false});
+ assert.deepEqual((await get(admin,"c2")).methods,["camera","windows"]);
+ await assert.rejects(run(front,upload({source:"Workstation scanner"})),{status:403});
+ await assert.rejects(run(front,upload({source:"Camera capture"})),{status:403});
+ const doc=(await run(front,upload({source:"Ambir scanner"}))).doc;
+ assert.equal(doc.source,"Ambir scanner");
+ assert.equal((await run(front,upload({source:"Scan to folder"}))).doc.source,"Scan to folder");
+ assert.ok((await store.query("records",[["coll","audit"]])).some(r=>JSON.parse(r.data).msg==="Clinic scan methods updated · ambir"));
+ assert.deepEqual((await put(admin,"c1",[])).methods,[]);
+ await assert.rejects(run(front,upload({source:"Ambir scanner"})),{status:403});
+ assert.equal((await run(front,upload({source:"File capture"}))).doc.source,"File capture");
+ await put(admin,"c1",["camera","windows"]);
+});

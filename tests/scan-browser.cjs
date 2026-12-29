@@ -135,6 +135,67 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   assert.equal(await page.getByAltText("Scanned page 1").count(),0);
   assert.ok(await page.locator("#edge-scan-save").isDisabled());
   assert.equal((await docs()).length,2);
+  // Clinic administrator configures Ambir only. File upload remains as a fallback.
+  await page.evaluate(()=>{close();nav("settings")});
+  await page.locator('[data-action="scansettings"]').first().click();
+  await page.locator('[data-scan-method="camera"]').waitFor();
+  assert.ok(await page.locator('[data-scan-method="camera"]').isChecked());
+  assert.ok(await page.locator('[data-scan-method="windows"]').isChecked());
+  assert.ok(!(await page.locator('[data-scan-method="ambir"]').isChecked()));
+  await page.locator('[data-scan-method="camera"]').uncheck();
+  await page.locator('[data-scan-method="windows"]').uncheck();
+  await page.locator('[data-scan-method="ambir"]').check();
+  await page.locator("#edge-scan-method-save").click();
+  await page.getByText("Confirm the Ambir pilot requirements before saving.").waitFor();
+  await page.locator("#edge-scan-ambir-ack").check();
+  await page.locator("#edge-scan-method-save").click();
+  await page.getByText(/Saved for this clinic/).waitFor();
+  const prefs=await (await fetch(base+"/api/scans/settings?"+new URLSearchParams({clinic}),{headers:auth})).json();
+  assert.deepEqual(prefs.methods,["ambir"]);
+  // Only the physical localhost service is simulated. All EHR chart and save actions are real.
+  await page.evaluate(base64=>{
+    const real=window.fetch.bind(window);
+    window.ambirFixture={calls:[],failure:false,wait:false};
+    window.fetch=async(url,options)=>{
+      if(typeof url!=="string"||!url.startsWith("https://localhost:53052/api/twain/"))return real(url,options);
+      const fixture=window.ambirFixture;fixture.calls.push({url,method:options.method,credentials:options.credentials,redirect:options.redirect,referrerPolicy:options.referrerPolicy,body:options.body});
+      if(url.endsWith("/scanners"))return new Response(JSON.stringify({success:true,scanners:[{name:"Fictional Ambir",isOnline:true}]}));
+      if(fixture.wait)await new Promise((resolve,reject)=>{options.signal.addEventListener("abort",()=>reject(new DOMException("Aborted","AbortError")),{once:true})});
+      if(fixture.failure)return new Response(JSON.stringify({success:true,images:[{base64Data:"invalid!",mimeType:"image/jpeg"}],imageCount:1}));
+      return new Response(JSON.stringify({success:true,images:[{base64Data:base64,mimeType:"image/png"}],imageCount:1}));
+    };
+  },png.toString("base64"));
+  await page.evaluate(()=>{close();nav("patients")});
+  await page.locator('[data-action="openchart:scan-patient"]').first().click();
+  await page.evaluate(()=>{chartTab="Documents";chartSub="";render()});
+  await page.locator('[data-action="scanid:scan-patient"]').click();
+  await page.locator("#edge-scan-ambir").waitFor();
+  assert.ok(await page.locator("#edge-scan-pick").isVisible());
+  assert.ok(!(await page.locator("#edge-scan-camera").isVisible()));
+  assert.ok(!(await page.locator("#edge-scan-windows").isVisible()));
+  await page.locator("#edge-scan-ambir").click();
+  await page.getByAltText("Scanned page 1").waitFor();
+  assert.ok(await page.locator("#edge-scan-save").isDisabled());
+  const calls=await page.evaluate(()=>window.ambirFixture.calls);
+  assert.equal(calls.length,2);assert.equal(calls[1].credentials,"omit");assert.equal(calls[1].redirect,"error");assert.equal(calls[1].referrerPolicy,"no-referrer");
+  const requestBody=JSON.parse(calls[1].body);assert.deepEqual(Object.keys(requestBody),["scannerName","parameters"]);assert.equal(requestBody.parameters.ocrEnabled,false);assert.equal(requestBody.parameters.barcodeReadingEnabled,false);
+  assert.ok(!calls[1].body.includes("scan-patient"));
+  await page.locator("#edge-scan-ambir").click();await page.getByAltText("Scanned page 2").waitFor();
+  await page.locator("#edge-scan-confirm").check();
+  await page.locator("#edge-scan-save").click();await page.getByText("Final file to save").waitFor();
+  await page.locator("#edge-scan-confirm").check();await page.locator("#edge-scan-save").click();
+  await page.getByText(/Ambir scanner/).waitFor();
+  assert.equal((await docs()).filter(d=>d.source==="Ambir scanner").length,1);
+  // Reject corrupted image and abort a pending request if the dialog is closed.
+  await page.locator('[data-action="scanid:scan-patient"]').click();await page.locator("#edge-scan-ambir").waitFor();
+  await page.evaluate(()=>{window.ambirFixture.failure=true});
+  await page.locator("#edge-scan-ambir").click();await page.getByText(/Ambir could not connect or capture/).waitFor();
+  assert.equal(await page.getByAltText("Scanned page 1").count(),0);
+  await page.evaluate(()=>{window.ambirFixture.failure=false;window.ambirFixture.wait=true});
+  await page.locator("#edge-scan-ambir").click();await page.getByText(/Scanning locally/).waitFor();
+  await page.evaluate(()=>close());
+  assert.equal((await docs()).length,3);
+  console.log("PASS: clinic-specific scanner settings, Ambir direct capture, two-side confirmation, malformed result rejection and cancellation.");
   console.log("PASS: labels, file upload, v2 request-bound two-page capture, final PDF confirmation, chart save, cancellation, incomplete-batch rollback and local cleanup. Hardware was simulated.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
