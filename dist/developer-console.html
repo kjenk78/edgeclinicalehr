@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Developer Console · EdgeClinical EHR</title><link rel="stylesheet" href="/developer-console.css"><script src="/edge-auth.js" defer></script><script src="/developer-console.js" defer></script></head>
+<body>
+<header class="top"><a href="/app" class="brand"><span class="brand-mark">EC</span><span><strong>EdgeClinical EHR</strong><small>System owner</small></span></a><nav><a href="/app">Return to workspace</a><button type="button" id="signout" class="secondary">Sign out</button></nav></header>
+<main class="shell">
+  <div class="heading"><div><h1>Developer Console</h1><p>Workspace configuration, testing, and releases.</p></div><button type="button" id="refresh" hidden>Refresh</button></div>
+  <div id="status" role="status" class="notice">Verifying owner access…</div>
+  <div id="console" hidden>
+    <section class="overview" aria-label="System status">
+      <article><small>Repository</small><strong id="githubStatus">—</strong><a id="repo" target="_blank" rel="noopener noreferrer">Open GitHub</a></article>
+      <article><small>Release controls</small><strong id="writeStatus">—</strong><span id="sessionStatus"></span></article>
+      <article><small>Running revision</small><strong id="revision">—</strong><span>Cloud Run runtime</span></article>
+    </section>
+    <div class="columns">
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Workspace appearance</h2><p>Preview changes before creating a pull request.</p></div><span class="tag">Non-clinical</span></div>
+        <form id="appearanceForm">
+          <label>Navigation density<select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+          <label class="check"><input id="help" type="checkbox"><span>Show Help shortcut in the workspace header</span></label>
+          <label>Staff maintenance notice<textarea id="notice" maxlength="160" rows="3" placeholder="Optional message for staff"></textarea><small>Plain text only. Do not enter patient information or secrets.</small></label>
+          <div class="preview" aria-label="Appearance preview"><div class="preview-top"><b>EdgeClinical EHR</b><span id="previewHelp" hidden>Help</span></div><div class="preview-body"><div class="preview-nav" id="previewNav"><span>My day</span><span>Work inbox</span><span>Schedule</span><span>Patients</span></div><div class="preview-content"><div class="preview-notice" id="previewNotice" hidden></div><div class="mock-block"></div><div class="mock-block small-block"></div></div></div></div>
+          <div class="form-actions"><button type="submit" id="propose" disabled>Create reviewed change</button><button type="button" id="reset" class="secondary" disabled>Reset to main</button></div>
+          <div id="formStatus" role="status" class="small-status"></div>
+        </form>
+        <div class="history"><h3>Appearance history</h3><p>Restore a previous configuration as a new reviewed change, not an immediate live rollback.</p><div id="historyList" class="stack"></div></div>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Pull requests</h2><p>Review current changes and their exact-commit tests.</p></div><button type="button" id="reloadPulls" class="secondary">Refresh list</button></div>
+        <div id="pullList" class="stack" role="region" aria-label="Open pull requests"></div>
+        <div id="pullDetail" hidden>
+          <hr><h3 id="detailTitle"></h3><p id="detailCommit" class="mono"></p><a id="detailUrl" target="_blank" rel="noopener noreferrer">Review diff on GitHub</a>
+          <h3>Tests and checks</h3><div id="checks" class="stack"></div>
+          <div id="releaseReasons" class="notice"></div>
+          <form id="releaseForm" hidden>
+            <label id="confirmationLabel" for="confirmation"></label><input id="confirmation" required autocomplete="off" spellcheck="false"><button type="submit" class="primary" id="releaseButton" disabled>Merge and request release</button>
+          </form>
+          <div id="releaseStatus" role="status" class="small-status"></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Cloud deployment</h2><p>Monitor the separate production deployment and rollback controls.</p></div></div>
+        <div id="cloudLinks" class="stack"></div>
+        <p class="info">A successful GitHub merge is not confirmation of a live deployment. Check the configured Cloud Build trigger, deployment result, and active revision. Full code rollback and application logs stay in Google Cloud, not inside the EHR.</p>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Developer activity</h2><p>Audited owner release operations.</p></div></div>
+        <div id="auditList" class="stack"></div>
+      </section>
+    </div>
+  </div>
+</main>
+</body></html>

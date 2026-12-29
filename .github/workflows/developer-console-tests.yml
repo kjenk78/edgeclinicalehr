@@ -1,0 +1,27 @@
+name: Developer console release checks
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  owner-console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Owner policy, audit, and exact-commit release tests
+        run: |
+          node --check server.mjs
+          node --check lib/mfa.mjs
+          node --check lib/developer-console.mjs
+          node --check dist/edge-app.js
+          node --check dist/developer-console.js
+          node --test tests/developer-console.test.mjs tests/developer-mfa.test.mjs
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Test console interactions and denied access
+        run: node tests/developer-console-browser.cjs

@@ -153,8 +153,8 @@ window.EdgeSync = (() => {
     // Two-step sign-in, when it applies, comes before any record is loaded.
     let opened;
     for (let i = 0; !opened; i++) try { opened = await EdgeAuth.api("/api/session"); } catch (e) { if (!e.mfa || i > 5) throw e; await EdgeMfa.signIn(e.mfa); }
-    const { me, db, telehealthPilot, telehealthClinics, faxClinics, scribeClinics, securityView, payClinics } = opened;
-    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], scribeClinics: Array.isArray(scribeClinics) ? scribeClinics : [], securityView: securityView === true, payClinics: payClinics && typeof payClinics === "object" ? payClinics : {}, clinics: Array.isArray(me.clinics) ? me.clinics : [] };
+    const { me, db, telehealthPilot, telehealthClinics, faxClinics, scribeClinics, securityView, payClinics, developerConsole, workspaceAppearance } = opened;
+    window.EDGE_REAL = { me, db, developerConsole: developerConsole === true, workspaceAppearance, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], scribeClinics: Array.isArray(scribeClinics) ? scribeClinics : [], securityView: securityView === true, payClinics: payClinics && typeof payClinics === "object" ? payClinics : {}, clinics: Array.isArray(me.clinics) ? me.clinics : [] };
   } catch (e) {
     // A clinic chosen earlier is no longer available to this login: fall back to the home clinic.
     if (e.status === 403 && !e.mfa && sessionStorage.getItem("edge-clinic")) { sessionStorage.removeItem("edge-clinic"); location.reload(); return; }
@@ -170,6 +170,31 @@ window.EdgeSync = (() => {
   const s = document.createElement("script");
   s.textContent = main.textContent + "\nwindow.db_ref=()=>db;window.edgePage=()=>page;EdgeSync.schedule();";
   document.body.append(s);
+  // The owner tools are a separate page. Only a server-confirmed owner sees the
+  // shortcut; the console itself re-authenticates on every API request.
+  const a=window.EDGE_REAL.workspaceAppearance;
+  if(a?.navigationDensity==="compact")document.documentElement.classList.add("edge-compact-nav");
+  function appearanceLinks(){
+    const sign=document.getElementById("edgeSignOut");
+    if(!sign||!sign.parentElement)return;
+    const addLink=(id,text,href)=>{
+      if(document.getElementById(id))return;
+      const link=document.createElement("a");link.id=id;link.className="btn small edge-appearance-link";link.href=href;link.textContent=text;
+      link.addEventListener("click",async ev=>{ev.preventDefault();try{if(typeof prepareClinicalSessionChange==="function"&&!prepareClinicalSessionChange())return;await EdgeSync.flushConfirmed();location.assign(href)}catch{if(typeof toast==="function")toast("Save pending changes before leaving the workspace.")}});
+      if(id==="edgeDeveloperConsole"){const bottom=document.querySelector(".sidebar-bottom");if(bottom)bottom.prepend(link);else return;}else sign.before(link);
+    };
+    if(window.EDGE_REAL.developerConsole===true&&typeof orgAdmin==="function"&&orgAdmin())addLink("edgeDeveloperConsole","Developer Console","/developer");
+    if(a?.showHelpShortcut===true)addLink("edgeWorkspaceHelp","Help","/help");
+    if(a?.maintenanceNotice&&typeof a.maintenanceNotice==="string"&&!document.getElementById("edgeWorkspaceNotice")){
+      const bar=document.createElement("div");bar.id="edgeWorkspaceNotice";bar.setAttribute("role","status");bar.textContent=a.maintenanceNotice;
+      const content=document.querySelector(".work > .content");if(content)content.prepend(bar);
+    }
+  }
+  appearanceLinks();
+  if(window.EDGE_REAL.developerConsole||a?.showHelpShortcut||a?.maintenanceNotice){
+    new MutationObserver(appearanceLinks).observe(document.getElementById("app"),{childList:true,subtree:true});
+  }
+
 
 
   // Recheck current authenticated role and portal visibility while the
