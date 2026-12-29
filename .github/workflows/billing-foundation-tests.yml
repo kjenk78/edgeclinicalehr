@@ -36,6 +36,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/billing-browser.cjs
       - run: node tests/billing-notes-browser.cjs
+      - run: node tests/shared-branch-charts-browser.cjs
       - run: node tests/injection-void-browser.cjs
       - run: node tests/inventory-pricing-cost-browser.cjs
       - run: node tests/vial-preparation-browser.cjs

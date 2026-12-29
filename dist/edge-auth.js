@@ -120,7 +120,7 @@ window.EdgeAuth = (() => {
     const t = await token();
     const res = await fetch(path, {
       ...options,
-      headers: { ...(options.headers || {}), "Authorization": "Bearer " + t, ...(sessionStorage.getItem(MFA) ? { "X-Edge-Mfa": sessionStorage.getItem(MFA) } : {}), ...(options.body ? { "Content-Type": "application/json" } : {}), ...(sessionStorage.getItem("edge-clinic") ? { "X-Edge-Clinic": sessionStorage.getItem("edge-clinic") } : {}) },
+      headers: { ...(options.headers || {}), ...(path==="/api/records"&&window.EdgeSharedBranch?.tab?{"X-Edge-Chart-Session":window.EdgeSharedBranch.tab}:{}), "Authorization": "Bearer " + t, ...(sessionStorage.getItem(MFA) ? { "X-Edge-Mfa": sessionStorage.getItem(MFA) } : {}), ...(options.body ? { "Content-Type": "application/json" } : {}), ...(sessionStorage.getItem("edge-clinic") ? { "X-Edge-Clinic": sessionStorage.getItem("edge-clinic") } : {}) },
       cache: "no-store"
     });
     const j = await res.json().catch(() => ({}));
