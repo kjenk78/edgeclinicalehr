@@ -1,0 +1,28 @@
+name: CSMD reporting policy and chart workflow tests
+on:
+  pull_request:
+    paths:
+      - 'lib/csmd*.mjs'
+      - 'lib/api.mjs'
+      - 'dist/**'
+      - 'tests/csmd*.mjs'
+      - 'tests/chart-workflow*'
+      - '.github/workflows/csmd-and-chart-hotfix.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit and regression tests (no real SFTP)
+        run: node --test tests/csmd-report-switch.test.mjs tests/csmd-report.test.mjs tests/csmd-site.test.mjs tests/csmd.test.mjs tests/csmd-query.test.mjs tests/chart-workflow.test.mjs
+      - name: Install test browser
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Check chart link with a local sample patient
+        run: node tests/chart-workflow-browser.cjs
