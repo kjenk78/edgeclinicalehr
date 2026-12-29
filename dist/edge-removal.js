@@ -3,7 +3,8 @@ window.EdgeRemoval=(()=>{
 const can=()=>window.EDGE_REAL&&orgAdmin(),plural=(n,w)=>n+" "+w+(n===1?"":"s");
 const call=(action,params,body)=>EdgeAuth.api("/api/removal/"+action+(body?"":"?"+new URLSearchParams(params)),body?{method:"POST",body:JSON.stringify(body)}:undefined);
 const button=(what,id,label,danger)=>'<button type="button" class="btn small'+(danger?" danger":"")+'" data-removal="'+what+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';
-function rows(c,row){return can()?row("Test patients","Permanently remove made-up patients before going live",button("patients",c.id,"Remove test patients"))+row("Delete clinic site",c.access?.status==="Suspended"?"Permanently removes this site and everything in it":"Suspend the clinic first",button("clinic",c.id,"Delete site",true)):""}
+const patients=(c,row)=>can()?row("Test patients","Permanently remove made-up patients before going live",button("patients",c.id,"Remove test patients")):"";
+const site=(c,row)=>can()?row("Delete clinic site",c.access?.status==="Suspended"?"Permanently removes this site and everything in it":"Suspend the clinic first",button("clinic",c.id,"Delete site",true)):"";
 const wait=title=>{modal(title,'<p data-removal-wait role="status">Loading\u2026</p>',"","Close");return document.querySelector("[data-removal-wait]")};
 const status='<p role="status" aria-live="polite" data-removal-status style="margin:12px 0"></p>';
 const reload=()=>{try{sessionStorage.removeItem(VIEW_KEY)}catch{}setTimeout(()=>location.replace("/app"),1400)};
@@ -36,5 +37,5 @@ document.addEventListener("submit",async e=>{
     say("Deleted "+plural(done,"patient")+". Reloading\u2026");reload();
   }catch(x){say((done?"Deleted "+done+" of "+list.length+", then stopped: ":"")+x.message);if(done)out.textContent+=" Reload the page to see what is left.";else b.disabled=false}
 },true);
-return {rows};
+return {patients,site};
 })();
