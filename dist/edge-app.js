@@ -99,10 +99,13 @@ window.EdgeSync = (() => {
   }
 
   // Pull in records other people saved (e.g. a clinician's visit draft) without touching anything
-  // changed here and not yet saved. Returns how many records changed.
+  // changed here and not yet saved. Records other people deleted are dropped here too, unless they hold
+  // unsaved work. Returns how many records changed.
   async function refresh(colls, skip = () => false) {
     const db = window.db_ref?.();
     if (!db || !baseline || saving || timer || failed) return 0;
+    // Only a record both sides already had can have been deleted: one saved while we wait is just new.
+    const start = baseline, known = new Map(colls.map(c => [c, new Set(baseline.colls[c]?.keys() || [])]));
     let server;
     try { server = (await EdgeAuth.api("/api/session")).db; } catch { return 0; }
     if (saving || timer || failed || !server) return 0;
@@ -115,7 +118,16 @@ window.EdgeSync = (() => {
         if (local ? JSON.stringify(local) !== base || json === base : base !== undefined) continue;
         accept(c, item); changed++;
       }
+      if (baseline !== start || !Array.isArray(server[c]) || !Array.isArray(db[c])) continue;
+      const there = new Set(server[c].map(x => x?.id));
+      const gone = new Set(db[c].filter(x => x?.id && !there.has(x.id) && known.get(c).has(x.id) && baseline.colls[c]?.get(x.id) === JSON.stringify(x) && !skip(c, x)));
+      if (!gone.size) continue;
+      db[c] = db[c].filter(x => !gone.has(x));
+      for (const x of gone) baseline.colls[c].delete(x.id);
+      changed += gone.size;
     }
+    const deleted = JSON.stringify(server.deletedNotes || {});
+    if (deleted !== JSON.stringify(db.deletedNotes || {})) { db.deletedNotes = server.deletedNotes || {}; changed++; }
     return changed;
   }
 
