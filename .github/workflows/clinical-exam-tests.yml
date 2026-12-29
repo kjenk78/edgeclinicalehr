@@ -69,6 +69,7 @@ jobs:
       - run: node tests/psych-physical-exam-browser.cjs
       - run: node tests/brief-note-browser.cjs
       - run: node tests/questionnaire-review-browser.cjs
+      - run: node tests/visit-link-browser.cjs
       - run: node tests/reminders-browser.cjs
       - run: node tests/duplicate-charts-browser.cjs
       - run: node tests/branches-browser.cjs

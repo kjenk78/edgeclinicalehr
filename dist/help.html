@@ -264,6 +264,7 @@ mark{background:#fff1a8;padding:0}
   <h3>Write a note</h3>
   <ol>
     <li>From the chart or appointment, choose <b class="ui">New note</b> (or <b class="ui">New encounter</b>).</li>
+    <li><b>Appointments:</b> if the patient is on today's schedule, the EHR asks whether the note is for that appointment. Choose <b class="ui">Use this appointment</b> so the note, checkout and billing stay together. If the appointment is added after the note, the front desk is asked to link them when they save it. You can also use <b class="ui">Link to appointment</b> at the top of the note, or <b class="ui">Link note</b> on the appointment. Linking never changes a signed note's content.</li>
     <li>Pick the template. <b class="ui">Copy prior note</b> starts from the last visit, and <b class="ui">Autopopulate from record</b> pulls history, medications and vitals.</li>
     <li>Drafts <b>autosave</b> in the background about 3 seconds after you stop typing, and at least every 10 seconds while you keep typing. The note bar shows "Draft autosaved" with the time. <b class="ui">Save draft</b> still works any time. Drafts can be edited until signed.</li>
   </ol>
@@ -434,6 +435,7 @@ mark{background:#fff1a8;padding:0}
     <li><b>Charges:</b> <b class="ui">New charge</b> or <b class="ui">Create superbill</b> from the visit. <b class="ui">Check eligibility</b> verifies coverage.</li>
     <li><b>Claims:</b> <b class="ui">Claims &amp; billing</b> lists claims by status. <b class="ui">CMS-1500 data</b> shows claim details.</li>
     <li><b>Patient payments:</b> <b class="ui">Post payment</b>, <b class="ui">Apply credit</b>, <b class="ui">Receipt</b> and <b class="ui">Open ledger</b> under <b class="ui">Patient payments</b>.</li>
+    <li><b>Same-day charges:</b> checkout warns you if the patient already has a visit charge for that day. Link the note and appointment if they are the same visit, or tick <b class="ui">This is a separate visit</b> to post another charge.</li>
     <li><b>Mistakes:</b> use <b class="ui">Void charge</b> or <b class="ui">Reverse entry</b>; entries are never deleted.</li>
   </ul>
   <h3 id="patient-payments">Online bills and patient payments</h3>
