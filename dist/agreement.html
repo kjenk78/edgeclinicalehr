@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%230E3A5B%22/%3E%3Cpolyline%20points%3D%225%2C18%2010.5%2C18%2013%2C13%2016.5%2C24%2020%2C8%2022.5%2C18%2027%2C18%22%20fill%3D%22none%22%20stroke%3D%22%235FB7E6%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%225%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Review and sign agreements | EdgeClinical EHR</title>
+<style>
+:root{--ink:#122937;--muted:#576973;--teal:#05476f;--line:#dae3e8;--bg:#eef2f4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#0e3a5b;color:#e5eef3;padding:14px 20px;font-weight:700;display:flex;gap:10px;align-items:center}
+header small{font-weight:500;opacity:.8}
+main{max-width:760px;margin:0 auto;padding:22px 16px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:16px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:20px;margin:0 0 6px}
+p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}
+label{display:block;font-weight:650;font-size:14px;margin:12px 0 6px}
+input,select{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #ced8dd;border-radius:9px;background:#f7f9fa;color:var(--ink)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:16px 0}.check input{width:22px;height:22px;flex:none;margin-top:2px}
+button{font:inherit;font-weight:700;border-radius:10px;padding:13px 20px;border:1px solid var(--teal);background:var(--teal);color:#fff;cursor:pointer;min-height:48px}
+button.secondary{background:#fff;color:var(--teal)}button:disabled{opacity:.6;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.doc{border:1px solid var(--line);border-radius:10px;padding:16px;max-height:46vh;overflow:auto;white-space:pre-wrap;font-size:14px;line-height:1.65;background:#fcfdfe}
+.ff-h{display:inline;font-size:15px;color:#12284A}.ff-check{display:flex;gap:8px;align-items:flex-start;white-space:normal;margin:6px 0;font-weight:600}.ff-check input{margin-top:4px;width:auto;min-height:0}.ff-input{display:inline-block;width:min(300px,100%);border:1px solid #b9c7cf;border-radius:6px;padding:5px 8px;font:inherit;font-size:14px;min-height:0}.doc-head{display:flex;justify-content:space-between;gap:10px;border-bottom:2px solid var(--teal);padding-bottom:8px;margin-bottom:12px;white-space:normal}
+canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;background:#fff;touch-action:none;display:block}
+.err{color:#a33b2a;font-weight:600;margin-top:10px}.ok{color:#10537a;font-weight:700}
+.list div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:#fff1d6;color:#8a4a00}.pill.done{background:#e2edf3;color:#05476f}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.item{border-top:1px solid var(--line);padding:16px 0}.item:first-of-type{border-top:0}.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;background:#fdf1d6;color:#7a5410}.tag.ok{background:#e2f4ea;color:#1d6b45}.err{color:#a02c2c;font-weight:600}iframe{width:100%;height:60vh;border:1px solid var(--line);border-radius:10px;background:#fff}@media(max-width:700px){iframe{display:none}}
+</style>
+</head>
+<body>
+<header>EdgeClinical EHR <small>Clinic agreements</small></header>
+<main id="main"><div class="card"><p role="status">Loading…</p></div></main>
+<script>
+"use strict";
+const main = document.getElementById("main"), token = decodeURIComponent(location.pathname.split("/")[2] || ""), h = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])), $ = id => document.getElementById(id);
+let contact = "", data = null, url = "", signer = { name: "", title: "" };
+const day = v => new Date(v).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+async function post(action, body) { const r = await fetch("/api/public-agreement/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, contact, ...body }), cache: "no-store" }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Something went wrong. Please try again."); return j; }
+function start(msg) {
+  main.innerHTML = '<form class="card" id="f" novalidate><h1>Review and sign your clinic agreements</h1><p>To confirm it\u2019s you, enter the email address or mobile number this link was sent to.</p><label for="c">Email address or mobile number</label><input id="c" autocomplete="email" autocapitalize="none" spellcheck="false"><p class="err" role="alert" id="e">' + h(msg || "") + '</p><div class="row"><button type="submit">Continue</button></div></form>';
+  $("f").onsubmit = async e => { e.preventDefault(); contact = $("c").value.trim(); if (!contact) { $("e").textContent = "Enter the email address or mobile number."; return; } const b = $("f").querySelector("button"); b.disabled = true; try { data = await post("open"); signer.name = data.name; list(); } catch (x) { b.disabled = false; $("e").textContent = x.message; } };
+}
+function list(msg) {
+  const left = data.items.filter(i => !i.signedAt).length;
+  main.innerHTML = '<div class="card"><h1>' + (left ? "Hello " + h(data.name) : "All signed. Thank you!") + '</h1>' + (msg ? '<p role="status"><strong>' + h(msg) + '</strong></p>' : "") + '<p>' + (left ? left + " agreement" + (left === 1 ? "" : "s") + " to review and sign. Each clinic site, including each branch, has its own agreements." : "Your agreements are fully signed. You can download copies here until " + h(day(data.expiresAt)) + ".") + '</p></div><div class="card">' + data.items.map(i => '<div class="item"><h2>' + h(i.title) + '</h2><p><strong>' + h(i.clinic) + '</strong><br><span class="muted">' + h([i.kind, i.address].filter(Boolean).join(" \u00b7 ")) + (i.billing ? '<br>' + h(i.billing.join(" \u00b7 ")) : "") + '</span></p><span class="tag' + (i.signedAt ? " ok" : "") + '">' + (i.signedAt ? "Fully signed " + h(day(i.signedAt)) : "Waiting for you") + '</span><div class="row"><button type="button" class="' + (i.signedAt ? "secondary" : "") + '" data-n="' + i.n + '">' + (i.signedAt ? "View or download" : "Review and sign") + '</button></div></div>').join("") + '</div>';
+  main.querySelectorAll("[data-n]").forEach(b => b.onclick = () => showItem(Number(b.dataset.n))); window.scrollTo(0, 0);
+}
+async function showItem(n) {
+  const i = data.items[n]; main.innerHTML = '<div class="card"><p role="status">Opening the agreement\u2026</p></div>'; let d; try { d = await post("document", { n }); } catch (x) { return list(x.message); }
+  if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(new Blob([Uint8Array.from(atob(d.data), c => c.charCodeAt(0))], { type: "application/pdf" }));
+  main.innerHTML = '<div class="card"><button type="button" class="secondary" id="back">Back to the list</button><h1 style="margin-top:16px">' + h(i.title) + '</h1><p><strong>' + h(i.clinic) + '</strong> <span class="muted">' + h(i.kind) + '</span></p><iframe title="' + h(i.title) + '" src="' + url + '"></iframe><div class="row"><button type="button" class="secondary" id="full">Open the full agreement</button><a href="' + url + '" download="EdgeClinical-agreement' + (d.signed ? "-signed" : "-review") + '.pdf">Download PDF</a></div></div>' + (d.signed ? "" :
+    '<form class="card" id="s" novalidate><h2>Sign for ' + h(i.clinic) + '</h2><p class="muted">Read the whole agreement first, including the Site Schedule at the end. EdgeClinical EHR has already signed, so your signature completes it.</p><label for="nm">Your full legal name (this is your signature)</label><input id="nm" maxlength="100" autocomplete="name" value="' + h(signer.name) + '"><label for="tt">Your title or authority, such as Owner</label><input id="tt" maxlength="100" autocomplete="organization-title" value="' + h(signer.title) + '"><label class="check"><input type="checkbox" id="c1"> <span>' + h(i.entityConfirmation) + ' <strong>' + h(i.party) + '</strong></span></label><label class="check"><input type="checkbox" id="c2"> <span>' + h(i.attestation) + '</span></label><p class="err" role="alert" id="e"></p><div class="row"><button type="submit">Sign agreement</button></div></form>');
+  $("back").onclick = () => list(); let seen = !!$("s") && getComputedStyle(main.querySelector("iframe")).display !== "none"; $("full").onclick = () => { seen = true; if (!window.open(url, "_blank")) $("e") && ($("e").textContent = "Your browser blocked the new tab. Choose Download PDF instead."); }; main.querySelector("a[download]").addEventListener("click", () => { seen = true; }); window.scrollTo(0, 0);
+  if ($("s")) $("s").onsubmit = async e => {
+    e.preventDefault(); const say = t => { $("e").textContent = t; }; signer = { name: $("nm").value.trim(), title: $("tt").value.trim() };
+    if (!seen) return say("Open the full agreement above and read it before signing."); if (signer.name.length < 3) return say("Enter your full legal name."); if (!signer.title) return say("Enter your title or authority."); if (!$("c1").checked || !$("c2").checked) return say("Check both boxes to sign.");
+    const b = $("s").querySelector('[type="submit"]'); b.disabled = true; b.textContent = "Signing\u2026"; try { data = await post("sign", { n, hash: i.hash, signerName: signer.name, signerTitle: signer.title, attested: true, nameConfirmed: true }); list(i.title + " signed for " + i.clinic + "."); } catch (x) { say(x.message); b.disabled = false; b.textContent = "Sign agreement"; }
+  };
+}
+start(token ? "" : "This link isn\u2019t complete. Open it again from your email or text.");
+</script>
+</body>
+</html>
