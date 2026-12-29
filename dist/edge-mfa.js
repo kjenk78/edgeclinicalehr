@@ -58,13 +58,17 @@ const can=cid=>!external&&!sessionBlocked()&&(orgAdmin()||cid!=="org-admins"&&ro
 const button=(cid,label="Manage MFA")=>window.EDGE_REAL&&can(cid)?'<button type="button" class="btn small" data-mfa-open="'+esc(cid)+'">'+icon("shield","tiny")+esc(label)+'</button>':"";
 const MODES={off:"Off",optional:"Optional",required:"Required"},HOW={app:"Authenticator app",sms:"Texted code"},known=new Map();
 const line=v=>v?MODES[v.mode]+(v.mode==="off"?"":" \u00b7 "+v.people.filter(p=>p.method).length+" of "+v.people.filter(p=>p.login).length+" set up"):"\u2026";
-function sitePanel(cs){
-  if(!window.EDGE_REAL)return "";const rows=[...(orgAdmin()?[["org-admins","Organization administrators"]]:[]),...cs.filter(c=>can(c.id)).map(c=>[c.id,c.name])];if(!rows.length)return "";
-  queueMicrotask(()=>rows.forEach(async([cid])=>{if(known.has(cid))return;known.set(cid,null);try{put(await admin("settings",cid))}catch{known.delete(cid);document.querySelectorAll('[data-mfa-line="'+CSS_ID(cid)+'"]').forEach(x=>x.textContent="Couldn\u2019t load")}}));
-  return '<div style="height:18px"></div>'+panel("Two-step sign-in (MFA)","Ask staff for a code as well as a password: an authenticator app, a texted code, or either.","",'<div class="table-wrap"><table><thead><tr><th>Applies to</th><th>Setting</th><th></th></tr></thead><tbody>'+rows.map(([cid,name])=>'<tr><td><strong>'+esc(name)+'</strong></td><td data-mfa-line="'+esc(cid)+'">'+esc(line(known.get(cid)))+'</td><td>'+button(cid)+'</td></tr>').join("")+'</tbody></table></div>');
+// Each clinic's setting lives in Manage site; its row in the console shows a small tag. Administrator logins belong to no clinic, so they keep one line of their own.
+const load=cid=>queueMicrotask(async()=>{if(known.has(cid))return;known.set(cid,null);try{put(await admin("settings",cid))}catch{known.delete(cid);document.querySelectorAll('[data-mfa-line="'+CSS_ID(cid)+'"],[data-mfa-chip="'+CSS_ID(cid)+'"]').forEach(x=>x.textContent=x.dataset.mfaChip?"MFA ?":"Couldn\u2019t load")}});
+const chipText=v=>v?v.mode==="off"?"MFA \u2715":v.mode==="required"?"MFA required \u2713":"MFA optional":"MFA \u2026";
+const chipClass=v=>"site-chip "+(v?.mode==="required"?"on":v?.mode==="optional"?"":"off"),chipTitle=v=>v?"Two-step sign-in: "+line(v)+". Change it in Manage site.":"Two-step sign-in";
+function chip(cid){if(!window.EDGE_REAL||!can(cid))return "";load(cid);const v=known.get(cid);return '<span class="'+chipClass(v)+'" data-mfa-chip="'+esc(cid)+'" title="'+esc(chipTitle(v))+'">'+esc(chipText(v))+'</span>'}
+function sitePanel(){
+  if(!window.EDGE_REAL||!orgAdmin())return "";load("org-admins");
+  return '<div style="height:18px"></div>'+panel("Administrator sign-in security","Two-step sign-in (MFA) for organization administrator logins. Each clinic\u2019s own setting is under Manage site.",'<div class="heading-actions" style="align-items:center"><span class="muted" data-mfa-line="org-admins">'+esc(line(known.get("org-admins")))+'</span>'+button("org-admins")+'</div>',"");
 }
 const CSS_ID=v=>String(v).replace(/["\\]/g,"");
-const put=v=>{known.set(v.clinic,v);document.querySelectorAll('[data-mfa-line="'+CSS_ID(v.clinic)+'"]').forEach(x=>x.textContent=line(v));return v};
+const put=v=>{known.set(v.clinic,v);document.querySelectorAll('[data-mfa-line="'+CSS_ID(v.clinic)+'"]').forEach(x=>x.textContent=line(v));document.querySelectorAll('[data-mfa-chip="'+CSS_ID(v.clinic)+'"]').forEach(x=>{x.textContent=chipText(v);x.className=chipClass(v);x.title=chipTitle(v)});return v};
 const admin=(action,clinic,body)=>EdgeAuth.api("/api/mfa-admin/"+action+(body?"":"?"+new URLSearchParams({clinic})),body?{method:"POST",body:JSON.stringify({clinic,...body})}:undefined);
 let state=null;
 async function openAdmin(cid,msg=""){
@@ -94,5 +98,5 @@ document.addEventListener("submit",async e=>{
     try{const s=await call("status");EDGE_REAL.me.mfa=s.mode==="off"?{mode:"off"}:s;render()}catch{}
     await openAdmin(v.clinic,"Saved. Two-step sign-in is "+MODES[v.mode].toLowerCase()+".")}catch(x){out.textContent=x.message;b.disabled=false}
 },true);
-return {signIn,selfButton,button,panel:sitePanel};
+return {signIn,selfButton,button,chip,panel:sitePanel};
 })();
