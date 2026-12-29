@@ -3201,11 +3201,11 @@ let box=$("#modal-root .modal");box.classList.add("staff-pop");box.dataset.clini
 const popOpen={site:id=>siteManageForm(id),staff:id=>clinicStaffForm(id),cred:id=>credentialProfileForm(id)};
 let popStack=[],popFrom=null;
 const popNow=()=>$("#modal-root .modal"),popMark=key=>{let box=popNow();if(box)box.dataset.pop=key};
-document.addEventListener("click",e=>{let box=e.target.closest?.("[data-pop]"),b=e.target.closest?.("button,a,[data-action]");if(!box||!b)return;popFrom=b.dataset.action==="close"?null:{key:box.dataset.pop,top:box.scrollTop,page,clinicId}},true);
+document.addEventListener("click",e=>{let box=e.target.closest?.("[data-pop]"),b=e.target.closest?.("button,a,[data-action]");if(!box||!b)return;popFrom=b.dataset.action==="close"?null:{key:box.dataset.pop,top:box.scrollTop,action:b.dataset.action||"",page,clinicId}},true);
 new MutationObserver(()=>{let box=popNow(),from=popFrom;popFrom=null;
  if(from&&box?.dataset.pop!==from.key&&!popStack.some(p=>p.key===from.key))popStack.push(from);
  if(box){let at=popStack.findIndex(p=>p.key===box.dataset.pop);if(at>=0)popStack.length=at;return}
- setTimeout(()=>{if(popNow())return;let p=popStack.pop();if(!p)return;if(p.page!==page||p.clinicId!==clinicId||sessionBlocked()&&!orgAdmin()){popStack=[];return}let [kind,...id]=p.key.split(":");popOpen[kind](id.join(":"));let back=popNow();if(back)back.scrollTop=p.top},0)}).observe(document.getElementById("modal-root"),{childList:true});
+ setTimeout(()=>{if(popNow())return;let p=popStack.pop();if(!p)return;if(p.page!==page||p.clinicId!==clinicId||sessionBlocked()&&!orgAdmin()){popStack=[];return}let [kind,...id]=p.key.split(":");popOpen[kind](id.join(":"));let back=popNow();if(!back)return;/* Take the focus first: otherwise the popup focuses its Close button and jumps to the top. */back.tabIndex=-1;([...back.querySelectorAll("[data-action]")].find(x=>p.action&&x.dataset.action===p.action)||back).focus({preventScroll:true});back.scrollTop=p.top},0)}).observe(document.getElementById("modal-root"),{childList:true});
 // ---- Refresh keeps you where you were: page, open patient chart and encounter tabs (ids only, per browser tab) ----
 const VIEW_KEY="edge-view";let viewRestoring=false;
 function saveView(){if(viewRestoring||!window.EDGE_REAL||external||kioskLock())return;try{let cur=currentClinicalView?.();sessionStorage.setItem(VIEW_KEY,JSON.stringify({u:window.EDGE_REAL.me?.uid,c:clinicId,page,selectedPatient,chartTab,scheduleDate,tabs:(clinicalTabs||[]).map(t=>({kind:t.kind,patient:t.patient,noteId:t.noteId||""})),active:cur?{kind:cur.kind,patient:cur.patient,noteId:cur.noteId||""}:null}))}catch{}}
