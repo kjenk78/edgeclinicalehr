@@ -54,6 +54,7 @@ jobs:
       - run: node tests/mfa-browser.cjs
       - run: node tests/appointment-registration-browser.cjs
       - run: node tests/self-registration-browser.cjs
+      - run: node tests/inbox-clear-browser.cjs
   clearinghouse-workspace-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
