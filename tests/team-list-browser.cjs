@@ -24,6 +24,18 @@ const base="http://127.0.0.1:18994",shots=process.env.SHOTS;
   for(const n of ["Credentials","Signing PIN","Change role","Deactivate","Delete"])assert.ok(await riley.getByRole("button",{name:n,exact:true}).isVisible(),n);
   assert.equal(await jamie.getByRole("button",{name:"Signing PIN"}).count(),0);
   if(shots)await tile.screenshot({path:shots+"/team2.png"});
+  // Credentials open from the person's row: several licenses, a DEA, supervision and history in one profile.
+  const modal0=p.locator("#modal-root");
+  assert.ok(await jamie.getByText("Nothing entered yet").isVisible());
+  await riley.getByRole("button",{name:"Credentials",exact:true}).click();await modal0.getByText("Provider credentials · Riley Brooks, NP").waitFor();
+  await modal0.getByRole("button",{name:"Edit identification"}).click();await modal0.locator('[name="npi"]').fill("1234567893");await modal0.locator('button[type="submit"]').click();
+  for(const [st,exp,num] of [["TN","2099-01-31","TEST-1"],["MI","2020-01-31","TEST-2"]]){await modal0.getByRole("button",{name:"Add license"}).click();await modal0.locator('[name="type"]').fill("APRN");await modal0.locator('[name="number"]').fill(num);await modal0.locator('[name="state"]').selectOption(st);await modal0.locator('[name="expiration"]').fill(exp);await modal0.locator('button[type="submit"]').click();await modal0.getByRole("button",{name:"Add license"}).waitFor()}
+  await modal0.getByRole("button",{name:"Add DEA registration"}).click();await modal0.locator('[name="number"]').fill("AB1234560");await modal0.locator('[name="state"]').selectOption("TN");await modal0.locator('[name="expiration"]').fill("2099-01-31");await modal0.locator('button[type="submit"]').click();await p.getByText("That DEA number isn't valid").first().waitFor();
+  await modal0.locator('[name="number"]').fill("AB1234563");await modal0.locator('button[type="submit"]').click();await modal0.getByRole("button",{name:"Add DEA registration"}).waitFor();
+  assert.match(await modal0.innerText(),/••••EST-1|••••ST-1/);assert.doesNotMatch(await modal0.innerText(),/AB1234563/);
+  if(shots)await modal0.locator(".modal").screenshot({path:shots+"/cred1.png"});
+  await p.evaluate(()=>close());await riley.getByText("Credential expired").waitFor();await riley.locator(".team-name").click();assert.ok(await riley.getByText("NPI on file",{exact:false}).isVisible());if(shots)await tile.screenshot({path:shots+"/cred2.png"});
+  await p.evaluate(()=>nav("credentialing"));await p.getByRole("button",{name:"Open profile"}).first().waitFor();if(shots)await p.screenshot({path:shots+"/cred3.png"});await p.evaluate(()=>nav("settings"));await jamie.waitFor();
   // Redrawing the page keeps what was open; the whole tile still folds away and comes back.
   await p.evaluate(()=>render());assert.ok(await jamie.getByText(/Encounter notes/).isVisible());
   await fold.click();assert.equal(await tile.locator(".team-item").count(),0);await fold.click();await jamie.waitFor();
@@ -38,6 +50,8 @@ const base="http://127.0.0.1:18994",shots=process.env.SHOTS;
   const sj=st.locator(".team-item",{hasText:"Jamie Cole"});await sj.getByRole("button",{name:/^More/}).click();
   assert.ok(await sj.getByRole("button",{name:"Change role"}).isVisible());assert.equal(await sj.getByRole("button",{name:"Delete"}).count(),0);assert.equal(await st.getByRole("button",{name:"Add person"}).count(),0);
   assert.equal(await st.locator(".team-item",{hasText:"Pat Reyes"}).getByRole("button",{name:"Edit access"}).count(),0);
+  // Without Credential access: no credential buttons, and no numbers in the browser at all.
+  assert.equal(await st.getByRole("button",{name:/redentials/}).count(),0);assert.equal(await s.evaluate(()=>/AB1234563|TEST-1/.test(JSON.stringify(db))),false);
   assert.deepEqual(errors,[]);console.log("PASS: team rows, access detail, More, tile fold, Add person, phone width and subadministrator limits.");
  }finally{await browser.close()}process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
