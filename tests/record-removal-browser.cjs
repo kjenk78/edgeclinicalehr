@@ -16,6 +16,9 @@ const base="http://127.0.0.1:18993",shots=process.env.SHOTS;
  try{
   const p=await login("rm-owner@example.invalid"),m=p.locator("#modal-root"),out=m.locator("[data-removal-status]"),manage=async id=>{await p.evaluate(i=>siteManageForm(i),id)};
   await manage(c.id);await m.getByRole("button",{name:"Delete site"}).waitFor();if(shots){await m.getByRole("button",{name:"Delete site"}).scrollIntoViewIfNeeded();await p.screenshot({path:shots+"/rm0.png"})}
+  assert.deepEqual((await m.locator(".site-row strong").allInnerTexts()).slice(-4),["Test patients","Clinic access","Delete clinic site","History"]);
+  if(shots){await m.locator(".site-row").first().scrollIntoViewIfNeeded();await p.screenshot({path:shots+"/rm00.png"})}
+  await m.getByRole("button",{name:"Open staff"}).click();await m.locator("[data-clinic-staff]").getByText("Pat Reyes").waitFor();await m.getByRole("button",{name:"Add person"}).waitFor();await manage(c.id);
   await m.getByRole("button",{name:"Delete site"}).click();await m.getByText("Suspend this clinic first",{exact:false}).waitFor();assert.equal(await m.locator("[data-removal-form]").count(),0);
   await manage(c.id);await m.getByRole("button",{name:"Remove test patients"}).click();await m.getByLabel("Avery Sample").check();await m.getByLabel("Blake Sample").check();await m.locator('[name="reason"]').fill("Test patients, going live");
   await m.getByRole("button",{name:"Delete 2 patients permanently"}).click();await out.getByText("Type DELETE 2 to confirm.").waitFor();await m.locator('[name="phrase"]').fill("DELETE 2");await m.locator("[data-removal-go]").click();await out.getByText("Confirm that every chosen patient is made up.").waitFor();assert.ok(await has("patients__t1"));
