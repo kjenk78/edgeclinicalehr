@@ -34,6 +34,7 @@ import { csmdSiteApi } from "./lib/csmd-site.mjs";
 import { csmdReportApi, runCsmdDaily } from "./lib/csmd-report.mjs";
 import { clinicIdentifiersApi } from "./lib/clinic-identifiers.mjs";
 import { mergeCharts, mergePreview } from "./lib/chart-merge.mjs";
+import { sharedBranchApi } from "./lib/shared-branch-charts.mjs";
 import { branchesApi } from "./lib/branches.mjs";
 import { billingPlansApi } from "./lib/billing-plans.mjs";
 import { bulkApi } from "./lib/bulk-inventory.mjs";
@@ -69,7 +70,7 @@ if (mainStart < 0) throw new Error("workspace.html has no inline script");
 const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
   workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"><link rel="stylesheet" href="/edge-pharmacy.css"><link rel="stylesheet" href="/edge-rx-defaults.css"></head>') +
-  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-duplicate-charts.js"></script><script src="/edge-branches.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-clinic-agreements.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-labcorp.js"></script><script src="/edge-scribe.js"></script><script src="/edge-brief-notes.js"></script><script src="/edge-vial-labels.js"></script><script src="/edge-visit-link.js"></script><script src="/edge-patient-payments.js"></script><script src="/edge-memberships.js"></script><script src="/edge-mfa.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
+  '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-duplicate-charts.js"></script><script src="/edge-branches.js"></script><script src="/edge-shared-branch-charts.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-clinic-agreements.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-labcorp.js"></script><script src="/edge-scribe.js"></script><script src="/edge-brief-notes.js"></script><script src="/edge-vial-labels.js"></script><script src="/edge-visit-link.js"></script><script src="/edge-patient-payments.js"></script><script src="/edge-memberships.js"></script><script src="/edge-mfa.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace(/(function recentDispenseTable\(\)[\s\S]*?return ds\.length\?'<div class=")table-wrap"/,'$1table-wrap recent-dispense-table"').replace(/<small>'\+esc\(c\.scope==="all"\?"All lots":"Lots with stock"\)\+\(c\.blind\?"[^"]*blind count":""\)\+'<\/small>/,'').replace('btn("Adjust","stockadjust:"+l.id,"note","small")','btn("Add / remove / adjust","stockadjust:"+l.id,"note","small")').replace('btn("Lots","stockdetail:"+i.id,"file","small"))','btn("Lots","stockdetail:"+i.id,"file","small"))+(stockAdjusters()?btn("Adjust inventory","stockdetail:"+i.id,"note","small"):"")').replace('["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],','["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],["inventoryAdjust","Adjust inventory","Add or remove existing lot stock with documented reason"],').replace('else p.add(k)}if(extraReportTypes()','else if(k==="inventoryAdjust")p.add("inventory");else p.add(k)}if(extraReportTypes()').replace('const stockView=()=>stockManagers()||role==="Nurse";','const stockView=()=>stockManagers()||role==="Nurse"||hasGrant("inventoryAdjust");').replace('const stockAdjusters=()=>!sessionBlocked()&&','const stockAdjusters=()=>!sessionBlocked()&&(hasGrant("inventoryAdjust")||').replace('window.EDGE_REAL.me.clinic===clinicId);\nconst canDispense','window.EDGE_REAL.me.clinic===clinicId));\nconst canDispense').replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
 
@@ -107,6 +108,7 @@ const assets = new Map([
   ["/edge-fax.js", {...asset("edge-fax.js",JS),private:true}],
   ["/edge-labcorp.js", {...asset("edge-labcorp.js",JS),private:true}],
   ["/edge-security.js", {...asset("edge-security.js",JS),private:true}],
+  ["/edge-shared-branch-charts.js", {...asset("edge-shared-branch-charts.js",JS),private:true}],
   ["/edge-branches.js", {...asset("edge-branches.js",JS),private:true}],
   ["/edge-duplicate-charts.js", {...asset("edge-duplicate-charts.js",JS),private:true}],
   ["/edge-brief-notes.js", {...asset("edge-brief-notes.js",JS),private:true}],
@@ -324,7 +326,7 @@ async function handleApi(req, path) {
   if (path === "/api/telehealth-link" && req.method === "POST") return telehealthLink(me, await readBody(req, 2048));
   if (path === "/api/migration/source" && ["GET","POST"].includes(req.method)) return migrationSourceApi(me,req.method,new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,6*1024*1024):null);
   if (path === "/api/records" && req.method === "POST") {
-    const body = await readBody(req), out = await saveRecords(me, body, automaticTelehealthOptions());
+    const body = await readBody(req), out = await saveRecords({...me,sharedTab:String(req.headers["x-edge-chart-session"]||"")}, body, automaticTelehealthOptions());
     for (const u of (Array.isArray(body?.upserts) ? body.upserts : []).filter(u => u?.coll === "audit").slice(0, 50)) await quiet(noteActivity(me, u.item?.clinic, u.item?.msg, address, u.item?.id));
     return out;
   }
@@ -334,6 +336,7 @@ async function handleApi(req, path) {
   if (path === "/api/sign-requests/notify" && req.method === "POST") return notifySignRequests(me, await readBody(req, 4096));
   if (path === "/api/screening/notify" && req.method === "POST") return notifyScreeningAssignment(me, await readBody(req, 4096));
   if (path === "/api/billing/plans" && ["GET","POST"].includes(req.method)) { try { return await billingPlansApi(me, req.method, req.method === "POST" ? await readBody(req, 4096) : null); } catch (e) { if (e instanceof HttpError || !e.status) throw e; throw new HttpError(e.status, e.message); } }
+  if(path.startsWith("/api/shared-branches/")&&req.method==="POST")return sharedBranchApi(me,path.slice("/api/shared-branches/".length),await readBody(req,8192));
   if (path === "/api/branches" && ["GET","POST"].includes(req.method)) {
     // A subadministrator may act on another of their branches only from where, and signed in how, that branch allows.
     const reach = new Set(me.kind === "staff" ? [me.clinic] : []);
