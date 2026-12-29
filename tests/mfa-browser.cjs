@@ -18,9 +18,9 @@ const base="http://localhost:18899";
   try{
     // Off by default: nobody is asked anything. The administrator turns it on from the console.
     const own=await login("owner");await ready(own);assert.equal(await own.locator("[data-mfa-self]").count(),0);
-    await own.evaluate(()=>nav("accessconsole"));await own.locator('[data-mfa-line="org-admins"]').getByText("Off").waitFor();await own.locator('[data-mfa-line="'+id+'"]').getByText("Off").waitFor();
+    await own.evaluate(()=>nav("accessconsole"));await own.locator('[data-mfa-line="org-admins"]').getByText("Off").waitFor();await own.locator('[data-mfa-chip="'+id+'"]').getByText("MFA ✕").waitFor();await shot(own,"tile");assert.equal(await own.locator('[data-mfa-line="'+id+'"]').count(),0);await own.evaluate(i=>siteManageForm(i),id);
     await own.locator('[data-mfa-open="'+id+'"]').first().click();await own.locator("[data-mfa-admin]").waitFor();await own.locator('[name=mode][value=required]').check();await shot(own,"console");
-    await own.getByRole("button",{name:"Save MFA settings"}).click();await own.getByText("Saved. Two-step sign-in is required.").waitFor();await own.evaluate(()=>close());assert.match(await own.locator('[data-mfa-line="'+id+'"]').innerText(),/Required · 0 of 2/);
+    await own.getByRole("button",{name:"Save MFA settings"}).click();await own.getByText("Saved. Two-step sign-in is required.").waitFor();await own.evaluate(()=>close());assert.match(await own.locator('[data-mfa-chip="'+id+'"]').innerText(),/MFA required/);assert.match(await own.locator('[data-mfa-chip="'+id+'"]').getAttribute("title"),/Required · 0 of 2/);await shot(own,"tile2");
     await own.waitForTimeout(1100); // sign-in times are whole seconds
     // Front desk: password alone opens nothing and loads no records; sets up a texted code.
     const desk=await login("desk");await desk.locator("#mfa-cover").waitFor();assert.equal(await desk.evaluate(()=>typeof window.db_ref+"|"+!!window.EDGE_REAL),"undefined|false");
