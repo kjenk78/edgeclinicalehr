@@ -47,13 +47,18 @@ const base="http://127.0.0.1:18994",shots=process.env.SHOTS;
   await jamie.getByRole("button",{name:"Edit access"}).click();await modal.getByText("Jamie Cole",{exact:false}).first().waitFor();assert.ok(await modal.locator('[name="grant_schedule"]').isVisible());await p.evaluate(()=>close());
   await riley.getByRole("button",{name:"Change role",exact:true}).click();await modal.getByRole("dialog").waitFor();await p.evaluate(()=>close());
   for(const [n,t] of [["Provider","Add provider"],["Staff member",/Add staff|Add/]]){await tile.getByRole("button",{name:"Add person"}).click();await modal.getByText("Who are you adding?").waitFor();if(shots&&n==="Provider")await p.screenshot({path:shots+"/team3.png"});await modal.getByRole("button",{name:n,exact:true}).click();await modal.locator('[name="name"]').waitFor();assert.match(await modal.getByRole("dialog").getAttribute("aria-label"),new RegExp(t));await p.evaluate(()=>close())}
-  // The Administrator console lists staff the same way, by clinic.
-  await p.evaluate(()=>{nav("accessconsole");if(!staffAccessOpen){staffAccessOpen=true;render()}});
-  const group=p.locator("details.site-group").first();await group.locator("summary .site-name").click();const cr=n=>group.locator(".team-item",{hasText:n});
+  // The Administrator console opens the same rows from each clinic, and comes back to them after a change.
+  await p.evaluate(()=>nav("accessconsole"));const group=modal.locator("[data-clinic-staff]"),cr=n=>group.locator(".team-item",{hasText:n}),openStaff=()=>p.getByRole("button",{name:"6 staff"}).click();
+  assert.equal(await p.getByText("Staff access & additional permissions").count(),0);await p.waitForTimeout(3000);if(shots)await p.screenshot({path:shots+"/console0.png"});await openStaff();
   await cr("Riley Brooks").getByRole("button",{name:/^More/}).click();for(const n of ["Credentials","Signing PIN","Report access","Reset password","Add clinic site","Add e-prescribing"])assert.ok(await cr("Riley Brooks").getByRole("button",{name:n,exact:true}).isVisible(),n);
-  await cr("Jamie Cole").locator(".team-name").click();assert.ok(await cr("Jamie Cole").getByText(/Password reset: None/).isVisible());if(shots)await group.screenshot({path:shots+"/console.png"});
-  await cr("Jamie Cole").getByRole("button",{name:"Manage",exact:true}).click();await modal.getByText(/Manage staff/).waitFor();await p.evaluate(()=>close());
-  await group.evaluate(e=>e.open=true);await group.getByRole("button",{name:"Add person"}).click();await modal.getByRole("button",{name:"Provider",exact:true}).click();await modal.locator('[name="name"]').waitFor();await p.evaluate(()=>{close();nav("settings")});await jamie.waitFor();
+  await cr("Jamie Cole").locator(".team-name").click();assert.ok(await cr("Jamie Cole").getByText(/Password reset: None/).isVisible());if(shots)await p.screenshot({path:shots+"/console.png"});
+  await cr("Jamie Cole").getByRole("button",{name:"Manage",exact:true}).click();await modal.getByText(/Manage staff/).waitFor();await modal.locator('[name="grant_reminders"]').selectOption({index:0});await modal.locator('[name="reason"]').fill("Test change");await modal.locator('[name="confirmed"]').check();await modal.locator('button[type="submit"]').click();
+  await cr("Jamie Cole").getByText("8 extras, 2 view only").waitFor();
+  await cr("Riley Brooks").getByRole("button",{name:"Credentials",exact:true}).click();await modal.getByText("Provider credentials · Riley Brooks, NP").waitFor();await modal.getByRole("button",{name:"Close"}).last().click();await group.waitFor();
+  await group.getByRole("button",{name:"Add person"}).click();await modal.getByRole("button",{name:"Provider",exact:true}).click();await modal.locator('[name="name"]').waitFor();await modal.getByRole("button",{name:"Close"}).last().click();await group.waitFor();
+  await cr("Riley Brooks").getByRole("button",{name:"Add e-prescribing"}).click();await cr("Riley Brooks").getByText("E-prescribing add-on",{exact:true}).waitFor();
+  await p.evaluate(()=>{close();nav("accessconsole")});await openStaff();await group.waitFor();await modal.getByRole("button",{name:"Close"}).last().click();await p.waitForTimeout(300);assert.equal(await modal.locator(".modal").count(),0,"closing the staff popup leaves it closed");
+  await p.evaluate(()=>nav("settings"));await jamie.waitFor();
   await p.setViewportSize({width:390,height:844});assert.ok(await tile.evaluate(e=>e.scrollWidth<=e.clientWidth+1),"fits a phone");if(shots)await tile.screenshot({path:shots+"/team4.png"});
   // A subadministrator without the console can edit others, never delete them, and cannot act on their own row.
   const s=await login("pat@example.invalid"),st=s.locator("section.panel.fold",{has:s.getByRole("heading",{name:"Team",exact:true})}),sf=st.locator(".fold-toggle");
