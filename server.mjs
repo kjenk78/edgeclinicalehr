@@ -42,8 +42,12 @@ import { insuranceSettingsApi } from "./lib/insurance-settings.mjs";
 import { eligibilityApi } from "./lib/eligibility-api.mjs";
 import { clearinghouseWorkspaceApi } from "./lib/clearinghouse-workspace-api.mjs";
 import { clinicAccessApi, clinicChoices } from "./lib/clinic-access.mjs";
-import { mfaCheck, mfaSelfApi, mfaAdminApi } from "./lib/mfa.mjs";
+import { mfaCheck, mfaSelfApi, mfaAdminApi, developerMfaVerified } from "./lib/mfa.mjs";
 import { recordDisclosure, recordWorkspaceDisclosure, privacyAuditApi, accessRevision } from "./lib/privacy-audit.mjs";
+
+import { createDeveloperConsole, configuredAppearance, developerOwner, DeveloperError } from "./lib/developer-console.mjs";
+const workspaceAppearance=configuredAppearance(readFileSync(new URL("./dist/workspace-appearance.json",import.meta.url),"utf8"));
+const developerApi=createDeveloperConsole({appearance:workspaceAppearance,verifyMfa:developerMfaVerified});
 
 const pharmacyDirectory=createPharmacyDirectory({mock:isMock});
 const port = Number(process.env.PORT || "8080");
@@ -66,7 +70,7 @@ if (mainStart < 0) throw new Error("workspace.html has no inline script");
 // Extend the existing billing page without changing its ledger or claim worksheet handlers.
 const claimsDashboardSource = file("edge-claims-dashboard.js").toString("utf8");
 const realWorkspace = Buffer.from(
-  workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"><link rel="stylesheet" href="/edge-pharmacy.css"><link rel="stylesheet" href="/edge-rx-defaults.css"></head>') +
+  workspaceSource.slice(0, mainStart).replace("</head>", '<style>.recent-dispense-table table{width:100%;min-width:0;table-layout:fixed}.recent-dispense-table td,.recent-dispense-table th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}.recent-dispense-table td small{display:block;margin-top:4px}.recent-dispense-table td:last-child button{white-space:normal;margin:2px 0}.recent-dispense-table th:nth-child(3){width:38%}.recent-dispense-table th:last-child{width:17%}</style><link rel="stylesheet" href="/edge-medication-intelligence.css"><link rel="stylesheet" href="/edge-pharmacy.css"><link rel="stylesheet" href="/edge-rx-defaults.css"><link rel="stylesheet" href="/edge-workspace-appearance.css"></head>') +
   '<script src="/edge-auth.js"></script><script src="/edge-medication-intelligence.js"></script><script src="/edge-pharmacy.js"></script><script src="/edge-duplicate-charts.js"></script><script src="/edge-branches.js"></script><script src="/edge-rx-defaults.js"></script><script src="/edge-scan.js"></script><script src="/edge-patient-letters.js"></script><script src="/edge-clinic-agreements.js"></script><script src="/edge-csmd.js"></script><script src="/edge-bulk.js"></script><script src="/edge-inventory-audit.js"></script><script src="/edge-telehealth.js"></script><script src="/edge-fax.js"></script><script src="/edge-clinic-network.js"></script><script src="/edge-security.js"></script><script src="/edge-labcorp.js"></script><script src="/edge-scribe.js"></script><script src="/edge-brief-notes.js"></script><script src="/edge-vial-labels.js"></script><script src="/edge-patient-payments.js"></script><script src="/edge-mfa.js"></script><script src="/edge-app.js" defer></script><script type="text/plain" id="edge-main">' +
   claimsDashboardSource + "\n" + workspaceSource.slice(mainStart + "<script>".length).replace(/(function recentDispenseTable\(\)[\s\S]*?return ds\.length\?'<div class=")table-wrap"/,'$1table-wrap recent-dispense-table"').replace(/<small>'\+esc\(c\.scope==="all"\?"All lots":"Lots with stock"\)\+\(c\.blind\?"[^"]*blind count":""\)\+'<\/small>/,'').replace('btn("Adjust","stockadjust:"+l.id,"note","small")','btn("Add / remove / adjust","stockadjust:"+l.id,"note","small")').replace('btn("Lots","stockdetail:"+i.id,"file","small"))','btn("Lots","stockdetail:"+i.id,"file","small"))+(stockAdjusters()?btn("Adjust inventory","stockdetail:"+i.id,"note","small"):"")').replace('["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],','["inventory","Stock inventory","View/manage stock; does not grant prescribing or dispensing"],["inventoryAdjust","Adjust inventory","Add or remove existing lot stock with documented reason"],').replace('else p.add(k)}if(extraReportTypes()','else if(k==="inventoryAdjust")p.add("inventory");else p.add(k)}if(extraReportTypes()').replace('const stockView=()=>stockManagers()||role==="Nurse";','const stockView=()=>stockManagers()||role==="Nurse"||hasGrant("inventoryAdjust");').replace('const stockAdjusters=()=>!sessionBlocked()&&','const stockAdjusters=()=>!sessionBlocked()&&(hasGrant("inventoryAdjust")||').replace('window.EDGE_REAL.me.clinic===clinicId);\nconst canDispense','window.EDGE_REAL.me.clinic===clinicId));\nconst canDispense').replace('function billing(){let bs=scoped("claims");return head(','function billing(){let bs=scoped("claims");return edgeClaimsDashboard(bs)+head(')
 );
@@ -75,7 +79,7 @@ const home = asset("index.html", HTML);
 const assets = new Map([
   ["/", home],
   ["/index.html", home],
-  ["/robots.txt", { body: Buffer.from("User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nAllow: /pricing\nAllow: /pricing.js\nAllow: /style.css\nDisallow: /app\nDisallow: /api/\nDisallow: /sign\nDisallow: /visit\nDisallow: /pay\nDisallow: /book\nDisallow: /activate\nDisallow: /questionnaires\nDisallow: /login/\nDisallow: /help\n\nSitemap: https://edgeclinicalehr.com/sitemap.xml\n"), contentType: "text/plain; charset=utf-8" }],
+  ["/robots.txt", { body: Buffer.from("User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nAllow: /pricing\nAllow: /pricing.js\nAllow: /style.css\nDisallow: /app\nDisallow: /developer\nDisallow: /api/\nDisallow: /sign\nDisallow: /visit\nDisallow: /pay\nDisallow: /book\nDisallow: /activate\nDisallow: /questionnaires\nDisallow: /login/\nDisallow: /help\n\nSitemap: https://edgeclinicalehr.com/sitemap.xml\n"), contentType: "text/plain; charset=utf-8" }],
   ["/sitemap.xml", { body: Buffer.from('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>https://edgeclinicalehr.com/</loc></url>\n<url><loc>https://edgeclinicalehr.com/pricing</loc></url>\n<url><loc>https://edgeclinicalehr.com/privacy</loc></url>\n<url><loc>https://edgeclinicalehr.com/terms</loc></url>\n</urlset>\n'), contentType: "application/xml; charset=utf-8" }],
   ["/media/visit-demo-1.mp4", { ...asset("media/visit-demo-1.mp4", "video/mp4"), cache: true, ranges: true }],
   ["/media/visit-demo-1.jpg", { ...asset("media/visit-demo-1.jpg", "image/jpeg"), cache: true }],
@@ -83,6 +87,10 @@ const assets = new Map([
   ["/privacy", asset("privacy.html", HTML)], ["/privacy/", asset("privacy.html", HTML)],
   ["/terms", asset("terms.html", HTML)], ["/terms/", asset("terms.html", HTML)],
   ["/app", { body: realWorkspace, contentType: HTML, private: true }],
+  ["/developer", { ...asset("developer-console.html", HTML), private: true, developer:true }],
+  ["/developer-console.js", { ...asset("developer-console.js", JS), private:true }],
+  ["/developer-console.css", { ...asset("developer-console.css", "text/css; charset=utf-8"), private:true }],
+  ["/edge-workspace-appearance.css", asset("edge-workspace-appearance.css", "text/css; charset=utf-8")],
   ["/help", { ...asset("help.html", HTML), private: true }], ["/help/", { ...asset("help.html", HTML), private: true }],
   ["/activate", { ...asset("activate.html", HTML), private: true }],
   ["/questionnaires", { ...asset("questionnaires.html", HTML), private:true }],
@@ -243,6 +251,10 @@ async function handleApi(req, path) {
   // Two-step sign-in: until the second step passes, only that person's own sign-in step is reachable.
   if (path.startsWith("/api/mfa/")) return mfaSelfApi(req, me, req.method, path.slice("/api/mfa/".length), req.method === "POST" ? await readBody(req, 2048) : null);
   if (needsCode) throw needsCode;
+  if (path.startsWith("/api/developer/") && ["GET","POST"].includes(req.method)) {
+    try { return await developerApi(req,me,req.method,path.slice("/api/developer/".length),new URL(req.url,"http://x").searchParams,req.method==="POST"?await readBody(req,4096):null); }
+    catch(e){if(e instanceof DeveloperError)throw new HttpError(e.status,e.message);throw e;}
+  }
   if (path.startsWith("/api/mfa-admin/")) return mfaAdminApi(me, req.method, path.slice("/api/mfa-admin/".length), new URL(req.url, "http://x").searchParams, req.method === "POST" ? await readBody(req, 4096) : null);
   if (path === "/api/session-status" && req.method === "GET") return {accessRevision:await accessRevision(me)};
   if (path === "/api/privacy-audit" && req.method === "GET") { try { return await privacyAuditApi(me,new URL(req.url,"http://x").searchParams); } catch(e) { if(e.status)throw new HttpError(e.status,e.message);throw e; } }
@@ -304,7 +316,7 @@ async function handleApi(req, path) {
     const defaultClinic = me.kind === "staff" && !clinics.some(c => c.id === me.defaultClinic) ? clinics[0]?.id || "" : me.defaultClinic;
     const db=await loadDb(me);
     await recordWorkspaceDisclosure(me,db);
-    return { me: { ...me, clinics, defaultClinic,accessRevision:await accessRevision(me) }, db, telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me), scribeClinics: await scribeClinics(me).catch(() => []), securityView: await mayView(me).catch(() => false), payClinics: await payClinics(me).catch(() => ({})) };
+    return { me: { ...me, clinics, defaultClinic,accessRevision:await accessRevision(me) }, developerConsole:developerOwner(me), workspaceAppearance:me.kind==="patient"?null:workspaceAppearance, db, telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me), scribeClinics: await scribeClinics(me).catch(() => []), securityView: await mayView(me).catch(() => false), payClinics: await payClinics(me).catch(() => ({})) };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));
@@ -433,7 +445,7 @@ const server = http.createServer(async (request, response) => {
     }
     return send(200, entry.body, entry.contentType, extra);
   }
-  send(200, entry.body, entry.contentType, { ...(entry.private ? { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy":"no-referrer" } : {}), ...(entry.cache ? { "Cache-Control": "public, max-age=2592000, immutable" } : {}) });
+  send(200, entry.body, entry.contentType, { ...(entry.private ? { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy":"no-referrer" } : {}), ...(entry.developer ? { "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://securetoken.googleapis.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'" } : {}), ...(entry.cache ? { "Cache-Control": "public, max-age=2592000, immutable" } : {}) });
 });
 server.listen(port, "0.0.0.0", () => {
   console.log("EdgeClinical EHR listening on port " + port + (isMock ? " (local test mode)" : ""));

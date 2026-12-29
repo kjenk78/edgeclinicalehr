@@ -1,0 +1,6 @@
+/* Strictly visual controls: do not alter clinical fields, alerts, access, or actions. */
+html.edge-compact-nav .sidebar .nav button { padding-top: 7px; padding-bottom: 7px; min-height: 36px; }
+.edge-appearance-link { white-space: nowrap; text-decoration: none; }
+#edgeDeveloperConsole { display: flex; justify-content: center; margin: 8px 0; color: #135b80; background: #e5f1f7; border: 1px solid #c4dce8; }
+#edgeWorkspaceNotice { margin: 0 0 16px; padding: 12px 16px; border: 1px solid #cedfea; border-left: 4px solid #1974a8; border-radius: 7px; background: #eef7fb; color: #183e56; white-space: normal; overflow-wrap: anywhere; }
+@media print { #edgeWorkspaceNotice, .edge-appearance-link { display: none !important; } }
