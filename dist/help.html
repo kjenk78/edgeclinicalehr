@@ -173,7 +173,7 @@ mark{background:#fff1a8;padding:0}
     <li><b>Communication note:</b> for phone calls, messages and conversations about the patient. Anyone on staff can write one. Saving signs it with your name and the time. It can't be edited or deleted, but anyone on staff can add to it. Find them all under <b>Visits</b>, <b class="ui">Communication notes</b>. They are also under <b>Messages &amp; tasks</b>, and among the patient's encounters for providers. When someone who isn't a provider writes or adds to one, it shows in the providers' <b>Work inbox</b> until any provider opens it and chooses <b class="ui">Mark reviewed</b>.</li>
     <li><b>Clinical note:</b> for licensed providers only. It has a general note, vitals, an image you can draw on, assessment and diagnosis, plan and tags. Sign and lock it like any other note. It isn't counted as a visit, and it appears in unbilled notes only if you enter a service code.</li>
   </ul>
-  <p>To flag a chart, open the <b class="ui">&hellip;</b> menu and choose <b class="ui">Add chart flag</b>. An orange <b class="ui">Chart flag</b> button then shows on that chart for all staff. Choose it to read the flag. The flag is also listed beside an open encounter note, under <b class="ui">Problems</b> on the <b class="ui">Chart</b> tab, so providers see it while charting. Anyone on staff can add a flag. Administrators and subadministrators can clear one; for anyone else, set <b class="ui">Remove chart flags</b> to <b class="ui">Allowed</b> in their <b class="ui">Staff access &amp; permissions</b>. The EHR keeps a record of who added and cleared each flag. Patients can't see flags or communication notes in the portal, but both are part of the record, so keep the wording professional.</p>
+  <p>To flag a chart, open the <b class="ui">&hellip;</b> menu and choose <b class="ui">Add chart flag</b>. An orange <b class="ui">Chart flag</b> button then shows on that chart for all staff. Choose it to read the flag. The flag is also listed beside an open encounter note, under <b class="ui">Problems</b> on the <b class="ui">Chart</b> tab, so providers see it while charting. Anyone on staff can add a flag. Administrators and subadministrators can clear one; for anyone else, set <b class="ui">Remove chart flags</b> to <b class="ui">Allowed</b> in their <b class="ui">staff access settings</b>. The EHR keeps a record of who added and cleared each flag. Patients can't see flags or communication notes in the portal, but both are part of the record, so keep the wording professional.</p>
 </section>
 
 <section id="documents">
@@ -607,7 +607,7 @@ mark{background:#fff1a8;padding:0}
     <li><b>Front desk:</b> schedule, checkout, patients, patient payments, forms, kiosk and reports.</li>
     <li><b>Billing:</b> checkout, patients, claims and billing, patient payments, reports and billing setup.</li>
   </ul>
-  <p>To give someone more, use <b>Staff access &amp; permissions</b> in the <a href="#admin">Administrator console</a>, or the access button on their row in <b class="ui">Clinic &amp; team settings</b>.</p>
+  <p>To give someone more, use the staff button on the clinic's row in the <a href="#admin">Administrator console</a>, or the access button on their row in <b class="ui">Clinic &amp; team settings</b>.</p>
 </section>
 
 <section id="admin">
@@ -616,7 +616,7 @@ mark{background:#fff1a8;padding:0}
   <ul>
     <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), exam rooms, telehealth, AI scribe, outbound fax, patient payments, reminder texts, CSMD tools, State CSMD reporting, login locations, two-step sign-in and clinic access.</li>
     <li><b>New clinic billing:</b> after you create a clinic, edit it and choose <b class="ui">Billing connection setup</b>. The name, address, phone and identifiers you already entered are filled in for you.</li>
-    <li><b>Staff access &amp; permissions:</b> expand the tile, then click a clinic to see its staff and grant extra module or report access. Each area can be <b>Off</b>, <b>View only</b> or <b>Full access</b>. See <a href="#view-only">View-only access</a>.</li>
+    <li><b>Clinic staff:</b> choose the staff button on a clinic's row to see everyone there, add people, and grant extra module or report access. Each area can be <b>Off</b>, <b>View only</b> or <b>Full access</b>. See <a href="#view-only">View-only access</a>.</li>
     <li><b>Records:</b> <b class="ui">Records &amp; migration</b> has exports and backups (<b class="ui">Export records</b>). See <a href="#records">Records &amp; migration</a>.</li>
   </ul>
   <h3 id="security-monitor">Security monitor</h3>
@@ -647,7 +647,7 @@ mark{background:#fff1a8;padding:0}
   <h3 id="view-only">View-only access</h3>
   <p>View only lets a staff member read an area without changing anything in it. Use it, for example, to let front desk staff read encounter notes.</p>
   <ol>
-    <li>In the <b>Administrator console</b>, open <b>Staff access &amp; permissions</b>, open the clinic, find the person and choose <b class="ui">Manage</b>. Click a name to see their access; <b class="ui">More</b> holds report access, password reset, clinic sites and e-prescribing. In <b>Clinic &amp; team settings</b>, use <b class="ui">Edit access</b> on the person's row.</li>
+    <li>In the <b>Administrator console</b>, choose the staff button on the clinic's row, find the person and choose <b class="ui">Manage</b>. Click a name to see their access; <b class="ui">More</b> holds report access, password reset, clinic sites and e-prescribing. In <b>Clinic &amp; team settings</b>, use <b class="ui">Edit access</b> on the person's row.</li>
     <li>Beside each area choose <b>Off</b>, <b>View only</b> or <b>Full access</b>. Areas that come with the person's role say <b>Included with role</b>.</li>
     <li>Enter a reason and save. The person sees the change after they reload the EHR.</li>
   </ol>
