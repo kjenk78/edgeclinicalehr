@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+Object.assign(process.env,{EDGE_STORE:"memory",EDGE_AUTH:"mock"});
+const {store}=await import("../lib/store.mjs"),{saveRecords}=await import("../lib/api.mjs"),{membershipApi,nextMembershipDate,runMembershipDues}=await import("../lib/memberships.mjs");
+const {amountsDue,DEFAULTS}=await import("../lib/patient-payments.mjs");
+const rec=(coll,x)=>({coll:"records",id:coll+"__"+x.id,fields:{coll,rid:x.id,clinic:coll==="clinics"?x.id:x.clinic,patient:coll==="patients"?x.id:x.patient||"",data:JSON.stringify(x)}});
+const clinic={id:"mc1",name:"Fictional Membership Clinic",scheduling:{timezone:"America/Chicago"}};
+const p={id:"mp1",clinic:"mc1",name:"Fictional member",ins:"Self pay"};
+const staff=(id,role,grants=[])=>rec("staff",{id,clinic:"mc1",role,access:{status:"Active",grants}});
+await store.commit([rec("clinics",clinic),rec("clinics",{id:"mc2",name:"Untouched clinic"}),rec("patients",p),rec("patients",{id:"mp2",clinic:"mc2"}),staff("ms","Subadministrator"),staff("md","Front desk"),staff("mn","Nurse"),staff("mg","Nurse",["payments"])]);
+const adm={kind:"admin",uid:"owner",role:"Administrator"},who=(id,role)=>({kind:"staff",uid:id,recordId:id,clinic:"mc1",role}),sub=who("ms","Subadministrator"),desk=who("md","Front desk"),nurse=who("mn","Nurse"),grant=who("mg","Nurse"),patient={kind:"patient",uid:"mp1",recordId:"mp1",clinic:"mc1"};
+const jan=Date.parse("2027-01-31T17:00:00Z"),feb=Date.parse("2027-02-28T17:00:00Z"),mar=Date.parse("2027-03-31T17:00:00Z"),apr=Date.parse("2027-04-30T17:00:00Z");
+const post=(me,action,b={},now=jan)=>membershipApi(me,"POST",action,new URLSearchParams(),{clinic:"mc1",...b},now);
+const get=(me,action="list",clinic="mc1",now=jan)=>membershipApi(me,"GET",action,new URLSearchParams({clinic}),null,now);
+const charges=async()=> (await store.query("records",[["coll","patientCharges"]])).map(r=>JSON.parse(r.data));
+let plan,enrollment,charge;
+test("monthly, quarterly, annual dates remain anchored at month end",()=>{
+ assert.equal(nextMembershipDate("2027-01-31",31,"Monthly"),"2027-02-28");
+ assert.equal(nextMembershipDate("2027-02-28",31,"Monthly"),"2027-03-31");
+ assert.equal(nextMembershipDate("2027-01-31",31,"Quarterly"),"2027-04-30");
+ assert.equal(nextMembershipDate("2028-02-29",29,"Annual"),"2029-02-28");
+});
+test("module off by default; permissions, clinic isolation and explicit auto-post confirmation",async()=>{
+ assert.deepEqual(await get(desk,"status"),{enabled:false,manage:false});
+ assert.deepEqual(await get(desk),{enabled:false,manage:false});
+ await assert.rejects(get(patient),{status:403});await assert.rejects(get(nurse),{status:403});await assert.rejects(get(sub,"list","mc2"),{status:403});
+ await assert.rejects(post(desk,"settings",{enabled:true,autoPost:false}),{status:403});
+ await assert.rejects(post(sub,"settings",{enabled:true,autoPost:true}),{status:400});
+ await assert.rejects(post(sub,"plan",{name:"Test",amount:100,interval:"Monthly"}),{status:403});
+ assert.equal((await post(sub,"settings",{enabled:true,autoPost:false})).enabled,true);
+ assert.equal((await get(adm,"status","mc2")).enabled,false);assert.equal((await get(grant,"status")).enabled,true);
+ assert.deepEqual(await charges(),[]);
+});
+test("plan configuration, authorized enrollment, server pricing snapshot and duplicate prevention",async()=>{
+ await assert.rejects(post(desk,"plan",{name:"Example",amount:1000,interval:"Monthly"}),{status:403});
+ plan=await post(sub,"plan",{name:"Wellness",amount:4900,interval:"Monthly",benefits:"One wellness visit",active:true});
+ await assert.rejects(post(desk,"enroll",{patient:p.id,plan:plan.id,start:"2027-01-31"}),{status:400});
+ await assert.rejects(post(desk,"enroll",{patient:"mp2",plan:plan.id,start:"2027-01-31",confirmed:true}),{status:404});
+ enrollment=await post(desk,"enroll",{patient:p.id,plan:plan.id,start:"2027-01-31",confirmed:true,amount:1});
+ assert.equal(enrollment.amount,4900);assert.equal(enrollment.nextDue,"2027-01-31");
+ await assert.rejects(post(desk,"enroll",{patient:p.id,plan:plan.id,start:"2027-01-31",confirmed:true}),{status:409});
+ await post(sub,"plan",{...plan,amount:9900});assert.equal((await get(desk)).enrollments[0].amount,4900);
+ assert.deepEqual(await charges(),[]);
+});
+test("concurrent due posting creates exactly one patient-ledger charge; no visit or claim",async()=>{
+ const req={id:enrollment.id,amount:4900,due:"2027-01-31",confirmed:true};
+ await assert.rejects(post(desk,"post",{...req,amount:1}),{status:409});
+ const rr=await Promise.allSettled([post(desk,"post",req),post(desk,"post",req)]);
+ assert.equal(rr.filter(x=>x.status==="fulfilled").length,1);
+ const cs=await charges();assert.equal(cs.length,1);charge=cs[0];
+ assert.equal(charge.amount,4900);assert.equal(charge.kind,"Membership dues");assert.equal(charge.appointment,"");assert.equal(charge.claim,"");
+ assert.equal((await get(desk)).enrollments[0].nextDue,"2027-02-28");
+ await assert.rejects(post(desk,"post",req),{status:409});
+ await assert.rejects(saveRecords(adm,{upserts:[{coll:"patientCharges",item:{...charge,amount:1}}],deletes:[]}),{status:403});
+ await assert.rejects(saveRecords(adm,{upserts:[],deletes:[{coll:"patientCharges",id:charge.id}]}),{status:403});
+});
+test("membership balance is optional and never gates clinical visit",async()=>{
+ const d=await amountsDue({clinic,patient:p,settings:{...DEFAULTS,sources:{pastDue:true,balance:true}},now:mar});
+ assert.equal(d.required,0);assert.equal(d.total,4900);assert.equal(d.lines[0].required,false);
+});
+test("pause skips missed dues, resume on next scheduled date, and automatic posting is opt-in",async()=>{
+ await post(sub,"transition",{id:enrollment.id,status:"Paused",reason:"Patient request",confirmed:true},feb);
+ assert.deepEqual(await runMembershipDues(feb),{posted:0,review:0});
+ await post(sub,"transition",{id:enrollment.id,status:"Active",reason:"Patient resumed",confirmed:true},mar);
+ assert.equal((await get(desk,"list","mc1",mar)).enrollments[0].nextDue,"2027-03-31");
+ await post(sub,"settings",{enabled:true,autoPost:true,confirmed:true},mar);
+ assert.equal((await runMembershipDues(mar)).posted,1);assert.equal((await runMembershipDues(mar)).posted,0);
+ assert.equal((await charges()).length,2);
+ await post(sub,"transition",{id:enrollment.id,status:"Cancelled",reason:"Patient cancelled",confirmed:true},apr);
+ assert.equal((await runMembershipDues(apr)).posted,0);
+ assert.equal((await charges()).length,2);
+ await post(sub,"settings",{enabled:false,autoPost:false},apr);
+ assert.equal((await get(desk,"status")).enabled,false);
+ assert.equal((await get(adm,"status","mc2")).enabled,false);
+});
