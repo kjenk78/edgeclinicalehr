@@ -82,7 +82,7 @@ const home = asset("index.html", HTML);
 const assets = new Map([
   ["/", home],
   ["/index.html", home],
-  ["/robots.txt", { body: Buffer.from("User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nAllow: /pricing\nAllow: /pricing.js\nAllow: /style.css\nDisallow: /app\nDisallow: /api/\nDisallow: /sign\nDisallow: /visit\nDisallow: /pay\nDisallow: /book\nDisallow: /activate\nDisallow: /questionnaires\nDisallow: /login/\nDisallow: /help\n\nSitemap: https://edgeclinicalehr.com/sitemap.xml\n"), contentType: "text/plain; charset=utf-8" }],
+  ["/robots.txt", { body: Buffer.from("User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nAllow: /pricing\nAllow: /pricing.js\nAllow: /style.css\nDisallow: /app\nDisallow: /api/\nDisallow: /sign\nDisallow: /visit\nDisallow: /pay\nDisallow: /book\nDisallow: /activate\nDisallow: /questionnaires\nDisallow: /login\nDisallow: /portal\nDisallow: /help\n\nSitemap: https://edgeclinicalehr.com/sitemap.xml\n"), contentType: "text/plain; charset=utf-8" }],
   ["/sitemap.xml", { body: Buffer.from('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>https://edgeclinicalehr.com/</loc></url>\n<url><loc>https://edgeclinicalehr.com/pricing</loc></url>\n<url><loc>https://edgeclinicalehr.com/privacy</loc></url>\n<url><loc>https://edgeclinicalehr.com/terms</loc></url>\n</urlset>\n'), contentType: "application/xml; charset=utf-8" }],
   ["/media/visit-demo-2.mp4", { ...asset("media/visit-demo-2.mp4", "video/mp4"), cache: true, ranges: true }],
   ["/media/visit-demo-poster-3.jpg", { ...asset("media/visit-demo-poster-3.jpg", "image/jpeg"), cache: true }],
@@ -99,6 +99,7 @@ const assets = new Map([
   ["/book", { ...asset("book.html", HTML), private: true }],
   ["/style.css", asset("style.css", "text/css; charset=utf-8")],
   ["/app.js", asset("app.js", JS)],
+  ["/login", asset("login.html", HTML)], ["/login/", asset("login.html", HTML)], ["/portal", asset("portal.html", HTML)], ["/portal/", asset("portal.html", HTML)], ["/login.js", asset("login.js", JS)],
   ["/edge-auth.js", asset("edge-auth.js", JS)],
   ["/edge-rx-defaults.js", asset("edge-rx-defaults.js", JS)],
   ["/edge-rx-defaults.css", asset("edge-rx-defaults.css", "text/css; charset=utf-8")],
@@ -390,12 +391,10 @@ const server = http.createServer(async (request, response) => {
   // The browser-only demo has been retired; old links open the real workspace.
   if (path === "/workspace.html") return send(302, Buffer.from("Moved to /app\n"), undefined, { "Location": "/app" });
   // Direct links that open a sign-in screen (share these with staff and patients).
-  const SIGN_IN_LINKS = { "/clinic-sign-in": "staff", "/patient-sign-in": "patient", "/admin-sign-in": "admin" };
+  const SIGN_IN_LINKS = { "/clinic-sign-in": "/login", "/patient-sign-in": "/portal", "/admin-sign-in": "/login#admin" };
   if (path.replace(/\/+$/, "").toLowerCase() === "/contact") return send(302, Buffer.from("Opening contact form\n"), undefined, { "Location": "/#contact" });
-  const lm = path.match(/^\/login\/([a-z0-9-]{4,80})\/?$/i);
-  if (lm) return send(302, Buffer.from("Opening clinic sign in\n"), undefined, { "Location": "/?clinic=" + lm[1].toLowerCase() + "#staff-login" });
   const screen = SIGN_IN_LINKS[path.replace(/\/+$/, "").toLowerCase()];
-  if (screen) return send(302, Buffer.from("Opening sign in\n"), undefined, { "Location": "/#" + screen + "-login" });
+  if (screen) return send(302, Buffer.from("Opening sign in\n"), undefined, { "Location": screen });
 
   // No EHR sign-in for provider callbacks: authenticate the exact signed form instead.
   if (["/api/sms/signalwire/inbound","/api/sms/signalwire/delivery","/api/fax/signalwire/status"].includes(path)) {
@@ -457,7 +456,7 @@ const server = http.createServer(async (request, response) => {
     return send(405, Buffer.from("Method not allowed\n"), undefined, { "Allow": "GET, HEAD" });
   }
   // Serve only the explicitly-listed files. No arbitrary filesystem access.
-  const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : path.startsWith("/agreement/") && path.length < 120 ? assets.get("/agreement") : (path.startsWith("/book/") || path.startsWith("/register/")) && path.length < 120 ? assets.get("/book") : assets.get(path);
+  const entry = path.startsWith("/sign/") && path.length < 120 ? assets.get("/sign") : path.startsWith("/agreement/") && path.length < 120 ? assets.get("/agreement") : (path.startsWith("/book/") || path.startsWith("/register/")) && path.length < 120 ? assets.get("/book") : /^\/(login|portal)\/[a-z0-9-]{4,80}\/?$/i.test(path) ? assets.get(path.toLowerCase().startsWith("/portal") ? "/portal" : "/login") : assets.get(path);
   if (!entry) return send(404, Buffer.from("Not found\n"));
   // Browsers ask for video in pieces, and iPhones won't play it without them.
   if (entry.ranges) {

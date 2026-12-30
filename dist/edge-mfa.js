@@ -32,7 +32,7 @@ function steps(root,done){
   };
   const show=(r,extra)=>{s=r;extra==="home"?views.home():r.state==="verify"?views.verify():r.state==="setup"?views.choose(!r.method):views.home()};
   const act={
-    signout(){EdgeAuth.signOut();location.replace("/#staff-login")},back(){views.verify()},lost(){views.lost()},home(){views.home()},choose(){views.choose(!s.method)},sms(){views.phone()},
+    signout(){EdgeAuth.signOut();location.replace("/login")},back(){views.verify()},lost(){views.lost()},home(){views.home()},choose(){views.choose(!s.method)},sms(){views.phone()},
     async send(){const r=await call("send",{});note("Code sent to the number ending in "+r.phone.slice(-4)+".",true);const b=root.querySelector('[data-mfa="send"]');if(b)b.textContent="Send a new code";root.querySelector("[name=code]")?.focus()},
     async verify(f){const r=await call("verify",{code:f.elements.code.value});EdgeAuth.setMfa(r.session);done()},
     async phone(f){views.texted(await call("setup-start",{method:"sms",phone:f.elements.phone.value,consent:f.elements.consent.checked}))},

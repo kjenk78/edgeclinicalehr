@@ -48,7 +48,7 @@
   const intro = document.getElementById("intro"), form = document.getElementById("set-form"), msg = document.getElementById("msg");
   const show = (text, error = false) => { msg.textContent = text; msg.className = "msg" + (error ? " error" : ""); };
   const expired = () => { intro.innerHTML = ""; intro.append(reset ? "This reset link has expired or was already used. " : "This setup link has expired or was already used. ");
-    const a = document.createElement("a"); a.href = "/#" + as + "-login"; a.textContent = reset ? "Request a new reset email" : "Go to sign in and use \"Forgot your password?\" to get a new link"; intro.append(a); };
+    const a = document.createElement("a"); a.href = (as === "patient" ? "/portal" : "/login#" + as); a.textContent = reset ? "Request a new reset email" : "Go to sign in and use \"Forgot your password?\" to get a new link"; intro.append(a); };
   if (!code && setupToken) {
     try {
       const r = await fetch("/api/setup-link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: setupToken }) });
@@ -75,7 +75,7 @@
       await EdgeAuth.setPassword(code, a);
       try{await EdgeAuth.signIn(email, a, {mode:as});}catch(e){
         form.hidden=true;show("Password saved. "+e.message,true);
-        const link=document.createElement("a");link.href="/#"+as+"-login";link.textContent="Continue to sign in";intro.textContent="Your password has been saved. ";intro.append(link);return;
+        const link=document.createElement("a");link.href=(as==="patient"?"/portal":"/login#"+as);link.textContent="Continue to sign in";intro.textContent="Your password has been saved. ";intro.append(link);return;
       }
       show((reset ? "Password updated." : "Account activated.") + " Opening your workspace…");
       location.replace("/app");
