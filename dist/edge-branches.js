@@ -119,7 +119,7 @@ async function setRole(sel){const [person,clinic]=sel.dataset.branchRole.split("
   sel.disabled=true;try{await EdgeSync.flushConfirmed();await api({action:"access",person,clinic,role:r});await done(p.name+(r?" is now "+roleName(r)+" at ":" no longer has access to ")+c.name+".")}catch(e){sel.value=was;sel.disabled=false;toast(e.message)}}
 
 // ---- Special billing (organization administrator, Usage & billing) ----
-async function loadPlans(){try{plans=await EdgeAuth.api("/api/billing/plans");planError=""}catch(e){planError=e.message;plans=null}if(page==="billingusage")render()}
+async function loadPlans(){try{if(plans)window.EdgeInvoices?.reload();plans=await EdgeAuth.api("/api/billing/plans");planError=""}catch(e){planError=e.message;plans=null}if(page==="billingusage")render()}
 const monthName=m=>m?new Date(m+"-15T12:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"}):"";
 const addMonths=(m,n)=>{const [y,x]=m.split("-").map(Number),d=new Date(Date.UTC(y,x-1+n,1));return d.toISOString().slice(0,7)};
 const current=id=>{const l=plans.plans.filter(p=>p.clinic===id),p=l.filter(x=>x.starts<=plans.month).at(-1);return {now:p&&p.mode!=="standard"&&(!p.ends||plans.month<=p.ends)?p:null,next:l.filter(x=>x.starts>plans.month).at(-1)}};

@@ -852,7 +852,7 @@ mark{background:#fff1a8;padding:0}
     <li><b>E-prescribing:</b> set how eNavvi prescription updates reach the medication list. See <a href="#rx">Prescriptions &amp; orders</a>.</li>
     <li><b>Imaging and CSMD history:</b> planning only.</li>
   </ul>
-  <div class="warn"><b>Never type a vendor password, API key or secret on this page.</b> The only key entered in the EHR is a clinic's Stripe key, under <a href="#patient-payments">Patient payments</a>.</div>
+  <div class="warn"><b>Never type a vendor password, API key or secret on this page.</b> Keys are entered only in their own setup windows in the EHR, such as <a href="#patient-payments">Patient payments</a>, Clearinghouse and <a href="#clinic-invoices">Clinic invoices</a>.</div>
 </section>
 
 <section id="records">
@@ -882,6 +882,14 @@ mark{background:#fff1a8;padding:0}
   <h3 id="special-billing">Special billing</h3>
   <p>Bill a site at one monthly price, however many clinicians work there, or at its own price per clinician. Choose <b class="ui">Set special billing</b> next to the site, enter the price, and choose whether e-prescribing and AI scribe are included or extra. A price applies to the whole month it starts in and never changes a month that has passed.</p>
   <p>Subadministrators can ask for one site price from the Branches tile. Nothing changes until the organization administrator approves it.</p>
+  <h3 id="clinic-invoices">Clinic invoices</h3>
+  <p>This is how clinics pay for EdgeClinical. It uses APRN Edge's own Stripe account, separate from the keys clinics use for patient payments.</p>
+  <ol>
+    <li><b>Connect Stripe once.</b> Under <b>Clinic invoices</b>, choose <b class="ui">Connect APRN Edge's Stripe</b>, enter the key and choose <b class="ui">Check and save key</b>. A test key sends practice invoices only.</li>
+    <li><b>Send a month's invoice.</b> After the month ends, pick it at the top of the page and choose <b class="ui">Review and send</b> next to a clinic. Check the lines and billing email, then confirm. Nothing is sent or charged until you do.</li>
+    <li><b>Check payment.</b> The page shows whether each invoice is due, paid or past due. <b class="ui">Void</b> cancels an unpaid invoice so you can send a corrected one. Refund a paid invoice in Stripe.</li>
+  </ol>
+  <p><b>For the clinic:</b> a subadministrator with administrator console access opens <b>Manage site</b>, then <b>EdgeClinical subscription</b>, to see and pay invoices. <b class="ui">Save a card on Stripe</b> turns on automatic payment, and it can be turned off there at any time.</p>
 </section>
 
 <section id="trouble">
