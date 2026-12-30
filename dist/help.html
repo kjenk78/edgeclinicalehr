@@ -75,6 +75,7 @@ mark{background:#fff1a8;padding:0}
   <a href="#inbox">Work inbox &amp; tasks</a>
   <a href="#billing">Billing &amp; payments</a>
   <a href="#memberships">Memberships</a>
+  <a href="#time-clock">Employee time clock</a>
   <a href="#reports">Reports</a>
   <a href="#portal">Patient portal</a>
   <div class="h">Setup</div>
@@ -513,11 +514,41 @@ mark{background:#fff1a8;padding:0}
   <div class="tip">Posting dues doesn't charge a card or send a claim. Collect the payment as usual. Included services are a description only, so checkout doesn't discount them. Unpaid dues never block check-in or a video visit.</div>
 </section>
 
+<section id="time-clock">
+  <h2>Employee time clock</h2>
+  <p>Tracks when staff start and stop work, and works out their hours. It is off until a clinic turns it on.</p>
+  <h3>Clock in and out</h3>
+  <ul>
+    <li><b>In the EHR:</b> open <b class="ui">Time clock</b> in the menu and choose <b class="ui">Clock in</b> or <b class="ui">Clock out</b>. Your timecard is on the same page.</li>
+    <li><b>On a shared computer or tablet:</b> open the clinic's time clock link, choose your name and enter your 4-digit time clock PIN. Set the PIN first under <b>Time clock</b>, or ask your manager.</li>
+    <li><b>Breaks:</b> for an unpaid break, clock out and back in, unless your clinic takes breaks off automatically.</li>
+    <li><b>Forgot to clock out?</b> After 16 hours the entry shows <b>Missed clock-out</b> and counts as zero until a manager corrects it. You can still clock in.</li>
+    <li>Five wrong PINs lock the PIN for 15 minutes.</li>
+  </ul>
+  <h3>Set it up</h3>
+  <p>The organization administrator and subadministrators do this, clinic by clinic.</p>
+  <ol>
+    <li>Open <b class="ui">Clinic &amp; team settings</b>, then <b class="ui">Time clock settings</b>, and choose <b class="ui">Turn on</b>.</li>
+    <li>Copy the shared link and open it on the clinic's computer or tablet. You can limit it to your approved login locations, or replace it if it gets out.</li>
+    <li>Set the overtime rules: workweek start, weekly and daily overtime, double time, seventh day, pay rates, rounding and automatic breaks. Changed rules start on the date you choose, so earlier hours stay the same.</li>
+    <li>Choose the pay period, who uses the clock and who is overtime-exempt.</li>
+  </ol>
+  <h3>Photos at clock in (optional)</h3>
+  <p>Take a photo at clock in and out, on the shared clock only or in the EHR too. Managers choose <b class="ui">Photos</b> beside a time entry to check who it was. The EHR doesn't recognize or match faces. Photos are deleted after 30, 60 or 90 days. Tell staff in writing before turning this on.</p>
+  <h3>Manage hours</h3>
+  <ul>
+    <li>Administrators, subadministrators and staff with <b>Employee hours manager</b> access see everyone's hours on the Time clock page.</li>
+    <li><b class="ui">Correct</b> or <b class="ui">Add time</b> needs a reason. The earlier times, who changed them and why are kept. Only the organization administrator can correct their own time.</li>
+    <li><b>Employee time &amp; hours</b>, under Reports, shows regular, overtime and double-time hours for any dates. Export it for payroll.</li>
+  </ul>
+  <div class="tip">The EHR applies the rules you enter. It doesn't check them against wage laws, so confirm them with your payroll provider or attorney.</div>
+</section>
+
 <section id="reports">
   <h2>Reports</h2>
   <ul>
     <li><b>Clinical:</b> productivity, <b class="ui">Unsigned &amp; unlocked notes</b> (every note still to be signed, oldest first), supervisory review, diagnoses and procedures, and orders.</li>
-    <li><b>Practice:</b> overview, scheduling, patient wait time, workload, communications, inventory and dispensing, counts, and audit activity.</li>
+    <li><b>Practice:</b> overview, scheduling, patient wait time, employee time and hours, workload, communications, inventory and dispensing, counts, and audit activity.</li>
     <li><b>Billing &amp; financial:</b> revenue cycle, patient collections and inventory expenses.</li>
   </ul>
   <p>Choose a report, then a <b class="ui">Time frame</b>: today, week, month, quarter, year, all dates or custom dates. Use <b class="ui">Export report CSV</b> or <b class="ui">Print / PDF report</b> to keep a copy.</p>
@@ -619,7 +650,7 @@ mark{background:#fff1a8;padding:0}
     <li><b>Sections:</b> the activity log, team, text messaging, links and schedules open and close with their arrows.</li>
     <li><b>Clinic agreements:</b> shows the signed agreements for the clinic. See <a href="#agreements">Clinic agreements</a>.</li>
     <li><b>Links for your website:</b> under <b class="ui">Links</b>, copy the booking, registration, staff sign-in and patient portal links. <b class="ui">Website buttons</b> gives you ready-made buttons to paste into your clinic's website. The sign-in pages open in a new tab; they can't be shown inside another website.</li>
-    <li><b>Optional features:</b> <a href="#memberships">Memberships</a>, <a href="#shared-charts">Shared branch charts</a> and <a href="#scanners">Scanners</a> are set up here.</li>
+    <li><b>Optional features:</b> <a href="#time-clock">Employee time clock</a>, <a href="#memberships">Memberships</a>, <a href="#shared-charts">Shared branch charts</a> and <a href="#scanners">Scanners</a> are set up here.</li>
   </ul>
 </section>
 

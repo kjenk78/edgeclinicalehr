@@ -57,3 +57,14 @@ test("clinic rules: overtime, exempt staff, and new rules only from their date",
  await post(sub,"settings",{exempt:[],rules:{weeklyOt:40},rulesFrom:week});const r=(await get(sub,"report",{from:addDays(week,5),to:addDays(week,6)})).clinics[0].rows.find(r=>r.staff==="nina2");assert.deepEqual([r.regular/60,r.overtime/60],[0,10]);
  await post(sub,"settings",{off:["nina2"]});assert.ok(!(await pub({action:"open"})).people.some(p=>p.id==="nina2"));
 });
+test("clock-in photos: off by default, required when chosen, only managers see them, deleted on time",async()=>{
+ const {timeClockTidy}=await import("../lib/time-clock.mjs"),jpg="data:image/jpeg;base64,"+Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xe0]),Buffer.alloc(900,7)]).toString("base64");
+ await post(sub,"resetpin",{staff:"hr",pin:"8642"});assert.equal((await pub({action:"open"})).photo,false);await pub({action:"in",staff:"hr",pin:"8642",photo:jpg});assert.equal((await store.query("timePhotos")).length,0,"nothing kept while it's off");
+ await no(403,post(hr,"settings",{photo:"all"}));await no(400,post(sub,"settings",{photo:"faces"}));await post(sub,"settings",{photo:"shared",photoRequired:true,photoDays:30});
+ for(const photo of [undefined,"data:image/png;base64,AAAA","data:image/jpeg;base64,"+Buffer.alloc(900,1).toString("base64"),"data:image/jpeg;base64,"+"A".repeat(130000)])await no(400,pub({action:"out",staff:"hr",pin:"8642",photo}));
+ await pub({action:"out",staff:"hr",pin:"8642",photo:jpg});const rows=await store.query("timePhotos");assert.equal(rows.length,1);
+ await post(hr,"punch",{dir:"in"});await post(hr,"punch",{dir:"out"}); // the EHR isn't covered by "shared"
+ const s=(await get(sub,"report",all)).clinics[0].shifts.find(x=>x.photoOut);assert.equal(s.photoOut,rows[0]._id);assert.equal((await get(sub,"photo",{id:s.photoOut})).photo,jpg);await no(403,get(nina,"photo",{id:s.photoOut}));await no(404,get(sub,"photo",{id:"nope"}));
+ await post(sub,"settings",{photoRequired:false});await pub({action:"in",staff:"hr",pin:"8642"});assert.ok((await get(sub,"report",all)).clinics[0].shifts.some(x=>x.photoIn==="none"));
+ await timeClockTidy(Date.now()+20*864e5);assert.equal((await store.query("timePhotos")).length,1);await timeClockTidy(Date.now()+32*864e5);assert.equal((await store.query("timePhotos")).length,0);
+});
