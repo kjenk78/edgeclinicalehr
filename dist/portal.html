@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e3a5b"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%230E3A5B%22/%3E%3Cpolyline%20points%3D%225%2C18%2010.5%2C18%2013%2C13%2016.5%2C24%2020%2C8%2022.5%2C18%2027%2C18%22%20fill%3D%22none%22%20stroke%3D%22%235FB7E6%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%225%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
+<meta name="robots" content="noindex">
+<title>Patient portal | EdgeClinical EHR</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+body{margin:0;background:#eef3f6}
+.signin{min-height:100vh;display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,7fr)}
+.signin-side{background:#0e3a5b;color:#e4eff6;padding:44px 48px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.signin-brand{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;font-size:22px}
+.signin-brand .brand-symbol{flex:none}.signin-brand .ec-word,.signin-brand .ec-word *{color:#fff}
+.signin-side h2{font-size:clamp(30px,3.4vw,44px);line-height:1.12;margin:0 0 14px;color:#fff;letter-spacing:-.02em}
+.signin-side p{margin:0;font-size:17px;line-height:1.6;max-width:36ch;color:#c9dce8}
+.signin-side .signin-safe{font-size:14px;color:#a9c4d5}
+.signin-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px}
+.signin-card{width:100%;max-width:460px;background:#fff;border:1px solid #d5e1e8;border-radius:16px;padding:30px 34px 28px}
+.signin-form h1{font-size:28px;line-height:1.2;margin:0 0 6px;color:#0e3a5b;letter-spacing:-.01em}.signin-sub{margin:0 0 20px;color:#5f7380;font-size:16px}
+.signin-form label{display:block;font-weight:650;font-size:15px;color:#324d5d;margin:0 0 6px}
+.signin-form input[type=email],.signin-form input[type=password]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 13px;min-height:48px;border:1px solid #b9cad4;border-radius:9px;margin:0 0 18px;color:#0e3a5b;background:#fff}
+.signin-form input:focus-visible,.signin a:focus-visible,.signin button:focus-visible{outline:3px solid #5fb7e6;outline-offset:2px}
+.signin-form .button{width:100%;margin-top:4px}
+.signin-status{margin:14px 0 0;color:#8f3b1f;font-size:15px;text-align:center}.signin-status.info{color:#1c394e}
+.signin-reset{margin-top:18px;text-align:center;font-size:15px}.signin-reset button,.signin-more a{background:none;border:0;padding:6px;font:inherit;color:#085e8f;text-decoration:underline;cursor:pointer}.signin-reset p{margin:8px 0 0;color:#3f5f71}
+.signin-more{margin:20px 0 0;font-size:14px;color:#5f7380;text-align:center}
+@media(max-width:820px){.signin{grid-template-columns:1fr;grid-template-rows:auto 1fr}.signin-side{padding:18px 20px}.signin-side>div,.signin-side .signin-safe{display:none}.signin-main{justify-content:flex-start;padding:22px 16px 36px}.signin-card{padding:22px 20px}}
+/* The patient page is lighter, so it isn't mistaken for the staff one. */
+.signin-side{background:#dcecf5;color:#1c394e}.signin-side h2{color:#0e3a5b}.signin-side p,.signin-side .signin-safe{color:#34556a}.signin-brand,.signin-brand .ec-word,.signin-brand .ec-word *{color:#0e3a5b}
+.signin-first{max-width:460px;font-size:15px;color:#34556a}
+@media(max-width:820px){.signin-side .signin-safe{display:block;font-size:13px}.signin-side{gap:12px}}
+</style>
+<script src="/edge-auth.js"></script><script src="/login.js" defer></script>
+</head>
+<body>
+<div class="signin">
+<aside class="signin-side">
+<a href="/" class="signin-brand" aria-label="EdgeClinical EHR home"><span class="brand-symbol"><svg viewBox="0 0 32 32" aria-hidden="true" class="ec-mark"><polyline points="5,18 10.5,18 13,13 16.5,24 20,8 22.5,18 27,18"/><circle cx="5" cy="18" r="2.7"/><circle cx="27" cy="18" r="2.7"/></svg></span><span class="ec-word"><span><b>Edge</b>Clinical <i>EHR</i></span><small>Health records · Practice management</small></span></a>
+<div><h2 id="signin-place">Your care, in one place.</h2><p id="signin-line">Appointments, forms, results and messages with your clinic.</p></div>
+<p class="signin-safe">For a medical emergency, call 911. Portal messages aren’t watched around the clock.</p>
+</aside>
+<main class="signin-main" id="main">
+<div class="signin-card">
+<section class="signin-form" data-mode="patient" hidden aria-labelledby="patient-login-title">
+<h1 id="patient-login-title">Patient portal</h1><p class="signin-sub">See your appointments, forms, results and messages.</p>
+<form id="patient-login-form" novalidate>
+<label for="patient-email">Email address</label><input id="patient-email" type="email" name="email" autocomplete="username" required>
+<label for="patient-password">Password</label><input id="patient-password" type="password" name="password" autocomplete="current-password" required>
+<button type="submit" class="button primary large full" id="patient-login">Sign in to my portal</button>
+<p class="signin-status" id="patient-account-status" role="status" hidden></p>
+</form>
+<div class="signin-reset"><button type="button" data-reset="patient" aria-expanded="false" aria-controls="patient-reset-help">Forgot your password?</button><p id="patient-reset-help" role="status" hidden></p></div>
+</section>
+</div>
+<p class="signin-more signin-first"><b>First time here?</b> Use the activation email from your clinic to set your password. If you can’t find it, contact your clinic.</p>
+<p class="signin-more">Work at the clinic? <a href="/login" data-other>Staff sign in</a> · <a href="/privacy">Privacy</a></p>
+</main>
+</div>
+</body>
+</html>

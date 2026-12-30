@@ -1,100 +1,7 @@
 "use strict";
-const loginDialogs = {
-  staff: document.getElementById("staff-login-dialog"),
-  patient: document.getElementById("patient-login-dialog"),
-  admin: document.getElementById("admin-login-dialog")
-};
-let opener = null;
-function showLoginStatus(mode, message) {
-  const status = document.getElementById(mode + "-account-status");
-  status.textContent = message;
-  status.hidden = !message;
-}
-function resetLogin(mode) {
-  const form = document.getElementById(mode + "-login-form");
-  if (form) form.reset();
-  showLoginStatus(mode, "");
-}
-// Sign in to a real account. The server checks every request against the account's clinic and role.
-async function signIn(mode) {
-  const email = document.getElementById(mode + "-email").value.trim().toLowerCase();
-  const password = document.getElementById(mode + "-password").value;
-  if (!email || !password) return showLoginStatus(mode, "Enter your email and password.");
-  const button = document.getElementById(mode + "-login");
-  button.disabled = true;
-  showLoginStatus(mode, "Signing in…");
-  try {
-    await EdgeAuth.signIn(email, password, {mode,enrollMfa:document.getElementById(mode+"-enroll-mfa")?.checked===true});
-    location.href = "/app";
-  } catch (err) {
-    showLoginStatus(mode, err.message);
-  } finally {
-    button.disabled = false;
-  }
-}
-// Show voluntary authenticator enrollment only when explicitly enabled for
-// workforce rollout. Requirement enforcement remains server-side.
-EdgeAuth.config().then(c=>{
-  if(!c.workforceMfaEnrollment||c.workforceMfaRequired||c.mock)return;
-  for(const mode of ["staff","admin"]){
-    const form=document.getElementById(mode+"-login-form");if(!form)return;
-    const label=document.createElement("label");label.style.cssText="display:flex;gap:8px;align-items:center;font-size:13px";
-    const check=document.createElement("input");check.type="checkbox";check.id=mode+"-enroll-mfa";label.append(check,document.createTextNode("Set up an authenticator app for two-step sign-in"));
-    const btn=document.getElementById(mode+"-login");if(btn?.parentElement===form)form.insertBefore(label,btn);else form.append(label);
-  }
-}).catch(()=>{});
-for (const mode of ["staff","patient","admin"]) {
-  document.getElementById(mode + "-login-form").addEventListener("submit", event => {
-    event.preventDefault();
-    signIn(mode);
-  });
-}
-
-function openLogin(mode, trigger = null) {
-  if (trigger) opener = trigger;
-  const next = loginDialogs[mode];
-  if (!next) return;
-  resetLogin(mode);
-  Object.values(loginDialogs).forEach(dialog => {
-    if (dialog !== next && dialog.open) dialog.close();
-  });
-  const helpButton = next.querySelector("[data-reset-help]");
-  document.getElementById(helpButton.getAttribute("aria-controls")).hidden = true;
-  helpButton.setAttribute("aria-expanded", "false");
-  if (!next.open) next.showModal();
-  next.querySelector("[data-close-login]").focus();
-}
-document.querySelectorAll("[data-access]").forEach(btn => btn.addEventListener("click", () => openLogin(btn.dataset.access, btn)));
-Object.values(loginDialogs).forEach(dialog => {
-  dialog.querySelectorAll("[data-switch-login]").forEach(btn => btn.addEventListener("click", event => openLogin(event.currentTarget.dataset.switchLogin)));
-  dialog.querySelector("[data-close-login]").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", event => {
-    if (event.target === dialog) {
-      const rect = dialog.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
-    }
-  });
-  dialog.addEventListener("close", () => {
-    if (!Object.values(loginDialogs).some(item => item.open) && opener) {
-      opener.focus();
-      opener = null;
-    }
-  });
-  const helpButton = dialog.querySelector("[data-reset-help]");
-  helpButton.addEventListener("click", async () => {
-    const help = document.getElementById(helpButton.getAttribute("aria-controls"));
-    const mode = help.id.replace("-reset-help", "");
-    const email = document.getElementById(mode + "-email").value.trim().toLowerCase();
-    help.hidden = false;
-    helpButton.setAttribute("aria-expanded", "true");
-    if (!email) { help.textContent = 'Enter your email above, then select "Forgot your password?" again.'; return; }
-    help.textContent = "Sending…";
-    try {
-      await EdgeAuth.sendPasswordEmail(email, mode);
-      help.textContent = "If an account exists for " + email + ", we've emailed a link to reset the password.";
-    } catch (err) { help.textContent = err.message; }
-  });
-});
+// Older links and bookmarks opened the sign-in popup here. Sign-in has its own page now.
+{ const old = { "#admin-login": ["/login", "#admin"], "#staff-login": ["/login", ""], "#patient-login": ["/portal", ""] }[location.hash], slug = new URLSearchParams(location.search).get("clinic");
+  if (old) location.replace(old[0] + (slug && /^[a-z0-9-]{4,80}$/.test(slug) ? "/" + slug : "") + old[1]); }
 const tabs = [...document.querySelectorAll("[role=tab]")];
 function selectTab(tab, focus = false) {
   tabs.forEach(btn => {
@@ -126,29 +33,6 @@ menu.addEventListener("click",()=>{
   else {menu.setAttribute("aria-expanded","true");menu.setAttribute("aria-label","Close navigation");nav.classList.add("open");}
 });
 nav.querySelectorAll("a,button").forEach(a=>a.addEventListener("click",closeMenu));
-
-// Clinic-specific staff sign-in link (/login/<code>): name the clinic on the sign-in screen.
-(() => {
-  const slug = new URLSearchParams(location.search).get("clinic");
-  if (!slug || !/^[a-z0-9-]{4,80}$/.test(slug)) return;
-  try { sessionStorage.setItem("edge.clinicSlug", slug); } catch {}
-  fetch("/api/public-login/info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug }) })
-    .then(r => r.ok ? r.json() : null).then(info => {
-      if (!info) return;
-      const t = document.getElementById("staff-login-title"), sub = t && t.nextElementSibling;
-      if (t) t.textContent = info.name + " sign in";
-      if (sub) sub.textContent = "Sign in to the " + info.name + " workspace.";
-      document.title = info.name + " · Staff sign in";
-    }).catch(() => {});
-})();
-const loginHash = {"#admin-login":"admin","#staff-login":"staff","#patient-login":"patient"};
-if (loginHash[location.hash]) openLogin(loginHash[location.hash]);
-try {
-  if (sessionStorage.getItem("edge-idle-signout") && loginHash[location.hash]) {
-    sessionStorage.removeItem("edge-idle-signout");
-    showLoginStatus(loginHash[location.hash], "You were signed out after 15 minutes without activity. Your work was saved.");
-  }
-} catch {}
 
 // Contact us form (footer).
 (() => {

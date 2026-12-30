@@ -1,6 +1,8 @@
 "use strict";
 // Boots the workspace with real records from the server, and saves changes
 // back record by record. Nothing real is written to localStorage.
+// Where this kind of login signs in again.
+const signInPage = () => ({ patient: "/portal", admin: "/login#admin" })[window.EDGE_REAL?.me?.kind] || "/login";
 window.EdgeSync = (() => {
   let baseline = null, timer = null, saving = null, pending = false, failed = false;
   const collections = db => Object.keys(db).filter(k => Array.isArray(db[k]));
@@ -62,7 +64,7 @@ window.EdgeSync = (() => {
         setTimeout(() => { if (!saving && !failed) status(""); }, 2500);
       } catch (e) {
         failed = true;
-        if (e.status === 401) { location.replace("/#staff-login"); return; }
+        if (e.status === 401) { location.replace("/login"); return; }
         status("Changes not saved: " + e.message + " Reload the page to see the saved version.", "error");
       }
     })();
@@ -164,9 +166,9 @@ window.EdgeSync = (() => {
 (async () => {
   const fail = msg => {
     document.body.innerHTML = '<main style="max-width:520px;margin:15vh auto;font:16px/1.5 system-ui,sans-serif;padding:0 20px;color:#193241"><h1 style="font-size:24px">EdgeClinical EHR</h1><p>' +
-      msg.replace(/[<&]/g, c => ({ "<": "&lt;", "&": "&amp;" })[c]) + '</p><p><a href="/#staff-login">Back to sign in</a></p></main>';
+      msg.replace(/[<&]/g, c => ({ "<": "&lt;", "&": "&amp;" })[c]) + '</p><p><a href="/login">Back to sign in</a></p></main>';
   };
-  if (!EdgeAuth.isSignedIn()) { location.replace("/#staff-login"); return; }
+  if (!EdgeAuth.isSignedIn()) { location.replace("/login"); return; }
   try {
     // Two-step sign-in, when it applies, comes before any record is loaded.
     let opened;
@@ -176,7 +178,7 @@ window.EdgeSync = (() => {
   } catch (e) {
     // A clinic chosen earlier is no longer available to this login: fall back to the home clinic.
     if (e.status === 403 && !e.mfa && sessionStorage.getItem("edge-clinic")) { sessionStorage.removeItem("edge-clinic"); location.reload(); return; }
-    if (e.status === 401) { EdgeAuth.signOut(); location.replace("/#staff-login"); return; }
+    if (e.status === 401) { EdgeAuth.signOut(); location.replace("/login"); return; }
     return fail(e.message || "Unable to open your workspace.");
   }
   const main = document.getElementById("edge-main");
@@ -201,7 +203,7 @@ window.EdgeSync = (() => {
       accessStopped=true;
       const cover=document.createElement("div");cover.style.cssText="position:fixed;inset:0;z-index:100002;background:#f4f8fa;display:grid;place-items:center;color:#17364a;font:16px system-ui";
       cover.textContent=reauth?"Your access has ended. Sign in again.":"Your permissions have changed. Refreshing the workspace…";document.body.append(cover);
-      if(reauth){const mode=window.EDGE_REAL.me.kind==="patient"?"patient":window.EDGE_REAL.me.kind==="admin"?"admin":"staff";EdgeAuth.signOut();location.replace("/#"+mode+"-login");}
+      if(reauth){EdgeAuth.signOut();location.replace(signInPage());}
       else location.reload();
     };
     try{const s=await EdgeAuth.api("/api/session-status");if(s.accessRevision!==window.EDGE_REAL.me.accessRevision)stop(false);}
@@ -256,7 +258,7 @@ window.EdgeSync = (() => {
     try { await Promise.race([EdgeSync.flush(), new Promise(r => setTimeout(r, 8000))]); } catch {}
     try { sessionStorage.setItem("edge-idle-signout", "1"); } catch {}
     EdgeAuth.signOut();
-    location.replace("/#" + (window.EDGE_REAL?.me?.kind === "admin" ? "admin" : "staff") + "-login");
+    location.replace(signInPage());
   }
   setInterval(() => {
     if (ending || kiosk()) { if (kiosk()) touch(); return; }
