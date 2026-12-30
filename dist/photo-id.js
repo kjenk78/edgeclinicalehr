@@ -58,14 +58,22 @@
     }).then(function (w) { return w.recognize(dataUrl); }).then(function (r) { return findExpiry(r.data.text); });
   }
   var todayIso = function () { var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-  // opts: { clinic, intro, upload(dataUrl, expires) -> Promise, done(uploaded:boolean) }
+  // Why the clinic is asking: a telehealth visit, a new patient, or every ID on file has expired.
+  var WHAT = "a government-issued photo ID (driver\u2019s license, state ID or passport)";
+  function intro(reason) {
+    return reason === "expired" ? "The photo ID we have on file has expired. Please upload a photo of your current government-issued photo ID (driver\u2019s license, state ID or passport)." :
+      reason === "required" ? "To finish booking, add a photo of " + WHAT + ". Your visit isn\u2019t booked yet." :
+      reason === "new" ? "Because you\u2019re a new patient, please add a photo of " + WHAT + " so we can confirm who you are." : "";
+  }
+  // opts: { clinic, intro, sendText, skipText, upload(dataUrl, expires) -> Promise, done(uploaded:boolean) }
   function render(el, opts) {
+    var sendText = opts.sendText || "Upload ID photo", skipText = opts.skipText || "I\u2019ll bring it to my visit";
     el.innerHTML = '<section class="card"><p class="muted">' + esc(opts.clinic || "") + '</p><h1>Photo of your ID</h1><p>' + esc(opts.intro || "Your visit is by telehealth, so we need a photo of a government-issued photo ID (driver\u2019s license, state ID or passport) to confirm who you are.") + '</p>' +
       '<ul class="muted" style="margin:10px 0 0 18px;padding:0"><li>Lay the ID flat in good light.</li><li>Make sure your name, photo and date of birth are readable.</li></ul>' +
       '<label for="pidFile" style="margin-top:14px">Take or choose a photo</label><input id="pidFile" type="file" accept="image/*" capture="environment">' +
       '<img id="pidPrev" alt="Preview of your ID photo" hidden style="max-width:100%;margin-top:12px;border-radius:10px;border:1px solid #d8dee6">' +
       '<div id="pidExpWrap" hidden><label for="pidExp" style="margin-top:12px">Expiration date on your ID</label><input id="pidExp" type="date"><p class="muted" id="pidExpNote" style="margin-top:6px"></p></div>' +
-      '<div class="row"><button type="button" id="pidBtn" disabled>Upload ID photo</button><button type="button" class="secondary" id="pidSkip">I\u2019ll bring it to my visit</button></div><p class="err" id="pidErr" role="alert" hidden></p></section>';
+      '<div class="row"><button type="button" id="pidBtn" disabled>' + esc(sendText) + '</button><button type="button" class="secondary" id="pidSkip">' + esc(skipText) + '</button></div><p class="err" id="pidErr" role="alert" hidden></p></section>';
     var q = function (id) { return el.querySelector("#" + id); }, data = "";
     var fail = function (m) { var e = q("pidErr"); e.textContent = m; e.hidden = false; };
     var note = function (t) { q("pidExpNote").textContent = t; };
@@ -87,10 +95,10 @@
       if (!exp) return fail("Enter the expiration date shown on your ID.");
       if (exp < todayIso()) return fail("This ID has expired. Please use a current, unexpired photo ID.");
       q("pidBtn").disabled = true; q("pidBtn").textContent = "Uploading\u2026";
-      opts.upload(data, exp).then(function () { opts.done(true); }).catch(function (x) { fail(x.message); q("pidBtn").disabled = false; q("pidBtn").textContent = "Upload ID photo"; });
+      opts.upload(data, exp).then(function () { opts.done(true); }).catch(function (x) { fail(x.message); q("pidBtn").disabled = false; q("pidBtn").textContent = sendText; });
     };
     q("pidSkip").onclick = function () { opts.done(false); };
   }
-  var api = { render: render, shrink: shrink, findExpiry: findExpiry, readExpiry: readExpiry };
+  var api = { render: render, intro: intro, shrink: shrink, findExpiry: findExpiry, readExpiry: readExpiry };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.PhotoID = api;
 })(typeof self !== "undefined" ? self : this);
