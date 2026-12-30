@@ -60,6 +60,7 @@ jobs:
       - run: node tests/login-pages-browser.cjs
       - run: node tests/appointment-delete-browser.cjs
       - run: node tests/chart-appointment-dates-browser.cjs
+      - run: node tests/clearinghouse-keys-browser.cjs
   clearinghouse-workspace-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
