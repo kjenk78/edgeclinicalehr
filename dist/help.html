@@ -29,6 +29,7 @@ p{margin:6px 0}
 ol,ul{margin:6px 0 10px;padding-left:22px}
 li{margin:3px 0}
 b.ui{background:#eef2f6;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-weight:600;white-space:nowrap}
+.label-table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}.label-table th,.label-table td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}.label-table th{background:var(--bg)}.label-table td:nth-child(2){white-space:nowrap}.label-scroll{overflow-x:auto}
 .tip,.warn{border-radius:9px;padding:10px 14px;margin:10px 0;font-size:14px}
 .tip{background:var(--tip);border-left:4px solid var(--sky)}
 .warn{background:var(--warn);border-left:4px solid #e0a23a}
@@ -392,7 +393,7 @@ mark{background:#fff1a8;padding:0}
   <h3>Dispense in the office</h3>
   <ol>
     <li>From the note or checkout, choose <b class="ui">Dispense from stock</b> (or <b class="ui">Dispense for visit</b>).</li>
-    <li>Pick the item and lot, confirm quantity and days' supply, and choose <b class="ui">Dispense now</b>. If the visit has no appointment, choose the <b class="ui">Prescribing clinician</b> from the list. Print the bottle label with <b class="ui">Print label</b>. For DYMO 30334 rolls (2¼ × 1¼ in), set the Windows printer’s Advanced Paper Size to 30334 Multipurpose (not Zip Disk); select the same paper size in the browser, no margins and 100% scale. Start with Standard wide page. If printing sideways, choose <b class="ui">DYMO rotation</b> and test one label. The patient label highlights the full dosing instructions in the middle, with identifying details above and clinic/prescriber and prescription details below. A recognized prescriber credential may be shortened for space. All text, including the safety and applicable controlled-substance transfer warning, must fit on one label. If the small label cannot fit, use a larger label; do not dispense using a clipped label.</li>
+    <li>Pick the item and lot, confirm quantity and days' supply, and choose <b class="ui">Dispense now</b>. If the visit has no appointment, choose the <b class="ui">Prescribing clinician</b> from the list. Print the bottle label with <b class="ui">Print label</b>. See <a href="#label-sizes">Label sizes</a> for every size you can use. For DYMO 30334 rolls (2¼ × 1¼ in), set the Windows printer’s Advanced Paper Size to 30334 Multipurpose (not Zip Disk); select the same paper size in the browser, no margins and 100% scale. Start with Standard wide page. If printing sideways, choose <b class="ui">DYMO rotation</b> and test one label. The patient label highlights the full dosing instructions in the middle, with identifying details above and clinic/prescriber and prescription details below. A recognized prescriber credential may be shortened for space. All text, including the safety and applicable controlled-substance transfer warning, must fit on one label. If the small label cannot fit, use a larger label; do not dispense using a clipped label.</li>
   </ol>
   <p>Controlled-substance dispenses need prescriber attestation. Organization administrators who are also the clinician can sign with their signing PIN after turning on <b class="ui">This clinician is me</b> in their own <b class="ui">Credentials</b>. If staff dispense, the prescriber gets a Work inbox item to attest in the note.</p>
   <h3>Onsite dispense queue</h3>
@@ -401,6 +402,25 @@ mark{background:#fff1a8;padding:0}
     <li><b class="ui">Dispense</b> supplies the medication. If the prescriber hasn't signed yet, enter a reason. The prescriber gets a Work inbox item, and signing the visit note attests it.</li>
     <li><b class="ui">Print label</b> prints the patient label. <b class="ui">Hand to patient</b> records that the patient received it.</li>
   </ul>
+  <h3 id="label-sizes">Label sizes</h3>
+  <p>The EHR prints two different labels. A vial you dispense from bulk needs both: the stock label when you count it, and the patient label when you dispense it.</p>
+  <div class="label-scroll"><table class="label-table">
+    <thead><tr><th>Label</th><th>Size</th><th>Labels to load</th><th>Printer</th></tr></thead>
+    <tbody>
+      <tr><td><b>Stock label</b> for bulk counting (<b>Prepare vials</b>) and compounded items</td><td>2 &times; 1 in</td><td>Letter sheets, 40 labels: 4 across, 10 down, &frac14; in side margins, &frac12; in top margin, no gaps. OnlineLabels OL5125 has this layout.</td><td>Regular sheet printer</td></tr>
+      <tr><td><b>Patient label</b>, standard choice</td><td>2&frac14; &times; 1&frac14; in</td><td>DYMO 30334 roll</td><td>DYMO LabelWriter</td></tr>
+      <tr><td><b>Patient label</b>, medium</td><td>3 &times; 2 in</td><td>3 &times; 2 in thermal labels</td><td>Thermal label printer</td></tr>
+      <tr><td><b>Patient label</b>, large</td><td>4 &times; 2 in</td><td>4 &times; 2 in thermal labels</td><td>Thermal label printer</td></tr>
+      <tr><td><b>Patient label</b>, letter sheet</td><td>4 &times; 2 in</td><td>Avery 5163, 10 labels per sheet</td><td>Regular sheet printer</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Always:</b> print at 100% scale (not &ldquo;Fit to page&rdquo;), with margins set to None. Print one test and check that every line is readable.</li>
+    <li><b>Stock labels:</b> print 1 to 400 at a time. For a sheet you have already started, enter the next unused label under <b class="ui">Start at label</b>. Use <b class="ui">Printer alignment</b> to move the print up to &frac14; inch; that computer remembers it.</li>
+    <li><b>Patient labels:</b> print 1 to 10 copies. Choose the size under <b class="ui">Label size</b>; it opens on DYMO 30334 each time. Letter sheets always start at the first label, so use a full sheet.</li>
+    <li><b>If the text doesn&rsquo;t fit:</b> the EHR won&rsquo;t print a cut-off patient label. Choose a larger size and print again.</li>
+  </ul>
+  <div class="warn">The stock label is not a patient label. It has no patient name or directions, so never hand over a vial with only the stock label on it.</div>
   <h3>Void a dispense</h3>
   <p>Use <b class="ui">Void</b> when a dispense was entered by mistake or never given to the patient. Clinicians and the organization administrator can do this. Enter a reason. Tick the box to return it to inventory only if it never left the clinic and is unopened. The record stays, marked voided, and its charge is voided. If the patient already paid, it is flagged for a refund.</p>
   <h3>Inventory</h3>
@@ -409,7 +429,7 @@ mark{background:#fff1a8;padding:0}
     <li><b class="ui">Start inventory count</b> for periodic counts, and choose opening of business, close of business or spot check; <b class="ui">Print count sheet</b> for paper counts.</li>
     <li><b class="ui">Adjust</b> corrects quantities with a reason; every change is logged.</li>
     <li><b class="ui">Add stock item</b> fills itself in two ways: enter the package NDC, or type the medication name and choose the matching package from the list. Add the strength or manufacturer (for example "phentermine 37.5") to shorten the list. Choose the stock unit yourself, and check every field against the label. Compounded products aren't in the FDA list, so enter those yourself.</li>
-    <li><b class="ui">Prepare vials</b> (Bulk supply) offers a label for each vial you filled. Labels print on letter sheets of 40 labels, 2 &times; 1 inch, with the clinic, medication, strength, quantity, lot, expiration, manufacturer, NDC, controlled-substance symbol and a barcode. Print an alignment test on plain paper first, at 100% scale. To print again, open the item and choose <b class="ui">Vial labels</b>. These are stock labels: the patient label is still required when you dispense.</li>
+    <li><b class="ui">Prepare vials</b> (Bulk supply) offers a label for each vial you filled. Labels print on letter sheets of 40 labels, 2 &times; 1 inch, with the clinic, medication, strength, quantity, lot, expiration, manufacturer, NDC, controlled-substance symbol and a barcode. Print an alignment test on plain paper first, at 100% scale. To print again, open the item and choose <b class="ui">Vial labels</b>. These are stock labels: the patient label is still required when you dispense. See <a href="#label-sizes">Label sizes</a>.</li>
     <li><b>Compounded items:</b> receiving a compounded lot offers a label for each syringe, vial or container, on the same label sheets. It shows the compounding pharmacy, the use-by date, &ldquo;Compounded drug&rdquo; and, if you choose, storage. To print again, use <b class="ui">Print labels</b> next to the item. Labels aren&rsquo;t printed for expired or quarantined lots, or for more than you have on hand.</li>
     <li>When dispensing, staff can scan the vial's barcode with a USB or Bluetooth scanner. The form opens ready to scan; if you have clicked elsewhere, click <b class="ui">Scan the vial</b> first. A vial with the wrong medication, strength, count or lot shows in red and stops the form until the right vial is scanned or the scan is cleared. Scanning is optional.</li>
     <li>To delete an item from the stock catalog (organization administrator only), open the item and choose <b class="ui">Delete item</b>. Items with no stock are hidden until you choose <b class="ui">Show</b> under the list. Any stock on hand must be adjusted to zero first. An item that never had stock is erased. An item with past lots or dispensing comes off the catalog, but its records stay for reports, and <b class="ui">View or restore</b> brings it back.</li>
@@ -648,6 +668,7 @@ mark{background:#fff1a8;padding:0}
     <li><b>Credentials:</b> <b class="ui">More → Credentials</b> on a team member's row opens their NPI, licenses, DEA and other registrations. See <a href="#credentialing">Provider credentialing</a>.</li>
     <li><b>Signing PINs:</b> <b class="ui">More → Signing PIN</b> on a clinician's row resets or assigns a PIN.</li>
     <li><b>Sections:</b> the activity log, team, text messaging, links and schedules open and close with their arrows.</li>
+    <li><b>Color theme:</b> administrators and subadministrators can choose how the EHR looks for everyone at the clinic. Choose a theme to preview it, then <b class="ui">Use for this clinic</b>. Other staff see it the next time they open or refresh the EHR. Alerts, allergies, status colors and printed records stay the same in every theme.</li>
     <li><b>Clinic agreements:</b> shows the signed agreements for the clinic. See <a href="#agreements">Clinic agreements</a>.</li>
     <li><b>Links for your website:</b> under <b class="ui">Links</b>, copy the booking, registration, staff sign-in and patient portal links. <b class="ui">Website buttons</b> gives you ready-made buttons to paste into your clinic's website. The sign-in pages open in a new tab; they can't be shown inside another website.</li>
     <li><b>Optional features:</b> <a href="#time-clock">Employee time clock</a>, <a href="#memberships">Memberships</a>, <a href="#shared-charts">Shared branch charts</a> and <a href="#scanners">Scanners</a> are set up here.</li>
