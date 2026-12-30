@@ -41,7 +41,7 @@ details[open] summary{margin-bottom:6px}
 .cta:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;color:var(--muted);font-size:13px}
 mark{background:#fff1a8;padding:0}
-@media (max-width:860px){.wrap{grid-template-columns:1fr}nav.toc{position:static;max-height:none}header{flex-wrap:wrap}header input{order:3;max-width:none;flex-basis:100%;margin:0}}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}b.ui{white-space:normal}nav.toc{position:static;max-height:none}header{flex-wrap:wrap}header input{order:3;max-width:none;flex-basis:100%;margin:0}}
 @media print{header,nav.toc{display:none}.wrap{display:block}main section{break-inside:avoid;border:0}}
 </style>
 </head>
@@ -74,14 +74,17 @@ mark{background:#fff1a8;padding:0}
   <div class="h">Practice</div>
   <a href="#inbox">Work inbox &amp; tasks</a>
   <a href="#billing">Billing &amp; payments</a>
+  <a href="#memberships">Memberships</a>
   <a href="#reports">Reports</a>
   <a href="#portal">Patient portal</a>
   <div class="h">Setup</div>
   <a href="#setup">Set up a new clinic</a>
   <a href="#agreements">Clinic agreements</a>
-    <a href="#removing-test-data">Removing test data</a>
+  <a href="#removing-test-data">Removing test data</a>
   <a href="#settings">Clinic &amp; team settings</a>
   <a href="#branches">Branches</a>
+  <a href="#shared-charts">Shared branch charts</a>
+  <a href="#scanners">Scanners</a>
   <a href="#roles">What each role sees</a>
   <a href="#admin">Administrator console</a>
   <a href="#credentialing">Provider credentialing</a>
@@ -114,6 +117,7 @@ mark{background:#fff1a8;padding:0}
     <li><b>Search:</b> the box at the top finds patients by name, date of birth, phone or ID.</li>
     <li><b>Current clinic:</b> if you work at more than one site, switch clinics from the menu at the top right. Choose <b class="ui">Set default clinic…</b> there to pick the one that opens when you sign in. Everything you see belongs to the selected clinic.</li>
     <li><b>Sign out</b> at the top right. The EHR also signs you out after a period of inactivity.</li>
+    <li><b>Popups:</b> closing a popup you opened from another popup takes you back to the first one.</li>
   </ul>
   <div class="tip">After an update, press <b>Ctrl + Shift + R</b> (Windows) or <b>Cmd + Shift + R</b> (Mac) to load the newest version.</div>
   <h3>Workspace layout</h3>
@@ -318,10 +322,10 @@ mark{background:#fff1a8;padding:0}
   <ol>
     <li>Tell the patient, and anyone else in the room, that you'd like to record. Choose <b class="ui">Record visit</b>, tick the permission box and choose <b class="ui">Start recording</b>. If anyone says no, don't record.</li>
     <li>Use the bar at the bottom to pause or cancel. A recording can last up to 60 minutes. Keep the EHR tab open. After 15 minutes without a click, the chart is hidden but the recording continues.</li>
-    <li>Choose <b class="ui">Finish and write draft</b>. Correct the draft, untick anything you don't want and choose <b class="ui">Add selected to note</b>. It goes below what you already typed.</li>
+    <li>Choose <b class="ui">Finish and write draft</b>. Correct the draft, untick anything you don't want and choose <b class="ui">Add selected to note</b>. Each part goes into its matching box in the note, below what you already typed. There is nothing to copy and paste, and the note saves as a draft.</li>
     <li>Read the note against the visit, tick <b>I reviewed and corrected the AI scribe text</b>, then sign as usual.</li>
   </ol>
-  <p>The scribe can mishear or leave things out. It never changes diagnoses, allergies, medications or orders; it only lists what was mentioned so you can compare it with the chart. The EHR doesn't keep the recording. A draft you don't use is erased after 24 hours, and only you can open it.</p>
+  <p>If the draft doesn't open by itself, open the visit note and look in the AI scribe box. The scribe can mishear or leave things out. It never changes diagnoses, allergies, medications or orders; it only lists what was mentioned so you can compare it with the chart. The EHR doesn't keep the recording. A draft you don't use is erased after 24 hours, and only you can open it.</p>
   <p><b>Administrators:</b> open <b>Manage site</b>, then <b class="ui">Settings</b> beside AI scribe, to turn it on for a clinic, choose the providers and set a monthly limit of up to 40 hours. Recording stops when the clinic reaches it. You can give a clinic <b>extra hours at no charge</b>, for this month or every month. To remove the limit, tick <b>Unlimited AI scribe add-on</b>; its monthly price is added to that clinic under <b>Usage &amp; billing</b>.</p>
   <p>The <b class="ui">OpenEvidence</b> button opens a separate website where you use your own account. The EHR sends it nothing.</p>
 </section>
@@ -389,6 +393,14 @@ mark{background:#fff1a8;padding:0}
     <li>Pick the item and lot, confirm quantity and days' supply, and choose <b class="ui">Dispense now</b>. If the visit has no appointment, choose the <b class="ui">Prescribing clinician</b> from the list. Print the bottle label with <b class="ui">Print label</b>. For DYMO 30334 rolls (2¼ × 1¼ in), set the Windows printer’s Advanced Paper Size to 30334 Multipurpose (not Zip Disk); select the same paper size in the browser, no margins and 100% scale. Start with Standard wide page. If printing sideways, choose <b class="ui">DYMO rotation</b> and test one label. The patient label highlights the full dosing instructions in the middle, with identifying details above and clinic/prescriber and prescription details below. A recognized prescriber credential may be shortened for space. All text, including the safety and applicable controlled-substance transfer warning, must fit on one label. If the small label cannot fit, use a larger label; do not dispense using a clipped label.</li>
   </ol>
   <p>Controlled-substance dispenses need prescriber attestation. Organization administrators who are also the clinician can sign with their signing PIN after turning on <b class="ui">This clinician is me</b> in their own <b class="ui">Credentials</b>. If staff dispense, the prescriber gets a Work inbox item to attest in the note.</p>
+  <h3>Onsite dispense queue</h3>
+  <p><b class="ui">Visit checkout</b> lists medications waiting to be dispensed or handed over. Each row shows the patient, medication, quantity and status. Choose <b class="ui">View directions &amp; prescriber</b> for the full directions, reason and prescriber.</p>
+  <ul>
+    <li><b class="ui">Dispense</b> supplies the medication. If the prescriber hasn't signed yet, enter a reason. The prescriber gets a Work inbox item, and signing the visit note attests it.</li>
+    <li><b class="ui">Print label</b> prints the patient label. <b class="ui">Hand to patient</b> records that the patient received it.</li>
+  </ul>
+  <h3>Void a dispense</h3>
+  <p>Use <b class="ui">Void</b> when a dispense was entered by mistake or never given to the patient. Clinicians and the organization administrator can do this. Enter a reason. Tick the box to return it to inventory only if it never left the clinic and is unopened. The record stays, marked voided, and its charge is voided. If the patient already paid, it is flagged for a refund.</p>
   <h3>Inventory</h3>
   <ul>
     <li><b class="ui">Receive stock</b> or <b class="ui">Receive by NDC</b> when shipments arrive. Enter the package NDC, with or without hyphens, and the medication, strength and manufacturer fill in; check them against the label. Record the controlled-substance schedule, supplier and invoice number for every shipment; they appear in <b class="ui">Inventory &amp; dispensing reports</b>. <b class="ui">Scan shipment document</b> attaches the packing slip.</li>
@@ -417,16 +429,19 @@ mark{background:#fff1a8;padding:0}
     <li>Open <b>Manage site → State CSMD reporting → Open</b>. Use <b class="ui">Download preview file</b> to check the file and <b class="ui">Send test file</b> to send a test.</li>
     <li>When the state confirms the test file, choose <b class="ui">Go live</b>. Reports are then sent automatically each morning, including zero reports.</li>
   </ol>
+  <p><b>Turning CSMD tools off:</b> in <b>Manage site</b>, the organization administrator can choose <b class="ui">Turn off</b> beside CSMD tools. No daily, test or zero reports are sent for that clinic while it is off. Past reports and saved settings are kept. If the clinic still has to report, send the reports another way.</p>
   <div class="tip">The preview lists any dispense that can't be reported yet and what's missing (for example a prescriber DEA or NDC). Fix those items, then preview again.</div>
 </section>
 
 <section id="inbox">
   <h2>Work inbox &amp; tasks</h2>
   <ul>
-    <li><b class="ui">Work inbox</b> collects items that need you: notes to sign or co-sign, attestations, results, refill requests, messages and tasks. The number shows how many are waiting.</li>
+    <li><b class="ui">Work inbox</b> collects items that need you: notes to sign or co-sign, attestations, results, patient forms, credential updates, refill requests, messages and tasks. The number shows how many are waiting.</li>
     <li>An item leaves the list by itself when it is signed, completed, cancelled or voided, when someone else handles it, or when its note, task or patient is deleted. The list updates when you open it and about every 45 seconds. If a deleted note is restored, its unfinished work comes back.</li>
+    <li>Deleting a visit note also removes the signature request for anything dispensed on that visit. The dispensing record stays but shows no signature, so the delete screen warns you first.</li>
+    <li>To see one patient's items, open the chart and choose <b class="ui">Open workflow items</b> on the summary.</li>
     <li>Choose <b class="ui">Open</b> on an item to go straight to the note or document that needs action.</li>
-    <li><b class="ui">New task</b> assigns work to a teammate; <b class="ui">Mark resolved</b> closes it.</li>
+    <li><b class="ui">Create task</b> assigns work to a teammate; <b class="ui">Mark resolved</b> closes it.</li>
     <li><b class="ui">Message staff / provider</b> sends an internal message.</li>
   </ul>
 </section>
@@ -475,6 +490,26 @@ mark{background:#fff1a8;padding:0}
     <li><b>Test area:</b> uses made-up claims only.</li>
   </ul>
   <p>Until a connection is live, submit claims the way your clinic does now. <b class="ui">CMS-1500 data</b> shows what goes on each claim.</p>
+</section>
+
+<section id="memberships">
+  <h2>Memberships</h2>
+  <p>For clinics that charge patients a monthly, quarterly or yearly membership. It is off until a clinic turns it on.</p>
+  <h3>Set it up</h3>
+  <p>The organization administrator and subadministrators do this.</p>
+  <ol>
+    <li>Open <b class="ui">Clinic &amp; team settings</b> and choose <b class="ui">Membership settings</b>.</li>
+    <li>Tick <b class="ui">Enable membership management for this clinic</b> and choose <b class="ui">Save clinic preferences</b>.</li>
+    <li>Choose <b class="ui">New plan</b>. Enter the name, dues, billing interval and what is included. Later changes apply only to new members; current members keep their original terms.</li>
+  </ol>
+  <h3>Enroll a patient and post dues</h3>
+  <p>Front desk, billing staff and anyone with patient payments access can do this.</p>
+  <ul>
+    <li>In <b>Patient payments</b>, choose <b class="ui">Manage memberships</b>, then <b class="ui">Enroll patient</b>. Pick the patient, plan and start date, and confirm the patient agreed to the terms.</li>
+    <li><b class="ui">Post dues</b> adds one period to the patient's account. The clinic can choose to have dues post by themselves on the due date.</li>
+    <li><b class="ui">Pause</b>, <b class="ui">Resume</b> or <b class="ui">Cancel</b> a membership with a reason. Skipped periods aren't billed later, and past charges stay on the account.</li>
+  </ul>
+  <div class="tip">Posting dues doesn't charge a card or send a claim. Collect the payment as usual. Included services are a description only, so checkout doesn't discount them. Unpaid dues never block check-in or a video visit.</div>
 </section>
 
 <section id="reports">
@@ -545,7 +580,7 @@ mark{background:#fff1a8;padding:0}
   <ul>
     <li>Add insurance payers and complete <b class="ui">Billing connection setup</b>. See <a href="#billing">Billing &amp; payments</a>.</li>
     <li>If you dispense in the office, add stock items, receive your stock by lot and print a test label. See <a href="#dispense">Dispensing &amp; inventory</a>.</li>
-    <li>Set up scanners under <b class="ui">Devices &amp; scanners</b>, or use a camera.</li>
+    <li>Set up <a href="#scanners">scanners</a> under <b class="ui">Devices &amp; scanners</b>, or use a camera.</li>
   </ul>
   <div class="tip">Before the first real patient, practice with a made-up one: book, check in, write a note, sign it and check out.</div>
 </section>
@@ -580,12 +615,14 @@ mark{background:#fff1a8;padding:0}
     <li><b>Credentials:</b> <b class="ui">More → Credentials</b> on a team member's row opens their NPI, licenses, DEA and other registrations. See <a href="#credentialing">Provider credentialing</a>.</li>
     <li><b>Signing PINs:</b> <b class="ui">More → Signing PIN</b> on a clinician's row resets or assigns a PIN.</li>
     <li><b>Sections:</b> the activity log, team, text messaging, links and schedules open and close with their arrows.</li>
+    <li><b>Clinic agreements:</b> shows the signed agreements for the clinic. See <a href="#agreements">Clinic agreements</a>.</li>
+    <li><b>Optional features:</b> <a href="#memberships">Memberships</a>, <a href="#shared-charts">Shared branch charts</a> and <a href="#scanners">Scanners</a> are set up here.</li>
   </ul>
 </section>
 
 <section id="branches">
   <h2>Branches</h2>
-  <p>Use branches when one owner, or partner clinics, run more than one site. Each branch has its own name, address, NPI, EIN, DEA, patients, stock, integrations and staff access. A patient seen at two branches has a separate chart at each.</p>
+  <p>Use branches when one owner, or partner clinics, run more than one site. Each branch has its own name, address, NPI, EIN, DEA, patients, stock, integrations and staff access. A patient seen at two branches has a separate chart at each. Branches can choose to let staff find and read them; see <a href="#shared-charts">Shared branch charts</a>.</p>
   <h3>Find your branches</h3>
   <p>Open <b class="ui">Clinic &amp; team settings</b> and choose <b class="ui">Branches</b> on the clinic. A tile opens below the primary site with each branch and its controls. The administrator console has the same button next to <b class="ui">Manage site</b>.</p>
   <h3>Ask for a new branch</h3>
@@ -611,6 +648,41 @@ mark{background:#fff1a8;padding:0}
   <p>Staff sign in once and switch branches from the top of the page. Someone can have a different role at each branch. Only the organization administrator can add or remove a subadministrator. Enter each provider's license and DEA for the new address in <b>Provider credentialing</b>.</p>
 </section>
 
+<section id="shared-charts">
+  <h2>Shared branch charts</h2>
+  <p>Lets branches in the same group find each other's patients and read their records. It is off by default. Each branch keeps its own chart, and records from another branch are read only.</p>
+  <h3>Turn it on (organization administrator)</h3>
+  <ol>
+    <li>Open <b class="ui">Clinic &amp; team settings</b> and choose <b class="ui">Manage group sharing</b>.</li>
+    <li>Turn it on, tick the clinics that take part, confirm they are allowed to share these records, and choose <b class="ui">Save group sharing</b>.</li>
+    <li>In each person's access, allow <b>Branch-wide patient search</b>, <b>View linked branch clinical records</b>, or both. Seeing clinical records also needs access to clinical charts at their own branch.</li>
+  </ol>
+  <h3>Find and link a patient</h3>
+  <ol>
+    <li>When booking, choose <b class="ui">Search all participating branches</b>. In an open chart, choose <b class="ui">Find and link existing patient</b>.</li>
+    <li>Pick the match, then check the date of birth and the last four digits of the phone number with the patient.</li>
+    <li>Confirm and choose <b class="ui">Link patient</b>. If the patient is new to your branch, only registration details are set up. No clinical notes are copied.</li>
+  </ol>
+  <h3>Read the other branch's records</h3>
+  <ul>
+    <li>Choose <b class="ui">Review linked clinical history</b> in the chart. It shows allergies, medications, diagnoses, recent results and recent signed notes from each linked branch. Drafts, hidden notes and restricted records are left out.</li>
+    <li>Nothing is merged for you. Compare it with your chart and update your own records.</li>
+    <li>A message shows when the chart is open at another branch.</li>
+    <li>If the wrong charts were linked, use <b class="ui">Unlink this chart</b>. If you don't see it, ask your administrator.</li>
+  </ul>
+</section>
+
+<section id="scanners">
+  <h2>Scanners</h2>
+  <p>Administrators and subadministrators choose how each clinic scans. Open <b class="ui">Clinic &amp; team settings</b>, then <b class="ui">Scanner settings</b>, tick the methods and choose <b class="ui">Save scanning methods</b>.</p>
+  <ul>
+    <li><b>Camera:</b> a webcam or tablet camera. Nothing to install.</li>
+    <li><b>Windows Scan Manager:</b> scans from a scanner connected to that Windows computer.</li>
+    <li><b>Ambir Web Connect:</b> for Ambir card and document scanners. Install Ambir's driver and Web Connect on each computer, then use <b class="ui">Test Ambir connection</b>. In the scan window, choose <b class="ui">Scan with Ambir</b>. Try it with made-up cards first.</li>
+    <li><b>Add scanned file:</b> always available. Scan with your scanner's own program, then add the PDF or picture.</li>
+  </ul>
+</section>
+
 <section id="roles">
   <h2>What each role sees</h2>
   <p>The menu shows only what a person's role allows. These are the starting points:</p>
@@ -628,7 +700,7 @@ mark{background:#fff1a8;padding:0}
   <h2>Administrator console</h2>
   <p>For the organization administrator (and subadministrators where granted).</p>
   <ul>
-    <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), exam rooms, telehealth, AI scribe, outbound fax, patient payments, reminder texts, CSMD tools, State CSMD reporting, login locations, two-step sign-in and clinic access.</li>
+    <li><b>Clinic sites:</b> each clinic has a <b class="ui">Manage site</b> button. Its popup holds the clinic's details, clinic identifiers (NPI, EIN/TIN, license), exam rooms, telehealth, AI scribe, outbound fax, patient payments, reminder texts, CSMD tools, State CSMD reporting, login locations, two-step sign-in, clinic agreements, removing test patients and clinic access. <b class="ui">Open staff</b> shows that clinic's staff.</li>
     <li><b>New clinic billing:</b> after you create a clinic, edit it and choose <b class="ui">Billing connection setup</b>. The name, address, phone and identifiers you already entered are filled in for you.</li>
     <li><b>Clinic staff:</b> choose the staff button on a clinic's row to see everyone there, add people, and grant extra module or report access. Each area can be <b>Off</b>, <b>View only</b> or <b>Full access</b>. See <a href="#view-only">View-only access</a>.</li>
     <li><b>Records:</b> <b class="ui">Records &amp; migration</b> has exports and backups (<b class="ui">Export records</b>). See <a href="#records">Records &amp; migration</a>.</li>
