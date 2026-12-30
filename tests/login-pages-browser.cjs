@@ -24,7 +24,7 @@ Object.assign(process.env,{EDGE_STORE:"memory",EDGE_AUTH:"mock",OWNER_EMAIL:"lp-
   // Signing in works, and an expired session returns to the page.
   await go("/login#admin");await p.locator("#admin-email").fill("lp-owner@example.invalid");await p.locator("#admin-password").fill("made-up");await p.locator("#admin-login").click();await p.waitForURL(base+"/app");await p.waitForFunction(()=>typeof window.db_ref==="function");
   await p.evaluate(()=>{window.copied="";Object.defineProperty(navigator,"clipboard",{value:{writeText:async t=>{window.copied=t}}});nav("settings");siteButtons(clinicId)});await p.getByText("Website button code").first().waitFor();await shot("lp-buttons");
-  await p.getByRole("button",{name:"Copy button code"}).first().click();assert.match(await p.evaluate(()=>window.copied),/^<a href="http:\/\/127\.0\.0\.1:18952\/portal\/riverbend-1234" target="_blank" rel="noopener"/);
+  await p.locator('[data-action="sitebuttoncopy:patient"]').click();assert.match(await p.evaluate(()=>window.copied),/^<a href="http:\/\/127\.0\.0\.1:18952\/portal\/riverbend-1234" target="_blank" rel="noopener"/);
   await p.evaluate(async()=>{await EdgeSync.flushConfirmed();sessionStorage.clear()});await p.goto(base+"/app");await p.waitForURL(base+"/login");
   assert.deepEqual(errors,[]);console.log("login pages browser: ok");
  }finally{await browser.close()}process.exit(0);

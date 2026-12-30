@@ -17,18 +17,32 @@ const base="http://localhost:18894";
   const staff=async()=>{const p=await browser.newPage({viewport:{width:1440,height:1000}});watch(p);await p.addInitScript(()=>sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:admin@example.invalid",refreshToken:"",exp:Date.now()+3600000})));await p.goto(base+"/app");await p.waitForFunction(()=>typeof window.db_ref==="function");return p};
   try{
     const pt=await browser.newPage({viewport:{width:390,height:844}});watch(pt);
-    await pt.goto(base+"/register/main-clinic-test");await pt.getByRole("heading",{name:"Online registration is closed"}).waitFor();
+    const yes=/existing patient/,no=/No, I.m a new patient/,ask=pt.getByRole("heading",{name:/Have you been seen at .* before\?/});
+    // An older registration link asks the same question. Without choices saved, new patients can book directly, as before.
+    await pt.goto(base+"/register/main-clinic-test");await ask.waitFor();await shot(pt,"start");await pt.getByRole("button",{name:no}).click();await pt.getByRole("heading",{name:"Book an appointment"}).waitFor();
     let page=await staff();
     await page.evaluate(id=>{clinicId=id;nav("settings")},c.id);
     const linksPanel=page.locator('[data-action="fold:links"]');
     if(await linksPanel.getAttribute("aria-expanded")!=="true")await linksPanel.click();
-    const row=page.locator(".bl-row",{hasText:"New patient registration"});
-    assert.match(await row.innerText(),/\/register\/main-clinic-test/);
+    const row=page.locator(".bl-row",{hasText:"Booking and registration"}),options=async(d,then)=>{await row.getByRole("button",{name:"Patient options"}).click();const m=page.locator(".modal");for(const [k,v] of Object.entries(d)){const f=m.locator('[name="'+k+'"]');if(/Message/.test(k))await f.fill(v);else await f.selectOption(v)}if(then)await m.screenshot({path:path.join(then,"options.png")});await m.getByRole("button",{name:"Save options"}).click();await page.evaluate(()=>EdgeSync.flush())};
+    assert.equal(await page.locator(".bl-row",{hasText:"New patient registration"}).count(),0);
+    assert.match(await row.innerText(),/\/book\/main-clinic-test/);
     if(process.env.SHOTS)await page.locator(".bl-clinic").first().screenshot({path:path.join(process.env.SHOTS,"reg-links.png")});
-    await row.getByRole("button",{name:"Turn on"}).click();await page.evaluate(()=>EdgeSync.flush());
+    // Not taking new patients online: they see the clinic's own message, and existing patients go to the portal.
+    await options({newPatients:"off",newMessage:"Our new-patient list is full until March. <b>Ask</b> about the waitlist.",existingPatients:"portal"},process.env.SHOTS);
+    await pt.goto(base+"/book/main-clinic-test");await ask.waitFor();await pt.getByRole("button",{name:no}).click();await pt.getByRole("heading",{name:"New patients: please call us"}).waitFor();
+    assert.match(await pt.locator("main").innerText(),/list is full until March\. <b>Ask<\/b> about the waitlist\.[\s\S]*Call .* at 6155550199/);await shot(pt,"start-off");
+    await pt.goBack();await ask.waitFor();await pt.getByRole("button",{name:yes}).click();await pt.waitForURL(base+"/portal/main-clinic-test");
+    // Register only: details are taken, and no times are offered.
+    await options({newPatients:"registerOnly",existingPatients:"book"});await pt.goto(base+"/book/main-clinic-test");await pt.getByRole("button",{name:no}).click();await pt.getByRole("button",{name:"Send registration"}).waitFor();
+    await options({newPatients:"register"});assert.match(await row.innerText(),/New: Register online, then book a visit\. Existing: Book a visit online/);if(process.env.SHOTS)await page.locator(".bl-clinic").first().screenshot({path:path.join(process.env.SHOTS,"links-after.png")});
+    // A new link keeps the clinic's choices.
+    await page.evaluate(id=>{saveBookingRegen({id});C().booking.slug="main-clinic-test";persistDb()},c.id);await page.waitForTimeout(300);await page.evaluate(()=>EdgeSync.flush());assert.equal((await rows("clinics")).find(x=>x.id===c.id).booking.newPatients,"register");
     assert.equal((await rows("clinics")).find(x=>x.id===c.id).booking.register,true);await page.close();
-    // The booking page points new patients to registration.
-    await pt.goto(base+"/book/main-clinic-test");await pt.getByRole("link",{name:"Register as a new patient first"}).click();
+    // Someone who isn't on file can't book as an existing patient, and is offered registration.
+    await pt.goto(base+"/book/main-clinic-test");await pt.getByRole("button",{name:yes}).click();await pt.getByRole("heading",{name:"Book an appointment"}).waitFor();if(!await pt.locator(".slot").count())await pt.locator("#next").click();await pt.locator(".slot").first().click();
+    await pt.locator("#nm").fill("Nobody Onfile");await pt.locator("#dob").fill("1991-01-01");await pt.locator("#ph").fill("6155550133");await pt.getByRole("button",{name:"Book appointment"}).click();await pt.locator("#err",{hasText:"with those details"}).waitFor();await shot(pt,"start-nomatch");assert.equal((await rows("patients")).filter(x=>x.name==="Nobody Onfile").length,0);assert.match(errors.pop(),/^422/);
+    await pt.locator("[data-newhelp] button").click();
     await pt.getByRole("heading",{name:"New patient registration"}).waitFor();await shot(pt,"reg-form");
     await pt.getByRole("button",{name:"Continue to appointment times"}).click();assert.match(await pt.locator("#rerr").innerText(),/first name/);
     for(const [k,v] of Object.entries({rfn:"Casey",rln:"Newperson",rdob:(new Date().getFullYear()-10)+"-01-01"}))await pt.locator("#"+k).fill(v);
