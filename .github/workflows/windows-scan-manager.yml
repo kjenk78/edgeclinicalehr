@@ -4,6 +4,8 @@ on:
     paths:
       - 'connector/native/**'
       - 'dist/edge-scan.js'
+      - 'dist/photo-id.js'
+      - 'tests/new-patient-id-browser.cjs'
       - 'tests/scan-browser.cjs'
       - 'lib/scan.mjs'
       - 'lib/scan-installer.mjs'
@@ -70,3 +72,5 @@ jobs:
           done
           curl -fsS http://127.0.0.1:18888/health >/dev/null
           node tests/scan-browser.cjs
+      - name: Exercise optional back photo in new patient booking
+        run: node tests/new-patient-id-browser.cjs
