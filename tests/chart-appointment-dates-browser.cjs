@@ -12,6 +12,7 @@ Object.assign(process.env,{EDGE_STORE:"memory",EDGE_AUTH:"mock",OWNER_EMAIL:"ad-
   const p=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];p.on("pageerror",e=>errors.push(e.message));
   await p.addInitScript(()=>window===window.top&&sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:ad-owner@example.invalid",refreshToken:"",exp:Date.now()+3600000})));
   await p.goto(base+"/app");await p.waitForFunction(()=>typeof window.db_ref==="function");
+  await p.waitForTimeout(400); // the first screen finishes drawing before the chart opens
   const dates=()=>p.locator(".appt-date").allInnerTexts();
   await p.evaluate(c=>{clinicId=c;chart("p1");chartTab="Appointments";render()},clinic);
   assert.deepEqual(await dates(),["Feb 9, 2027","Dec 1, 2026","Nov 3, 2026"]);await p.getByRole("columnheader",{name:"Date & time"}).waitFor();if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+"/chart-appointments.png"});
