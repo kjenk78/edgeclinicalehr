@@ -22,7 +22,9 @@ const base="http://localhost:18898";
     assert.deepEqual(await page.locator(".report-groups .report-tabs>strong").allInnerTexts(),["Clinical","Practice","Billing & financial"]);
     // Every report belongs to exactly one group, and every one still renders.
     const [grouped,all]=await page.evaluate(()=>[reportGroups.flatMap(g=>g[1]).sort(),Object.keys(reportTitles).sort()]);assert.deepEqual(grouped,all);
-    for(const k of all){await page.locator('[data-action="reporttype:'+k+'"]').click();assert.equal(await page.locator(".report-heading h2").innerText(),await page.evaluate(k=>reportTitles[k],k))}
+    // Employee hours appears only at clinics that use the time clock (tests/time-clock-browser.cjs opens it).
+    assert.equal(await page.locator('[data-action="reporttype:timeclock"]').count(),0);
+    for(const k of all.filter(k=>k!=="timeclock")){await page.locator('[data-action="reporttype:'+k+'"]').click();assert.equal(await page.locator(".report-heading h2").innerText(),await page.evaluate(k=>reportTitles[k],k))}
     await page.getByRole("button",{name:"Unsigned & unlocked notes"}).click();await shot("unsigned");
     const rows=()=>page.evaluate(()=>reportModel().tables[0].open);
     assert.deepEqual((await rows()).sort(),["new","nodate","old"],"an old note stays listed; signed and co-sign notes are locked");
@@ -32,7 +34,9 @@ const base="http://localhost:18898";
     await frame("last7");assert.deepEqual(await rows(),["new"]);assert.match(await page.locator(".report-heading").innerText(),/2 more unsigned notes are outside/);await frame("all");assert.equal((await rows()).length,3);
     assert.deepEqual(await page.evaluate(()=>["today","week","lastweek","month","lastmonth","quarter","lastquarter","year","lastyear","last7","next30"].map(k=>Object.values(frameDates(k,"2026-02-15")).join("/"))),["2026-02-15/2026-02-15","2026-02-15/2026-02-21","2026-02-08/2026-02-14","2026-02-01/2026-02-28","2026-01-01/2026-01-31","2026-01-01/2026-03-31","2025-10-01/2025-12-31","2026-01-01/2026-12-31","2025-01-01/2025-12-31","2026-02-09/2026-02-15","2026-02-15/2026-03-16"]);
     await page.locator('[data-action="reporttype:clinical"]').click();assert.equal(await page.locator(".report-filter [name=period]").inputValue(),"last30");
-    for(const k of all){await page.locator('[data-action="reporttype:'+k+'"]').click();for(const f of ["all","lastyear","month"]){await frame(f);assert.equal(await page.locator(".report-filter [name=period]").inputValue(),f,k+" "+f)}}
+    // Employee hours appears only at clinics that use the time clock (tests/time-clock-browser.cjs opens it).
+    assert.equal(await page.locator('[data-action="reporttype:timeclock"]').count(),0);
+    for(const k of all.filter(k=>k!=="timeclock")){await page.locator('[data-action="reporttype:'+k+'"]').click();for(const f of ["all","lastyear","month"]){await frame(f);assert.equal(await page.locator(".report-filter [name=period]").inputValue(),f,k+" "+f)}}
     await page.locator('[data-action="reporttype:clinical"]').click();await page.locator(".report-filter [name=from]").fill(day(6));await page.locator(".report-filter [name=to]").fill(day(4));assert.equal(await page.locator(".report-filter [name=period]").inputValue(),"custom");
     await page.getByRole("button",{name:"Apply filters"}).click();assert.equal(await page.evaluate(()=>reportData().ns.map(n=>n.id).join()),"cosign");await shot("frames");
     await page.locator('[data-action="reporttype:unsigned"]').click();await frame("all");
