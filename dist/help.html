@@ -275,6 +275,8 @@ mark{background:#fff1a8;padding:0}
     <li><b>Rooming:</b> open <b class="ui">Rooming &amp; vitals</b>, pick the patient, and choose <b class="ui">Record vitals</b>. Vitals flow into the visit note.</li>
     <li><b>Checkout:</b> <b class="ui">Visit checkout</b> handles charges, payments, follow-up scheduling and dispensing at the end of a visit.</li>
   </ul>
+  <h3>A reading was entered in error</h3>
+  <p>In <b class="ui">Rooming &amp; vitals</b> or the chart's <b>Vitals</b> tab, choose <b class="ui">Entered in error</b> next to the reading and pick a reason. It leaves the vitals record, trend graphs and rooming list. To undo it, open <b>Entered in error</b> under the measurement history and choose <b class="ui">Put back</b>. A note that already used the reading doesn't change.</p>
   <h3>Height carries forward</h3>
   <p>When you record vitals, Height is filled in from the patient's most recent recorded height, with the date and source shown under it. Change it if it is different today; BMI calculates as soon as weight is entered.</p>
 </section>
@@ -294,10 +296,16 @@ mark{background:#fff1a8;padding:0}
     <li>Confirm the attestation and enter your <a href="#pin">4-digit signing PIN</a>.</li>
     <li>If the note needs a supervising physician, it is routed for co-signature automatically (<b class="ui">Sign, lock &amp; route</b>).</li>
   </ol>
+  <h3>Stop a medication in a note</h3>
+  <p>In the note's medication section, choose <b class="ui">Stop</b> (or <b>Discontinue</b>). When you sign, the medication moves to Discontinued with that visit's date, and the next visit's note no longer lists it as current. The signing window names what will come off the list. <b class="ui">Hold</b> and <b class="ui">Dose change</b> in this section are only written in the note, so update the medication list yourself. In the weight-loss section, Hold and dose changes also update the list.</p>
   <h3>After signing</h3>
   <ul>
     <li>Signed notes are locked. To add information, use <b class="ui">Create signed addendum</b>.</li>
     <li>A note entered on the wrong patient can be hidden with <b class="ui">Mask note (entered in error)</b>. It stays in the audit record.</li>
+    <li>When a note is masked or deleted, the vital signs recorded in it or attached to it leave the vitals record, trend graphs, chart summary, records packets and patient portal. If another note uses the same reading, it stays. Unmasking or restoring the note brings its vitals back. Vitals recorded at rooming that were never added to that note stay in the chart, so check them if the visit was on the wrong patient.</li>
+    <li>The mask and delete windows also list what the note added to the chart: medications and medication changes, diagnoses, unsent prescriptions and orders, vaccines and screenings. Clearly linked items are already ticked. Untick anything that belongs to this patient. Items marked &ldquo;check first&rdquo;, dispensed or sent start unticked.</li>
+    <li>Dispensed medication, sent prescriptions, orders in progress, charges, allergies and medical history don't change. The window points out the ones it can find so you can follow up.</li>
+    <li>Unmasking or restoring the note puts the removed items back, unless someone changed them since. For notes masked or deleted earlier, the administrator can use <b class="ui">Review chart items</b> on the masked note, or <b class="ui">Chart items</b> under Deleted notes.</li>
   </ul>
   <h3>Wound / lesion map</h3>
   <ol>

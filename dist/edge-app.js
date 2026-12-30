@@ -130,6 +130,7 @@ window.EdgeSync = (() => {
     }
     const deleted = JSON.stringify(server.deletedNotes || {});
     if (deleted !== JSON.stringify(db.deletedNotes || {})) { db.deletedNotes = server.deletedNotes || {}; changed++; }
+    if (JSON.stringify(server.noteVitals || {}) !== JSON.stringify(db.noteVitals || {})) { db.noteVitals = server.noteVitals || {}; changed++; }
     return changed;
   }
 
