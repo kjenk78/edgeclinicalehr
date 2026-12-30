@@ -152,7 +152,13 @@ window.EdgeSync = (() => {
       for (const x of gone) baseline?.colls[c]?.delete(x.id);
     }
   }
-  return { schedule, flush, flushConfirmed, invite, accept, refresh, dropPatient };
+  // The server deleted this record: forget it here without sending a deletion.
+  function forget(coll, id) {
+    const db = window.db_ref?.();
+    if (!db?.[coll]) return;
+    db[coll] = db[coll].filter(x => x.id !== id); baseline?.colls[coll]?.delete(id);
+  }
+  return { schedule, flush, flushConfirmed, invite, accept, refresh, dropPatient, forget };
 })();
 
 (async () => {

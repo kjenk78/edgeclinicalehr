@@ -7,6 +7,7 @@ import { labcorpSetupApi } from "./lib/labcorp-setup.mjs";
 import http from "node:http";
 import {createPharmacyDirectory, PharmacyDirectoryError} from "./lib/pharmacy-directory.mjs";
 import { visitLinkApi } from "./lib/visit-link.mjs";
+import { deleteAppointmentApi } from "./lib/appointment-delete.mjs";
 import {pharmacyPreferenceApi, readRecord} from "./lib/api.mjs";
 import { medicationIntelligenceApi, MedicationRequestError } from "./lib/medication-intelligence.mjs";
 import { mockNdcFetch } from "./lib/rx-ndc.mjs";
@@ -339,6 +340,7 @@ async function handleApi(req, path) {
     return { me: { ...me, clinics, defaultClinic,accessRevision:await accessRevision(me) }, db, telehealthPilot, telehealthClinics, faxClinics: await faxClinics(me), scribeClinics: await scribeClinics(me).catch(() => []), securityView: await mayView(me).catch(() => false), payClinics: await payClinics(me).catch(() => ({})) };
   }
   if (path === "/api/packet/start" && req.method === "POST") return startPacket(me, await readBody(req, 4096));
+  if (path === "/api/appointments/delete" && req.method === "POST") return deleteAppointmentApi(me, await readBody(req, 2048));
   if (path === "/api/visit-link" && req.method === "POST") return visitLinkApi(me, await readBody(req, 2048));
   if (path === "/api/wl-followup" && req.method === "POST") return wlFollowup(me, await readBody(req, 16384));
   if (path === "/api/sms/status" && req.method === "GET") return smsStatus(me,new URL(req.url,"http://x").searchParams.get("clinic"));

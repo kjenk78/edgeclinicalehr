@@ -56,6 +56,7 @@ jobs:
       - run: node tests/self-registration-browser.cjs
       - run: node tests/inbox-clear-browser.cjs
       - run: node tests/home-video-browser.cjs
+      - run: node tests/appointment-delete-browser.cjs
       - run: node tests/chart-appointment-dates-browser.cjs
   clearinghouse-workspace-browser:
     runs-on: ubuntu-24.04
