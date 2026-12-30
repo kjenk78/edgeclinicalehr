@@ -9,4 +9,4 @@ test("video ranges", async () => {
   const tail = await get("bytes=-10"); assert.deepEqual(Buffer.from(await tail.arrayBuffer()), file.subarray(-10)); const rest = await get("bytes=" + (file.length - 5) + "-"); assert.equal((await rest.arrayBuffer()).byteLength, 5); assert.equal((await get("bytes=" + file.length + "-")).status, 416);
   assert.ok(file.length < 6_000_000, "keep the page quick on phones");
 });
-test("the home page shows it", async () => { const html = await (await fetch("http://127.0.0.1:18996/")).text(); assert.match(html, /<video[^>]*controls[^>]*playsinline[^>]*preload="none"/); assert.match(html, /href="#demo"/); assert.equal((await fetch("http://127.0.0.1:18996/media/visit-demo-2.jpg")).headers.get("content-type"), "image/jpeg"); });
+test("the home page shows it", async () => { const html = await (await fetch("http://127.0.0.1:18996/")).text(); assert.match(html, /<video[^>]*controls[^>]*playsinline[^>]*preload="none"/); assert.match(html, /href="#demo"/); assert.equal((await fetch("http://127.0.0.1:18996/media/visit-demo-poster-3.jpg")).headers.get("content-type"), "image/jpeg"); });

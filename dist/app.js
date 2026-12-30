@@ -180,3 +180,13 @@ try {
   });
   if (location.hash === "#contact") { opened = Date.now(); dlg.showModal(); }
 })();
+
+// Home page demo: the large play button. It leaves when the video starts and returns when it ends.
+(() => {
+  const video = document.querySelector(".demo-video"), play = document.querySelector(".demo-play");
+  if (!video || !play) return;
+  play.hidden = !video.paused;
+  play.addEventListener("click", () => { video.focus({ preventScroll: true }); video.play().catch(() => { play.hidden = false; }); });
+  video.addEventListener("play", () => { play.hidden = true; });
+  video.addEventListener("ended", () => { play.hidden = false; });
+})();
