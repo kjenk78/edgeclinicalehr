@@ -40,6 +40,7 @@ canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;ba
 .weeknav{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
 .weeknav button{min-height:38px;padding:6px 14px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}@media(max-width:560px){.choices{grid-template-columns:1fr}}.choice{display:block;text-align:left;padding:18px;background:#fff;color:var(--ink);border:2px solid #b9cfdc}.choice:hover,.choice:focus-visible{border-color:var(--teal);background:#f5fafc}.choice strong{display:block;font-size:18px;color:var(--teal)}.choice span{display:block;font-weight:500;font-size:14px;color:var(--muted);margin-top:4px}.textbtn{background:none;border:0;color:var(--teal);padding:4px 0;min-height:36px;text-decoration:underline;font-weight:600}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .sum div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 </style>
@@ -50,12 +51,15 @@ canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;ba
 <script src="/booking-core.js"></script><script src="/photo-id.js"></script>
 <script>
 {
-const isReg = location.pathname.startsWith("/register/");
 const slug = (location.pathname.split("/").filter(Boolean)[1] || "").toLowerCase();
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtT = t => { const [h, m] = t.split(":").map(Number); return ((h + 11) % 12 + 1) + ":" + String(m).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
 const fmtD = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+// "new", "existing", or "" until the patient answers. It stays in the address so Back and refresh work.
+const answer = () => ({ "#new": "new", "#existing": "existing" })[location.hash] || "";
+let who = answer();
+const registers = () => who === "new" && ["register", "registerOnly"].includes(info.start.newPatients);
 let info = null, st = { type: "", provider: "", mode: "", week: "", date: "", time: "" }, reg = null;
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -66,22 +70,23 @@ async function post(path, body) {
 function slotsOn(d) { return BookingCore.slots(info.scheduling, info.busy, d, st.type, st.provider, undefined, st.mode); }
 const STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR GU VI AS MP".split(" ");
 const opts = (a, blank) => '<option value="">' + blank + '</option>' + a.map(x => '<option>' + esc(x) + '</option>').join("");
-const steps = n => isReg ? '<p class="muted">Step ' + n + ' of 2 \u00b7 ' + (n === 1 ? "Your details" : "Choose your appointment") + '</p>' : "";
+const steps = n => registers() && info.start.newPatients === "register" ? '<p class="muted">Step ' + n + ' of 2 \u00b7 ' + (n === 1 ? "Your details" : "Choose your appointment") + '</p>' : "";
 function isMinor(dob) { if (!dob) return false; const d = new Date(); d.setFullYear(d.getFullYear() - 18); return dob > d.toLocaleDateString("en-CA"); }
 // Step 1 of self-registration. Answers are sent once and are not kept in the browser.
 function renderRegister() {
+  const goText = info.start.newPatients === "register" ? "Continue to appointment times" : "Send registration";
   const app = $("app"), fld = (id, label, attrs, type) => '<div><label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + (type || "text") + '" ' + (attrs || "") + '></div>';
   $("hdr").textContent = "\u00b7 " + info.clinic.name;
   document.title = "New patient registration | EdgeClinical EHR";
-  if (!info.register) { app.innerHTML = '<section class="card"><h1>Online registration is closed</h1><p>Please call ' + esc(info.clinic.name) + (info.clinic.phone ? " at " + esc(info.clinic.phone) : "") + ' to register.</p></section>'; return; }
-  app.innerHTML = '<form id="rf" novalidate><section class="card"><h1>New patient registration</h1>' + steps(1) + '<p class="muted">' + esc(info.clinic.name) + (info.clinic.address ? " \u00b7 " + esc(info.clinic.address) : "") + '</p><p><strong>For an emergency, call 911.</strong> This form is not monitored for urgent needs.</p></section>' +
+  app.innerHTML = '<form id="rf" novalidate><section class="card"><h1>New patient registration</h1>' + steps(1) + '<p class="muted">' + esc(info.clinic.name) + (info.clinic.address ? " \u00b7 " + esc(info.clinic.address) : "") + '</p><p><strong>For an emergency, call 911.</strong> This form is not monitored for urgent needs.</p>' + change() + '</section>' +
     '<section class="card"><h2>About the patient</h2><div class="grid2">' + fld("rfn", "First name", 'autocomplete="given-name" maxlength="60"') + fld("rln", "Last name", 'autocomplete="family-name" maxlength="60"') + fld("rdob", "Date of birth", 'autocomplete="bday"', "date") +
     '<div><label for="rsex">Sex assigned at birth</label><select id="rsex">' + opts(["Female", "Male"], "Select") + '</select></div><div><label for="rgen">Gender identity (optional)</label><select id="rgen">' + opts(["Woman", "Man", "Transgender woman", "Transgender man", "Nonbinary", "Another identity", "Prefer not to say"], "Select") + '</select></div><div><label for="rpro">Pronouns (optional)</label><select id="rpro">' + opts(["She/her", "He/him", "They/them", "She/they", "He/they", "Use my name only"], "Select") + '</select></div><div><label for="rmar">Marital status (optional)</label><select id="rmar">' + opts(["Single", "Married", "Domestic partner", "Divorced", "Separated", "Widowed", "Prefer not to say"], "Select") + '</select></div></div>' +
     '<div id="rguard" hidden><p class="muted" style="margin:14px 0 0">The patient is under 18, so a parent or legal guardian must complete this form.</p><div class="grid2">' + fld("rgn", "Parent or guardian\u2019s full name", 'maxlength="120"') + fld("rgr", "Relationship to patient", 'maxlength="60" placeholder="e.g. Mother"') + '</div></div></section>' +
     '<section class="card"><h2>Contact details</h2><div class="grid2">' + fld("rph", "Mobile phone", 'autocomplete="tel" maxlength="30" placeholder="(555) 555-1234"', "tel") + fld("rem", "Email", 'autocomplete="email" maxlength="254"', "email") + fld("rph2", "Second phone (optional)", 'maxlength="40"', "tel") + '<div><label for="rph2t">Second phone type</label><select id="rph2t">' + ["Home", "Work", "Mobile", "Other"].map(x => '<option>' + x + '</option>').join("") + '</select></div></div>' + fld("ra1", "Street address", 'autocomplete="address-line1" maxlength="160"') + fld("ra2", "Apartment, suite or unit (optional)", 'autocomplete="address-line2" maxlength="80"') + '<div class="grid2">' + fld("rci", "City", 'autocomplete="address-level2" maxlength="80"') + '<div><label for="rst">State</label><select id="rst" autocomplete="address-level1">' + opts(STATES, "Select") + '</select></div>' + fld("rzip", "ZIP code", 'inputmode="numeric" autocomplete="postal-code" maxlength="10"') + '</div>' +
     '<div class="hp"><label for="rweb">Website</label><input id="rweb" tabindex="-1" autocomplete="off"></div><label class="check"><input type="checkbox" id="rsms"> <span>Text me appointment reminders and form links at this number. Message and data rates may apply. Reply STOP to opt out.</span></label></section>' +
     '<section class="card"><h2>Your care and payment</h2><label for="rpcp">Do you have a primary care physician? (optional)</label><select id="rpcp"><option value="">Select</option><option value="Yes">Yes</option><option value="None">No</option></select><div id="rpcpf" hidden><div class="grid2">' + fld("rpn", "Physician\u2019s name", 'maxlength="120"') + fld("rpp", "Practice or clinic (optional)", 'maxlength="120"') + fld("rpt", "Physician\u2019s phone (optional)", 'maxlength="40"', "tel") + '</div></div>' + fld("rpharm", "Preferred pharmacy and location (optional)", 'maxlength="200" placeholder="Pharmacy name and street or city"') + '<label for="rpay">How do you plan to pay? (optional)</label><select id="rpay"><option value="">Select</option><option value="Self pay">Self pay</option><option value="Insurance">Insurance</option></select><p class="muted" id="rins" style="margin-top:8px" hidden>The clinic will ask for your insurance details. Please have your card ready.</p></section>' +
-    '<section class="card"><label class="check" style="margin-top:0"><input type="checkbox" id="rok"> <span>This information is correct, and I am the patient or am allowed to register them.</span></label><div class="row"><button type="submit" id="rgo">Continue to appointment times</button></div><p class="err" id="rerr" role="alert" hidden></p></section></form>';
+    '<section class="card"><label class="check" style="margin-top:0"><input type="checkbox" id="rok"> <span>This information is correct, and I am the patient or am allowed to register them.</span></label><div class="row"><button type="submit" id="rgo">' + goText + '</button></div><p class="err" id="rerr" role="alert" hidden></p></section></form>';
+  wireChange();
   $("rdob").oninput = $("rdob").onchange = () => { $("rguard").hidden = !isMinor($("rdob").value); };
   $("rpcp").onchange = () => { $("rpcpf").hidden = $("rpcp").value !== "Yes"; };
   $("rpay").onchange = () => { $("rins").hidden = $("rpay").value !== "Insurance"; };
@@ -98,15 +103,40 @@ function renderRegister() {
       reg = { token: r.token, name: v("rfn") + " " + v("rln"), dob: v("rdob") };
       try { info = await post("/api/public-book/info", { slug }); } catch {}
       render(); window.scrollTo(0, 0);
-    } catch (x) { fail(x.message); $("rgo").disabled = false; $("rgo").textContent = "Continue to appointment times"; }
+    } catch (x) { fail(x.message); $("rgo").disabled = false; $("rgo").textContent = goText; }
   };
 }
+const callClinic = () => esc(info.clinic.name) + (info.clinic.phone ? " at " + esc(info.clinic.phone) : "");
+const change = () => '<p style="margin:10px 0 0"><button type="button" class="textbtn" data-change>' + (who === "new" ? "I\u2019m an existing patient" : "I\u2019m a new patient") + '</button></p>';
+function wireChange() { document.querySelectorAll("[data-change]").forEach(b => b.onclick = () => choose(who === "new" ? "existing" : "new")); }
+function choose(w) {
+  if (w === "existing" && info.start.existingPatients === "portal") { location.href = "/portal/" + encodeURIComponent(slug); return; }
+  if (answer() !== w) history.pushState(null, "", "#" + w);
+  who = w; st = { type: "", provider: "", mode: "", week: "", date: "", time: "" }; render(); window.scrollTo(0, 0); $("app").querySelector("h1")?.focus();
+}
+window.addEventListener("popstate", () => { if (!info || reg) return; who = answer(); render(); });
+// The first question on the clinic's link: existing or new?
+function renderStart() {
+  $("hdr").textContent = "\u00b7 " + info.clinic.name; document.title = "Appointments | " + info.clinic.name;
+  const what = { register: "Register, then choose an appointment", registerOnly: "Register online and we\u2019ll contact you to schedule", book: "Choose an appointment", off: "See how to schedule" }, has = { book: "Choose an appointment", portal: "Sign in to the patient portal", off: "See how to schedule" };
+  $("app").innerHTML = '<section class="card"><h1>Have you been seen at ' + esc(info.clinic.name) + ' before?</h1>' + (info.clinic.address ? '<p class="muted">' + esc(info.clinic.address) + '</p>' : "") + '<div class="choices"><button type="button" class="choice" data-who="existing"><strong>Yes, I\u2019m an existing patient</strong><span>' + has[info.start.existingPatients] + '</span></button><button type="button" class="choice" data-who="new"><strong>No, I\u2019m a new patient</strong><span>' + what[info.start.newPatients] + '</span></button></div><p class="muted" style="margin:16px 0 0"><strong>For an emergency, call 911.</strong> This page is not monitored for urgent needs.</p></section>';
+  document.querySelectorAll("[data-who]").forEach(b => b.onclick = () => choose(b.dataset.who));
+}
+function renderCall() {
+  const note = who === "new" ? info.start.newMessage : info.start.existingMessage;
+  $("hdr").textContent = "\u00b7 " + info.clinic.name;
+  $("app").innerHTML = '<section class="card"><h1 tabindex="-1">' + (who === "new" ? "New patients: please call us" : "Please call us to schedule") + '</h1><p style="white-space:pre-line">' + (note ? esc(note) : who === "new" ? "We aren\u2019t scheduling new patients online." : "We aren\u2019t scheduling visits online.") + '</p><p>Call ' + callClinic() + '.</p>' + change() + '</section>'; wireChange();
+}
 function render() {
-  if (isReg && !reg) return renderRegister();
+  if (!who) return renderStart();
+  if (who === "existing" && info.start.existingPatients === "portal") { $("app").innerHTML = '<section class="card"><h1 tabindex="-1">Existing patients</h1><p>Sign in to the patient portal to schedule a visit.</p><p><a class="go" href="/portal/' + encodeURIComponent(slug) + '">Go to the patient portal</a></p>' + change() + '</section>'; return wireChange(); }
+  if ((who === "new" ? info.start.newPatients : info.start.existingPatients) === "off") return renderCall();
+  if (registers() && !reg) return renderRegister();
+  if (reg && info.start.newPatients === "registerOnly") { $("app").innerHTML = '<section class="card"><h1>You\u2019re registered</h1><p class="ok" role="status">Thank you, ' + esc(reg.name) + '.</p><p>' + esc(info.clinic.name) + ' will contact you to schedule your first visit. We\u2019ll email you any forms to complete.</p><p class="muted">Questions? Call ' + callClinic() + '.</p></section>'; return; }
   const s = info.scheduling, types = BookingCore.onlineTypes(s), app = $("app");
   $("hdr").textContent = "\u00b7 " + info.clinic.name;
   if (reg && (!s.online || !types.length)) { app.innerHTML = '<section class="card"><h1>You\u2019re registered</h1><p>Online booking isn\u2019t open right now. Please call ' + esc(info.clinic.name) + (info.clinic.phone ? " at " + esc(info.clinic.phone) : "") + ' to schedule your visit. We\u2019ll email you any forms to complete.</p></section>'; return; }
-  if (!s.online || !types.length) { app.innerHTML = '<section class="card"><h1>Online booking is closed</h1><p>Please call ' + esc(info.clinic.name) + (info.clinic.phone ? " at " + esc(info.clinic.phone) : "") + ' to schedule.</p></section>'; return; }
+  if (!s.online || !types.length) { app.innerHTML = '<section class="card"><h1 tabindex="-1">Online booking is closed</h1><p>Please call ' + callClinic() + ' to schedule.</p>' + change() + '</section>'; return wireChange(); }
   const t = types.find(x => x.id === st.type) || types[0]; st.type = t.id; const modes = BookingCore.typeModes(s, t); if (!modes.includes(st.mode)) st.mode = modes.includes("In person") ? "In person" : modes[0];
   const now = BookingCore.clinicNow(s.timezone).date, last = BookingCore.dateShift(now, s.horizon);
   if (!st.week) st.week = now;
@@ -118,7 +148,7 @@ function render() {
   if (st.provider && !provList.includes(st.provider)) { st.provider = ""; st.time = ""; }
   const sl = st.date ? slotsOn(st.date) : [], chosen = sl.find(x => x.time === st.time);
   if (!chosen) st.time = "";
-  app.innerHTML = '<section class="card"><h1>Book an appointment</h1>' + steps(2) + (reg ? '<p class="ok" role="status">' + esc(reg.name) + ' is registered. Now choose a time.</p>' : "") + '<p class="muted">' + esc(info.clinic.name) + (info.clinic.address ? " \u00b7 " + esc(info.clinic.address) : "") + '</p>' + (!reg && info.register ? '<p>New here? <a href="/register/' + esc(slug) + '">Register as a new patient first</a>.</p>' : "") +
+  app.innerHTML = '<section class="card"><h1>Book an appointment</h1>' + steps(2) + (reg ? '<p class="ok" role="status">' + esc(reg.name) + ' is registered. Now choose a time.</p>' : "") + '<p class="muted">' + esc(info.clinic.name) + (info.clinic.address ? " \u00b7 " + esc(info.clinic.address) : "") + '</p>' + (who === "existing" ? '<p class="muted">Use the same name and date of birth the clinic has on file.</p>' : "") + (reg ? "" : change()) +
     '<label for="type">Appointment type</label><select id="type">' + types.map(x => '<option value="' + esc(x.id) + '"' + (x.id === t.id ? " selected" : "") + '>' + esc(x.name) + ' \u00b7 ' + x.duration + ' min</option>').join("") + '</select>' +
     '<label for="mode">Visit</label><select id="mode">' + modes.map(m => '<option value="' + esc(m) + '"' + (m === st.mode ? " selected" : "") + '>' + esc(m === "Telehealth" ? "Telehealth (video visit)" : m) + '</option>').join("") + '</select></section>' +
     '<section class="card"><h2>Choose a date and time</h2><p class="muted">Times shown in ' + esc(s.timezone.replace(/_/g, " ")) + '.</p><div class="weeknav"><button type="button" class="secondary" id="prev"' + (st.week <= now ? " disabled" : "") + '>\u2039 Earlier</button><button type="button" class="secondary" id="next"' + (BookingCore.dateShift(st.week, 7) > last ? " disabled" : "") + '>Later \u203a</button></div>' +
@@ -131,6 +161,7 @@ function render() {
       '<label class="check"><input type="checkbox" id="sms"> <span>Text me appointment reminders and form links at this number. Message and data rates may apply. Reply STOP to opt out.</span></label>') +
       '<div class="sum"><div><span>Appointment</span><strong>' + esc(t.name) + '</strong></div><div><span>When</span><strong>' + esc(fmtD(st.date)) + ', ' + fmtT(chosen.time) + '</strong></div>' + (s.anyProviderOnly ? "" : '<div><span>Provider</span><strong>' + esc(st.provider || chosen.providers[0]) + '</strong></div>') + '<div><span>Visit</span><strong>' + esc(st.mode) + '</strong></div></div>' +
       '<div class="row"><button type="submit" id="bk">Book appointment</button></div><p class="err" id="err" role="alert" hidden></p></form></section>' : "");
+  wireChange();
   $("type").onchange = e => { st.type = e.target.value; st.date = ""; render(); };
   if ($("prov")) $("prov").onchange = e => { st.provider = e.target.value; st.time = ""; render(); };
   $("mode").onchange = e => { st.mode = e.target.value; st.date = ""; st.time = ""; st.provider = ""; render(); };
@@ -143,7 +174,7 @@ function render() {
     e.preventDefault();
     const err = $("err"), fail = m => { err.textContent = m; err.hidden = false; };
     err.hidden = true;
-    const body = reg ? { slug, registration: reg.token, typeId: st.type, provider: st.provider, mode: st.mode, date: st.date, time: st.time, reason: $("rs").value.trim(), dob: reg.dob } : { slug, typeId: st.type, provider: st.provider, mode: st.mode, date: st.date, time: st.time, name: $("nm").value.trim(), dob: $("dob").value, phone: $("ph").value.trim(), email: $("em").value.trim(), reason: $("rs").value.trim(), smsConsent: $("sms").checked, website: $("website").value, tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || "") };
+    const body = reg ? { slug, registration: reg.token, typeId: st.type, provider: st.provider, mode: st.mode, date: st.date, time: st.time, reason: $("rs").value.trim(), dob: reg.dob } : { slug, who, typeId: st.type, provider: st.provider, mode: st.mode, date: st.date, time: st.time, name: $("nm").value.trim(), dob: $("dob").value, phone: $("ph").value.trim(), email: $("em").value.trim(), reason: $("rs").value.trim(), smsConsent: $("sms").checked, website: $("website").value, tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || "") };
     if (!reg) {
     if (body.name.split(/\s+/).length < 2) return fail("Enter your first and last name.");
     if (!body.dob) return fail("Enter your date of birth.");
@@ -161,7 +192,8 @@ function render() {
       window.scrollTo(0, 0);
     } catch (x) {
       if (x.status === 409) { try { info = await post("/api/public-book/info", { slug }); } catch {} st.time = ""; render(); const e2 = $("err"); }
-      fail(x.message); const b = $("bk"); if (b) { b.disabled = false; b.textContent = "Book appointment"; }
+      fail(x.message); const b = $("bk");
+      if (x.status === 422 && ["register", "registerOnly"].includes(info.start.newPatients)) { const p = document.createElement("p"), n = document.createElement("button"); n.type = "button"; n.className = "secondary"; n.textContent = "Register as a new patient"; n.onclick = () => choose("new"); p.append(n); document.querySelectorAll("[data-newhelp]").forEach(e => e.remove()); p.dataset.newhelp = ""; $("err").after(p); } if (b) { b.disabled = false; b.textContent = "Book appointment"; }
     }
   };
 }
