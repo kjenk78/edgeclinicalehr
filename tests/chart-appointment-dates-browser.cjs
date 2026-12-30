@@ -15,7 +15,7 @@ Object.assign(process.env,{EDGE_STORE:"memory",EDGE_AUTH:"mock",OWNER_EMAIL:"ad-
   await p.waitForTimeout(400); // the first screen finishes drawing before the chart opens
   const dates=()=>p.locator(".appt-date").allInnerTexts();
   await p.evaluate(c=>{clinicId=c;chart("p1");chartTab="Appointments";render()},clinic);
-  assert.deepEqual(await dates(),["Feb 9, 2027","Dec 1, 2026","Nov 3, 2026"]);await p.getByRole("columnheader",{name:"Date & time"}).waitFor();if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+"/chart-appointments.png"});
+  assert.deepEqual(await dates(),["Feb 9, 2027","Dec 1, 2026","Nov 3, 2026"]);await p.locator("th",{hasText:"Date & time"}).waitFor();if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+"/chart-appointments.png"});
   await p.evaluate(()=>nav("telehealth"));assert.deepEqual(await dates(),["Feb 9, 2027","Dec 1, 2026"]);
   await p.evaluate(()=>nav("dashboard"));assert.deepEqual(await dates(),[]);
   assert.deepEqual(errors,[]);console.log("chart appointment dates browser: ok");
