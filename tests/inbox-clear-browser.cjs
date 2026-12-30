@@ -32,7 +32,7 @@ Object.assign(process.env,{EDGE_STORE:"memory",EDGE_AUTH:"mock",OWNER_EMAIL:"ic-
   await back(doc,after);await back(two,after);
   assert.equal(await doc.locator(".inbox-table",{hasText:"metformin"}).count(),0,"the page itself was redrawn");
   // The dispensing record is untouched, and staff receive only which note is gone.
-  const seen=await doc.evaluate(()=>[db.dispenses.some(d=>d.id==="d1"&&!d.void),db.rxOrders.find(r=>r.id==="r1").status,Object.keys(db.deletedNotes),db.noteArchive.length]);assert.deepEqual(seen,[true,"Draft",["n1"],0]);
+  const seen=await doc.evaluate(()=>[db.dispenses.some(d=>d.id==="d1"&&!d.void),db.rxOrders.find(r=>r.id==="r1").status,Object.keys(db.deletedNotes),db.noteArchive.length]);assert.deepEqual(seen,[true,"Cancelled",["n1"],0],"an unsent prescription from the deleted note is cancelled; the dispense stays");
   // One provider cancels an order and finishes a task; the other's list drops both.
   await two.evaluate(()=>{const r=getRx("r2");r.status="Cancelled";db.tasks.find(t=>t.id==="t1").status="Completed";save()});await flush(two);
   let left=after.filter(t=>!["lisinopril","Task t1"].includes(t));
