@@ -217,3 +217,11 @@ See [Claim.MD integration and onboarding](claimmd-integration.md) for the
 account-specific checklist, separate payer mappings, test credentials,
 documented API client and certification/reconciliation release gates. Live
 transmission and posting remain disabled.
+
+## Live eligibility with each clinic's own key
+
+Manage site → Clearinghouse (organization administrator only). `lib/clearinghouse-live.mjs` stores each clinic's Availity
+client ID and secret or Claim.MD AccountKey encrypted, after the clearinghouse accepts it. Live checks are a separate
+switch, off by default, that asks for a business associate agreement. Requests go out only when insurance or billing staff press
+Check eligibility. Claims are still not transmitted. Inovalon has no public specification; add it only from partner documents.
+Before first use: confirm the Availity Standard Plan scope and Claim.MD JSON field names with one real, consenting person.

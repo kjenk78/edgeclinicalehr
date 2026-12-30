@@ -174,8 +174,8 @@ window.EdgeSync = (() => {
     // Two-step sign-in, when it applies, comes before any record is loaded.
     let opened;
     for (let i = 0; !opened; i++) try { opened = await EdgeAuth.api("/api/session"); } catch (e) { if (!e.mfa || i > 5) throw e; await EdgeMfa.signIn(e.mfa); }
-    const { me, db, telehealthPilot, telehealthClinics, faxClinics, scribeClinics, timeClinics, securityView, payClinics } = opened;
-    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], scribeClinics: Array.isArray(scribeClinics) ? scribeClinics : [], timeClinics: Array.isArray(timeClinics) ? timeClinics : [], securityView: securityView === true, payClinics: payClinics && typeof payClinics === "object" ? payClinics : {}, clinics: Array.isArray(me.clinics) ? me.clinics : [] };
+    const { me, db, telehealthPilot, telehealthClinics, faxClinics, scribeClinics, timeClinics, securityView, payClinics, eligibilityClinics } = opened;
+    window.EDGE_REAL = { me, db, telehealthPilot: telehealthPilot === true, telehealthClinics: Array.isArray(telehealthClinics) ? telehealthClinics : [], faxClinics: Array.isArray(faxClinics) ? faxClinics : [], scribeClinics: Array.isArray(scribeClinics) ? scribeClinics : [], timeClinics: Array.isArray(timeClinics) ? timeClinics : [], securityView: securityView === true, payClinics: payClinics && typeof payClinics === "object" ? payClinics : {}, eligibilityClinics: Array.isArray(eligibilityClinics) ? eligibilityClinics : [], clinics: Array.isArray(me.clinics) ? me.clinics : [] };
   } catch (e) {
     // A clinic chosen earlier is no longer available to this login: fall back to the home clinic.
     if (e.status === 403 && !e.mfa && sessionStorage.getItem("edge-clinic")) { sessionStorage.removeItem("edge-clinic"); location.reload(); return; }
