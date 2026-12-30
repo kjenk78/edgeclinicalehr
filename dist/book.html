@@ -60,6 +60,9 @@ const fmtD = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekd
 const answer = () => ({ "#new": "new", "#existing": "existing" })[location.hash] || "";
 let who = answer();
 const registers = () => who === "new" && ["register", "registerOnly"].includes(info.start.newPatients);
+// Kept in memory only: what the patient typed, an ID photo waiting to be sent, and a message to show after a redraw.
+let kept = {}, idPhoto = null, notice = "";
+const KEEP = ["nm", "dob", "ph", "em", "rs"];
 let info = null, st = { type: "", provider: "", mode: "", week: "", date: "", time: "" }, reg = null;
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -112,7 +115,7 @@ function wireChange() { document.querySelectorAll("[data-change]").forEach(b => 
 function choose(w) {
   if (w === "existing" && info.start.existingPatients === "portal") { location.href = "/portal/" + encodeURIComponent(slug); return; }
   if (answer() !== w) history.pushState(null, "", "#" + w);
-  who = w; st = { type: "", provider: "", mode: "", week: "", date: "", time: "" }; render(); window.scrollTo(0, 0); $("app").querySelector("h1")?.focus();
+  who = w; kept = {}; idPhoto = null; notice = ""; st = { type: "", provider: "", mode: "", week: "", date: "", time: "" }; render(); window.scrollTo(0, 0); $("app").querySelector("h1")?.focus();
 }
 window.addEventListener("popstate", () => { if (!info || reg) return; who = answer(); render(); });
 // The first question on the clinic's link: existing or new?
@@ -128,6 +131,7 @@ function renderCall() {
   $("app").innerHTML = '<section class="card"><h1 tabindex="-1">' + (who === "new" ? "New patients: please call us" : "Please call us to schedule") + '</h1><p style="white-space:pre-line">' + (note ? esc(note) : who === "new" ? "We aren\u2019t scheduling new patients online." : "We aren\u2019t scheduling visits online.") + '</p><p>Call ' + callClinic() + '.</p>' + change() + '</section>'; wireChange();
 }
 function render() {
+  KEEP.forEach(k => { if ($(k)) kept[k] = $(k).value; }); if ($("sms")) kept.sms = $("sms").checked;
   if (!who) return renderStart();
   if (who === "existing" && info.start.existingPatients === "portal") { $("app").innerHTML = '<section class="card"><h1 tabindex="-1">Existing patients</h1><p>Sign in to the patient portal to schedule a visit.</p><p><a class="go" href="/portal/' + encodeURIComponent(slug) + '">Go to the patient portal</a></p>' + change() + '</section>'; return wireChange(); }
   if ((who === "new" ? info.start.newPatients : info.start.existingPatients) === "off") return renderCall();
@@ -151,7 +155,7 @@ function render() {
   app.innerHTML = '<section class="card"><h1>Book an appointment</h1>' + steps(2) + (reg ? '<p class="ok" role="status">' + esc(reg.name) + ' is registered. Now choose a time.</p>' : "") + '<p class="muted">' + esc(info.clinic.name) + (info.clinic.address ? " \u00b7 " + esc(info.clinic.address) : "") + '</p>' + (who === "existing" ? '<p class="muted">Use the same name and date of birth the clinic has on file.</p>' : "") + (reg ? "" : change()) +
     '<label for="type">Appointment type</label><select id="type">' + types.map(x => '<option value="' + esc(x.id) + '"' + (x.id === t.id ? " selected" : "") + '>' + esc(x.name) + ' \u00b7 ' + x.duration + ' min</option>').join("") + '</select>' +
     '<label for="mode">Visit</label><select id="mode">' + modes.map(m => '<option value="' + esc(m) + '"' + (m === st.mode ? " selected" : "") + '>' + esc(m === "Telehealth" ? "Telehealth (video visit)" : m) + '</option>').join("") + '</select></section>' +
-    '<section class="card"><h2>Choose a date and time</h2><p class="muted">Times shown in ' + esc(s.timezone.replace(/_/g, " ")) + '.</p><div class="weeknav"><button type="button" class="secondary" id="prev"' + (st.week <= now ? " disabled" : "") + '>\u2039 Earlier</button><button type="button" class="secondary" id="next"' + (BookingCore.dateShift(st.week, 7) > last ? " disabled" : "") + '>Later \u203a</button></div>' +
+    '<section class="card"><h2>Choose a date and time</h2>' + (notice ? '<p class="err" role="alert" style="margin:0 0 10px">' + esc(notice) + '</p>' : "") + '<p class="muted">Times shown in ' + esc(s.timezone.replace(/_/g, " ")) + '.</p><div class="weeknav"><button type="button" class="secondary" id="prev"' + (st.week <= now ? " disabled" : "") + '>\u2039 Earlier</button><button type="button" class="secondary" id="next"' + (BookingCore.dateShift(st.week, 7) > last ? " disabled" : "") + '>Later \u203a</button></div>' +
     '<div class="days">' + days.map(d => { const n = d >= now && d <= last ? slotsOn(d).length : 0; return '<button type="button" class="day' + (d === st.date ? " sel" : "") + '" data-day="' + d + '"' + (n ? "" : " disabled") + '><small>' + new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) + '</small><strong>' + Number(d.slice(8)) + '</strong><small>' + (n ? n + " open" : "\u2014") + '</small></button>'; }).join("") + '</div>' +
     (st.date ? '<p style="margin-top:14px"><strong>' + esc(fmtD(st.date)) + '</strong></p>' + (s.anyProviderOnly ? "" : '<label for="prov">Provider working this day</label><select id="prov"><option value="">Any available provider (' + provList.length + ')</option>' + provList.map(n => '<option' + (n === st.provider ? " selected" : "") + '>' + esc(n) + '</option>').join("") + '</select>') + (sl.length ? '<div class="slots">' + sl.map(x => '<button type="button" class="slot' + (x.time === st.time ? " sel" : "") + '" data-time="' + x.time + '">' + fmtT(x.time) + '</button>').join("") + '</div>' : '<p class="muted">No open times this day.</p>') : '<p class="muted" style="margin-top:14px">No open times this week. Try later dates.</p>') + '</section>' +
     (chosen ? '<section class="card"><h2>' + (reg ? "Confirm your appointment" : "Your details") + '</h2><form id="bf" novalidate>' + (reg ? "" : '<div class="grid2"><div><label for="nm">Full name</label><input id="nm" autocomplete="name" maxlength="120"></div><div><label for="dob">Date of birth</label><input id="dob" type="date" autocomplete="bday"></div>' +
@@ -161,6 +165,8 @@ function render() {
       '<label class="check"><input type="checkbox" id="sms"> <span>Text me appointment reminders and form links at this number. Message and data rates may apply. Reply STOP to opt out.</span></label>') +
       '<div class="sum"><div><span>Appointment</span><strong>' + esc(t.name) + '</strong></div><div><span>When</span><strong>' + esc(fmtD(st.date)) + ', ' + fmtT(chosen.time) + '</strong></div>' + (s.anyProviderOnly ? "" : '<div><span>Provider</span><strong>' + esc(st.provider || chosen.providers[0]) + '</strong></div>') + '<div><span>Visit</span><strong>' + esc(st.mode) + '</strong></div></div>' +
       '<div class="row"><button type="submit" id="bk">Book appointment</button></div><p class="err" id="err" role="alert" hidden></p></form></section>' : "");
+  notice = "";
+  KEEP.forEach(k => { if ($(k) && kept[k]) $(k).value = kept[k]; }); if ($("sms") && kept.sms) $("sms").checked = true;
   wireChange();
   $("type").onchange = e => { st.type = e.target.value; st.date = ""; render(); };
   if ($("prov")) $("prov").onchange = e => { st.provider = e.target.value; st.time = ""; render(); };
@@ -181,17 +187,27 @@ function render() {
     if (!body.phone && !body.email) return fail("Enter a mobile phone number or an email address.");
     }
     $("bk").disabled = true; $("bk").textContent = "Booking\u2026";
-    try {
-      const r = await post("/api/public-book/book", body);
+    const taken = async m => { try { info = await post("/api/public-book/info", { slug }); } catch {} st.time = ""; notice = m; render(); window.scrollTo(0, 0); };
+    const finish = r => {
+      idPhoto = null; kept = {};
       const booked = '<section class="card"><h1>You\u2019re booked</h1><p class="ok">' + esc(r.type) + ' with ' + esc(r.provider) + '</p><div class="sum"><div><span>When</span><strong>' + esc(fmtD(r.date)) + ', ' + fmtT(r.time) + ' \u2013 ' + fmtT(r.end) + '</strong></div><div><span>Visit</span><strong>' + esc(r.mode) + '</strong></div><div><span>Clinic</span><strong>' + esc(r.clinic) + '</strong></div><div><span>Confirmation</span><strong>' + esc(r.confirmation) + '</strong></div></div>' + (r.formsToken ? '<div style="margin-top:18px"><h2>One more step: your new-patient forms</h2><p>Sign your consent and answer the health history questions. It takes about 10 minutes. You\u2019ll confirm your date of birth first.</p><p><a class="go" href="/sign/' + encodeURIComponent(r.formsToken) + '">Complete your forms now</a></p>' + (r.formsSent ? '<p class="muted">Not now? We also sent you a secure link.</p>' : "") + '</div>' : r.formsSent ? '<p style="margin-top:14px">We sent you a secure link to complete your forms before the visit.</p>' : reg ? '<p style="margin-top:14px">If you have forms to complete before the visit, we\u2019ll send you a secure link.</p>' : "") + '<p class="muted" style="margin-top:14px">To change or cancel, call ' + esc(info.clinic.name) + (info.clinic.phone ? " at " + esc(info.clinic.phone) : "") + '.' + (r.formsToken ? "" : " You can close this page.") + '</p></section>';
       const showBooked = extra => { app.innerHTML = booked + (extra || ""); };
       if (r.photoToken && window.PhotoID) {
         app.innerHTML = booked + '<div id="pid"></div>';
-        PhotoID.render($("pid"), { clinic: info.clinic.name, intro: r.photoId && r.photoId.reason === "expired" ? "The photo ID we have on file has expired. Please upload a photo of your current government-issued photo ID (driver\u2019s license, state ID or passport)." : "", upload: (image, expires) => post("/api/public-sign/photo-id", { token: r.photoToken, dob: body.dob, image, expires }), done: ok => showBooked('<section class="card"><p class="' + (ok ? 'ok' : 'muted') + '">' + (ok ? 'Thank you. Your ID photo was saved to your chart.' : 'No problem. Please have your photo ID ready to show at the start of your video visit.') + '</p></section>') });
+        PhotoID.render($("pid"), { clinic: info.clinic.name, intro: PhotoID.intro(r.photoId?.reason), upload: (image, expires) => post("/api/public-sign/photo-id", { token: r.photoToken, dob: body.dob, image, expires }), done: ok => showBooked('<section class="card"><p class="' + (ok ? 'ok' : 'muted') + '">' + (ok ? 'Thank you. Your ID photo was saved to your chart.' : (r.mode === "Telehealth" ? 'No problem. Please have your photo ID ready to show at the start of your video visit.' : 'No problem. Please bring your photo ID to your visit.')) + '</p></section>') });
       } else showBooked();
       window.scrollTo(0, 0);
-    } catch (x) {
-      if (x.status === 409) { try { info = await post("/api/public-book/info", { slug }); } catch {} st.time = ""; render(); const e2 = $("err"); }
+    };
+    try { finish(await post("/api/public-book/book", idPhoto ? { ...body, photo: idPhoto } : body)); }
+    catch (x) {
+      if (x.status === 409) return taken(x.message);
+      // The clinic requires an ID photo. The visit is booked only when it's sent.
+      if (x.status === 428 && window.PhotoID) {
+        let r = null; KEEP.forEach(k => { if ($(k)) kept[k] = $(k).value; }); if ($("sms")) kept.sms = $("sms").checked;
+        app.innerHTML = '<div id="pid"></div>'; window.scrollTo(0, 0);
+        return PhotoID.render($("pid"), { clinic: info.clinic.name, intro: PhotoID.intro("required"), sendText: "Send photo and book", skipText: "Back", done: ok => ok ? finish(r) : render(),
+          upload: async (image, expires) => { idPhoto = { image, expires }; try { r = await post("/api/public-book/book", { ...body, photo: idPhoto }); } catch (e) { if (e.status !== 409) { idPhoto = null; throw e; } await taken(e.message + " Your ID photo is ready, so you won\u2019t need to add it again."); return new Promise(() => {}); } } });
+      }
       fail(x.message); const b = $("bk");
       if (x.status === 422 && ["register", "registerOnly"].includes(info.start.newPatients)) { const p = document.createElement("p"), n = document.createElement("button"); n.type = "button"; n.className = "secondary"; n.textContent = "Register as a new patient"; n.onclick = () => choose("new"); p.append(n); document.querySelectorAll("[data-newhelp]").forEach(e => e.remove()); p.dataset.newhelp = ""; $("err").after(p); } if (b) { b.disabled = false; b.textContent = "Book appointment"; }
     }

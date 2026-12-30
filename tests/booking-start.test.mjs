@@ -3,7 +3,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";
-const {store}=await import("../lib/store.mjs"),{publicRegister,publicBook,publicBookInfo,startPolicy}=await import("../lib/api.mjs"),BC=createRequire(import.meta.url)("../dist/booking-core.js");
+const {store}=await import("../lib/store.mjs"),{publicRegister,publicBook,publicBookInfo,startPolicy,openSignLink}=await import("../lib/api.mjs"),BC=createRequire(import.meta.url)("../dist/booking-core.js");
 const every=[0,1,2,3,4,5,6],rec=(coll,x)=>({coll:"records",id:coll+"__"+x.id,fields:{coll,rid:x.id,clinic:coll==="clinics"?x.id:x.clinic,patient:coll==="patients"?x.id:x.patient||"",data:JSON.stringify(x)}});
 const all=async coll=>(await store.query("records",[["coll",coll]])).map(r=>JSON.parse(r.data));
 let n=0;const ip=()=>"10.1.0."+(++n);
@@ -35,4 +35,26 @@ test("existing patients can be sent to the portal or asked to call",async()=>{
 test("wrong guesses use up the hourly limit, and messages are trimmed",async()=>{
  const s=await site("lim",{newPatients:"off",newMessage:" "+"x".repeat(900)});assert.equal(s.info.start.newMessage.length,300);
  for(let i=0;i<5;i++)await assert.rejects(s.book({who:"existing",name:"Guess Person"+i},"10.9.8.7"),{status:422});await assert.rejects(s.book(robin,"10.9.8.7"),{status:429});
+});
+
+const jpg="data:image/jpeg;base64,"+Buffer.from([0xff,0xd8,0xff,1,2,3]).toString("base64"),photo={image:jpg,expires:"2099-01-01"},ids=async(clinic,name)=>(await all("patients")).find(p=>p.clinic===clinic&&p.name===name)?.docs?.filter(d=>d.category==="Identification")||[];
+test("photo ID stays telehealth only until a clinic chooses, and can be turned off or asked of every new patient",async()=>{
+ assert.equal(startPolicy({}).photoId,"telehealth");assert.equal(startPolicy({booking:{photoId:"constructor"}}).photoId,"telehealth");
+ for(const [photoId,want] of [[undefined,null],["telehealth",null],["off",null],["ask","new"]]){const s=await site("id"+photoId,{newPatients:"register",photoId}),r=await s.register(),b=await s.book({registration:r.token});assert.equal(b.photoId?.reason||null,want,String(photoId));assert.equal(!!b.photoToken,!!want);
+  const f=await openSignLink({token:b.formsToken,dob:"1990-02-03"},ip());assert.equal(f.photoId?.reason||null,want);assert.equal((await s.book(robin)).photoId,null,"existing patients aren't asked")}
+});
+test("off also stops the telehealth request; the standard setting keeps it",async()=>{
+ for(const [photoId,want] of [["off",null],["telehealth","telehealth"]]){const s=await site("tele"+photoId,{newPatients:"book",photoId}),c=(await all("clinics")).find(x=>x.id==="tele"+photoId);c.scheduling.telehealth={enabled:true,hours:c.scheduling.hours};c.scheduling.types[0].modes=["Telehealth"];await store.commit([rec("clinics",c)]);
+  const b=await s.book({who:"new",mode:"Telehealth"});assert.equal(b.mode,"Telehealth");assert.equal(b.photoId?.reason||null,want)}
+});
+test("required: nothing is booked or saved until a current ID photo arrives, however the patient answers",async()=>{
+ const s=await site("req",{newPatients:"register",photoId:"required"}),visits=async()=>(await all("appointments")).filter(a=>a.clinic==="req").length,r=await s.register();
+ await assert.rejects(s.book({registration:r.token}),{status:428});await assert.rejects(s.book({registration:r.token,photo:{image:jpg,expires:"2020-01-01"}}),{status:400});await assert.rejects(s.book({registration:r.token,photo:{image:"data:image/jpeg;base64,AAAA",expires:"2099-01-01"}}),{status:400});
+ await assert.rejects(s.book({who:"existing"}),{status:428},"coming back as an existing patient doesn't skip it");assert.equal(await visits(),0);assert.equal((await ids("req","Casey Newperson")).length,0);
+ const b=await s.book({registration:r.token,photo});assert.equal(b.booked,true);assert.equal(b.photoId,null);const [d]=await ids("req","Casey Newperson");assert.equal(d.expires,"2099-01-01");assert.equal(d.uploadedVia,"Online registration link");assert.equal(await visits(),1);
+ assert.equal((await s.book({who:"existing"})).booked,true,"once on file, not asked again");assert.equal((await s.book(robin)).booked,true,"existing patients aren't asked");
+});
+test("required without registration, and a registration that matches a chart never adds a photo to it",async()=>{
+ const s=await site("reqb",{newPatients:"book",photoId:"required"});await assert.rejects(s.book({who:"new"}),{status:428});await assert.rejects(s.book({who:"existing"}),{status:428});assert.equal(await s.mine(),1,"no chart yet");assert.equal((await s.book({who:"new",photo})).booked,true);assert.equal((await ids("reqb","Casey Newperson")).length,1);
+ const m=await site("reqm",{newPatients:"register",photoId:"required"}),r=await m.register({first:"Robin",last:"Example",dob:"1980-05-05"});assert.equal((await m.book({registration:r.token,photo})).booked,true);assert.equal((await ids("reqm","Robin Example")).length,0);
 });

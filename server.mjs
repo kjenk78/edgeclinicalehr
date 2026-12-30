@@ -240,7 +240,7 @@ async function handleApi(req, path) {
   if (path === "/api/public-login/info" && req.method === "POST") return publicLoginInfo(await readBody(req, 2048), clientIp);
   if (path === "/api/public-book/info" && req.method === "POST") return publicBookInfo(await readBody(req, 4096), clientIp);
   if (path === "/api/public-book/register" && req.method === "POST") return publicRegister(await readBody(req, 8192), clientIp);
-  if (path === "/api/public-book/book" && req.method === "POST") return publicBook(await readBody(req, 8192), clientIp, automaticTelehealthOptions());
+  if (path === "/api/public-book/book" && req.method === "POST") return publicBook(await readBody(req, 700000), clientIp, automaticTelehealthOptions());
   if (path === "/api/public-sign/photo-id" && req.method === "POST") return photoIdViaLink(await readBody(req, 700000), clientIp);
   if (path === "/api/public-sign/intake" && req.method === "POST") return intakeViaLink(await readBody(req, 60000), clientIp);
   if (path === "/api/public-sign/submit" && req.method === "POST") return signViaLink(await readBody(req, 600000), { ip: clientIp, userAgent: req.headers["user-agent"] || "" });
