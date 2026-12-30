@@ -775,7 +775,7 @@
   function filledCount(sec, v) { return sec.items.filter(function (it) { var x = v[it[1]]; if (v[it[1] + "_x"] && String(v[it[1] + "_x"]).trim()) return true; return it[0] !== "n" && (Array.isArray(x) ? x.length : x && typeof x === "object" ? Object.keys(x).some(function (q) { return x[q] && !/^\d+_0$/.test(q); }) : !!x); }).length; }
   // opts.part: only that SOAP part ("S", "O", "A", "P" or "B"); opts.before[secId]: html placed first in a section.
   function render(psy, open, opts) {
-    var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
+    var tpl = templateFor(psy); if (!tpl) return "";
     opts = opts || {};
     var v = psy.v || {}, before = opts.before || {}, combined=opts.combinedMedications===true;
     var html = tpl.sections.filter(function (sec) { return (!combined || !isMedicationReview(sec)) && (!opts.part || sec.part === opts.part) && (!opts.only || opts.only.indexOf(sec.id) >= 0) && (!opts.skip || opts.skip.indexOf(sec.id) < 0); }).map(function (sec) {
@@ -794,7 +794,7 @@
     return html ? '<div class="psy-note">' + html + '</div>' : "";
   }
   function renderItems(psy, keys, opts) {
-    var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
+    var tpl = templateFor(psy); if (!tpl) return "";
     var v = psy.v || {};
     return tpl.sections.filter(function(s){return s.part === "O";}).flatMap(function(s){return s.items;}).filter(function(it){return keys.indexOf(it[1]) >= 0;}).map(function(it){return itemHtml(it,v,opts);}).join("");
   }
@@ -814,7 +814,7 @@
 
   // ---------- Capture ----------
   function capture(form, psy) {
-    var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return;
+    var tpl = templateFor(psy); if (!tpl) return;
     var v = psy.v = psy.v || {};
     tpl.sections.forEach(function (sec) {
       sec.items.forEach(function (it) {
@@ -873,7 +873,7 @@
   }
   function text(psy, part, opts) {
     opts = opts || {};
-    var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return "";
+    var tpl = templateFor(psy); if (!tpl) return "";
     var v = psy.v || {};
     return tpl.sections.filter(function (s) { return s.part === part && (!opts.only || opts.only.indexOf(s.id) >= 0) && (!opts.skip || opts.skip.indexOf(s.id) < 0); }).map(function (sec) {
       var body = sec.items.filter(function(it){return !opts.skipMedicationGrid || it[1]!=="rxT";}).map(function (it) { var t=itemText(it,v);return opts.skipMedicationGrid&&it[1]==="action"&&t?"Previously recorded section-wide action (not assigned to rows): "+t:t; }).filter(Boolean);
@@ -894,7 +894,7 @@
       return sec.h + ":\n" + body.join("\n");
     }).filter(Boolean).join(opts.sectionSpacing ? "\n\n" : "\n");
   }
-  function documented(psy) { var tpl = TEMPLATES[psy && psy.tpl]; if (!tpl) return 0; return tpl.sections.reduce(function (a, s) { return a + filledCount(s, psy.v || {}); }, 0); }
+  function documented(psy) { var tpl = templateFor(psy); if (!tpl) return 0; return tpl.sections.reduce(function (a, s) { return a + filledCount(s, psy.v || {}); }, 0); }
 
   // ---------- Prefill from the patient's psychiatric intake ----------
   var MAP = {
@@ -1427,6 +1427,37 @@
     return Object.assign({},sec,{h:"Review of systems",items:[["wmros","wmRos","Review of systems"]]});
   });
   var TEMPLATES = { init: { name: "Psychiatric initial evaluation", sections: PSYINIT, family: "psych" }, fu: { name: "Psychiatric follow-up", sections: FU, family: "psych" }, pcinit: { name: "Primary care initial evaluation", sections: PCINIT, family: "pc" }, pcfu: { name: "Primary care follow-up", sections: PCFU, family: "pc" }, wminit: { name: "Weight management initial evaluation", sections: WMINIT, family: "wm" }, wmfu: { name: "Weight management follow-up", sections: WMFU, family: "wm" } };
+  // Clinic copies contain an independent configuration, not mutable master definitions.
+  // Protect integrated clinical controls, coded choices, safety screens and medication/coding workflows.
+  var OPTIONAL_SECTIONS=new Set(["hpi","int","soc","life","fam"]);
+  function editablePrompts(master){
+    var t=TEMPLATES[master];if(!t)return [];
+    return t.sections.filter(s=>OPTIONAL_SECTIONS.has(s.id)).flatMap(s=>s.items.filter(i=>["c","r","t","a"].includes(i[0])).map(i=>({key:s.id+":"+i[1],section:s.h,label:i[2]})));
+  }
+  function normalizeClinicConfig(master,config){
+    if(!Object.hasOwn(TEMPLATES,master)||!config||typeof config!=="object"||Array.isArray(config))return null;
+    var allowed=new Set(editablePrompts(master).map(x=>x.key));
+    if(!Array.isArray(config.hidden)||config.hidden.length>allowed.size||config.hidden.some(k=>!allowed.has(k)))return null;
+    if(!Array.isArray(config.prompts)||config.prompts.length>20)return null;
+    var prompts=[],seen=new Set();
+    for(var row of config.prompts){
+      if(!row||typeof row!=="object"||!["S","O","A","P"].includes(row.part)||typeof row.id!=="string"||!/^p[a-z0-9]{8,24}$/.test(row.id)||seen.has(row.id)||typeof row.label!=="string"||!row.label.trim()||row.label.trim().length>160)return null;
+      seen.add(row.id);prompts.push({id:row.id,part:row.part,label:row.label.trim()});
+    }
+    return {hidden:[...new Set(config.hidden)].sort(),prompts};
+  }
+  function templateFor(psy){
+    var t=psy&&TEMPLATES[psy.tpl];if(!t)return null;
+    var copy=psy.clinicTemplate, config=copy&&copy.masterKey===psy.tpl&&normalizeClinicConfig(psy.tpl,copy);
+    if(!config)return t;
+    var hidden=new Set(config.hidden), sections=t.sections.map(s=>({...s,items:s.items.filter(i=>!hidden.has(s.id+":"+i[1]))}));
+    // Append a separate narrative section for each SOAP part. Nothing is prefilled.
+    for(var part of ["S","O","A","P"]){
+      var items=config.prompts.filter(r=>r.part===part).map(r=>["a","clinic_"+r.id,r.label]);
+      if(items.length)sections.push({id:"clinic_"+part,part,h:"Clinic-specific documentation",items});
+    }
+    return {...t,name:copy.name,sections};
+  }
   var CSS = ".psy-note .psy-part{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:15px}.psy-note .psy-part .soap-letter{width:24px;height:24px;font-size:13px}" +
     ".psy-sec{border:1px solid #d7e1e7;border-radius:10px;margin:6px 0;background:#fbfcfd}.psy-sec>summary{cursor:pointer;padding:10px 14px;font-weight:650;list-style:none}.psy-sec>summary::-webkit-details-marker{display:none}.psy-sec>summary::before{content:'\\25B8';display:inline-block;margin-right:8px;transition:transform .15s}.psy-sec[open]>summary::before{transform:rotate(90deg)}" +
     ".psy-body{padding:4px 14px 14px;display:grid;gap:10px}.psy-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:start}.psy-lab{font-size:13px;font-weight:600;color:#33454f;padding-top:4px}" +
@@ -1438,6 +1469,6 @@
     ".psy-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 6px}@media(max-width:640px){.psy-row,.psy-line{grid-template-columns:1fr}}" +
     ".wm-ros{display:grid;gap:8px}.wm-ros-system{border:1px solid #d7e1e7;border-radius:8px;background:#fff;overflow:hidden}.wm-ros-system>summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 12px;font-weight:650;list-style:none}.wm-ros-system>summary::-webkit-details-marker{display:none}.wm-ros-system>summary::before{content:'▶';font-size:11px;color:#5c6f79}.wm-ros-system[open]>summary::before{transform:rotate(90deg)}.wm-ros-system>summary small{margin-left:auto;color:#526976;font-weight:500;text-align:right}.wm-ros-body{display:grid;gap:7px;padding:9px 12px 13px;border-top:1px solid #e4ebee}.wm-ros-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 3px}.wm-ros-row{display:grid;grid-template-columns:minmax(110px,1fr) auto;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid #edf2f5;font-size:13px}.wm-ros-choice{display:inline-flex;flex-wrap:wrap;gap:3px}.wm-ros-choice label{display:inline-flex;position:relative;cursor:pointer}.wm-ros-choice input{position:absolute;opacity:0;width:1px;height:1px}.wm-ros-choice span{border:1px solid #c9d6dd;border-radius:6px;background:#fff;padding:5px 9px;white-space:nowrap;font-size:12px}.wm-ros-choice input:checked+span{border-color:#9aabb5;background:#edf2f5;color:#33454f}.wm-ros-choice input[value=denied]:checked+span{border-color:#2c7969;background:#e5f4ed;color:#185d4d;font-weight:700}.wm-ros-choice input[value=endorsed]:checked+span{border-color:#b7791f;background:#fff3d8;color:#825712;font-weight:700}.wm-ros-choice input:focus-visible+span{outline:2px solid #1678a0;outline-offset:2px}.wm-ros-other{display:grid;gap:5px;font-size:13px;font-weight:600;margin-top:5px}.wm-ros-other textarea{width:100%;border:1px solid #c9d6dd;border-radius:7px;padding:7px 9px;font:inherit;font-weight:400;resize:vertical;background:#fff}@media(max-width:640px){.wm-ros-row{grid-template-columns:1fr;gap:5px}.wm-ros-choice span{padding:5px 7px}}";
 
-  var PN = { PX: PX, pxClean: pxClean, pxToggle: pxToggle, pxNormal: pxNormal, pxAbnormal: pxAbnormal, pxConflicts: pxConflicts, pxMismatch: pxMismatch, labInterpretationOptions:labInterpretationOptions, TEMPLATES: TEMPLATES, render: render, renderItems: renderItems, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, parseRegimen:parseRegimen,medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
+  var PN = { PX: PX, pxClean: pxClean, pxToggle: pxToggle, pxNormal: pxNormal, pxAbnormal: pxAbnormal, pxConflicts: pxConflicts, pxMismatch: pxMismatch, labInterpretationOptions:labInterpretationOptions, TEMPLATES: TEMPLATES, editablePrompts:editablePrompts, normalizeClinicConfig:normalizeClinicConfig, templateFor:templateFor, render: render, renderItems: renderItems, capture: capture, text: text, prefill: prefill, documented: documented, mdm: mdm, hasPart: hasPart, PART_LABEL: PART_LABEL, CSS: CSS, parseRegimen:parseRegimen,medicationRows:medicationRows, medicationRowCount:medicationRowCount, syncMedicationSnapshot:syncMedicationSnapshot, remapMedicationGrid:remapMedicationGrid, upgradeWeightDraft:upgradeWeightDraft, usesStructuredRos:usesStructuredRos, upgradePsychInitialRos:upgradePsychInitialRos, remapPsychRos:remapPsychRos, weightRosAction:weightRosAction, updateWeightRosSummaries:updateWeightRosSummaries, weightRosLabels:WEIGHT_ROS.map(function(sys){return sys[1];}) };
   if (typeof module !== "undefined" && module.exports) module.exports = PN; else root.PN = PN;
 })(typeof self !== "undefined" ? self : this);

@@ -14,10 +14,24 @@ Object.assign(process.env,{EDGE_STORE:"memory",EDGE_AUTH:"mock",PORT:"18895",OWN
  await p.getByRole("button",{name:"Book appointment"}).click();await p.getByText("Your visit isn\u2019t booked yet.").waitFor();assert.equal((await rows("appointments")).length,0);
  await p.getByRole("button",{name:"Back"}).click();assert.equal(await p.locator("#rs").inputValue(),"First visit");await p.getByRole("button",{name:"Book appointment"}).click();
  const png=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=300;c.height=190;const x=c.getContext("2d");x.fillStyle="#dde";x.fillRect(0,0,300,190);x.fillStyle="#000";x.fillText("SAMPLE",40,90);return c.toDataURL("image/png").split(",")[1]});
- await p.locator("#pidFile").setInputFiles({name:"id.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});await p.locator("#pidExp").waitFor();await p.waitForFunction(()=>!/Reading/.test(document.getElementById("pidExpNote").textContent),null,{timeout:60000});await p.locator("#pidExp").fill("2099-01-01");await shot(p,"id-step");
+ await p.locator("#pidFile").setInputFiles({name:"id.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});await p.locator("#pidExp").waitFor();await p.waitForFunction(()=>!/Reading/.test(document.getElementById("pidExpNote").textContent),null,{timeout:60000});await p.locator("#pidExp").fill("2099-01-01");
+ const back=await p.evaluate(()=>{const c=document.createElement("canvas");c.width=300;c.height=190;const x=c.getContext("2d");x.fillStyle="#eef";x.fillRect(0,0,300,190);x.fillStyle="#000";x.fillText("FICTIONAL BACK",40,90);return c.toDataURL("image/png").split(",")[1]});
+ assert.equal(await p.getByLabel("Back of photo ID (optional)").isVisible(),true);
+ assert.equal(await p.getByRole("button",{name:"Send photo and book"}).isEnabled(),true,"Front alone remains accepted");
+ await p.locator("#pidBackFile").setInputFiles({name:"back.png",mimeType:"image/png",buffer:Buffer.from(back,"base64")});
+ await p.getByAltText("Back of your photo ID").waitFor();
+ await p.getByRole("button",{name:"Remove back photo"}).click();
+ assert.equal(await p.getByRole("button",{name:"Send photo and book"}).isEnabled(),true);
+ await p.locator("#pidBackFile").setInputFiles({name:"back.png",mimeType:"image/png",buffer:Buffer.from(back,"base64")});
+ await p.getByAltText("Back of your photo ID").waitFor();
+ await shot(p,"id-step");
  // Someone else takes the time while the photo is being taken.
  const other={id:"other",clinic:c.id,patient:"x",date:day,time,duration:60,provider:"Dr Test",status:"Scheduled"};await store.commit([{coll:"records",id:"appointments__other",fields:{coll:"appointments",rid:"other",clinic:c.id,patient:"x",data:JSON.stringify(other)}}]);
  await p.getByRole("button",{name:"Send photo and book"}).click();await p.getByText("Your ID photo is ready, so you won\u2019t need to add it again.").waitFor();await shot(p,"id-taken");assert.equal((await rows("patients")).filter(x=>x.name==="Casey Newperson").length,0);
  await p.locator(".slot").last().click();assert.equal(await p.locator("#nm").inputValue(),"Casey Newperson");await p.getByRole("button",{name:"Book appointment"}).click();await p.getByRole("heading",{name:/You.re booked/}).waitFor();
- const pt=(await rows("patients")).find(x=>x.name==="Casey Newperson");assert.equal(pt.docs.filter(d=>d.category==="Identification").length,1);assert.equal(await p.evaluate(()=>JSON.stringify([{...localStorage},{...sessionStorage}])),"[{},{}]","nothing is kept in the browser");
+ const pt=(await rows("patients")).find(x=>x.name==="Casey Newperson");assert.equal(pt.docs.filter(d=>d.category==="Identification").length,1);
+ const idDoc=pt.docs.find(d=>d.category==="Identification");
+ assert.equal(idDoc.expires,"2099-01-01");
+ const combined=await p.evaluate(async data=>{const img=new Image();img.src=data;await img.decode();return [img.naturalWidth,img.naturalHeight]},idDoc.data);
+ assert.ok(combined[0]>=300&&combined[1]>380,"Both sides stored as one labeled image");assert.equal(await p.evaluate(()=>JSON.stringify([{...localStorage},{...sessionStorage}])),"[{},{}]","nothing is kept in the browser");
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errs,[]);await b.close();console.log("New patient ID browser test passed");process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});

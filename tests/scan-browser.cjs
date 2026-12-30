@@ -9,10 +9,10 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
  const clinic=db.clinics[0].id;
  const seed=await fetch(base+'/api/records',{method:"POST",headers:auth,body:JSON.stringify({upserts:[{coll:"patients",item:{id:"scan-patient",clinic,name:"Fictional Scan Patient",dob:"1980-01-01",sex:"Female",phone:"5550000000",email:"",ins:"Cash",dx:[],docs:[],medications:[],vaccines:[],intakes:[]}}],deletes:[]})});
  assert.ok(seed.ok,await seed.text());
- const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:950}});page.on("pageerror",e=>console.error("PAGE",e.message));
-  await page.addInitScript(()=>sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:scan-test@example.invalid",refreshToken:"",exp:Date.now()+3600000})));
+  await page.addInitScript(()=>window===window.top&&sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:scan-test@example.invalid",refreshToken:"",exp:Date.now()+3600000})));
   // Emulate only the local directory/protocol boundary with synthetic JPEGs;
   // the real EHR browser, document preview and API remain under test.
   await page.addInitScript(()=>{
@@ -88,7 +88,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
     const href=await link.getAttribute("href");
     assert.match(href,/^edgeclinical-scan:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     const prefix="scan-"+href.slice("edgeclinical-scan:".length);
-    assert.deepEqual(JSON.parse(await page.evaluate(prefix=>window.scanFixture.text(prefix+".request"),prefix)),{v:2,remaining:6});
+    assert.deepEqual(JSON.parse(await page.evaluate(prefix=>window.scanFixture.text(prefix+".request"),prefix)),{v:2,remaining:2});
     return prefix;
   }
   async function cleaned(){
@@ -114,9 +114,14 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   await page.getByText(/Identification scan/).waitFor();
   const docs=async()=> (await (await fetch(base+"/api/scans/list?"+new URLSearchParams({clinic,patient:"scan-patient"}),{headers:auth})).json()).docs;
   const saved=(await docs()).find(d=>d.category==="Identification");
-  assert.ok(saved);assert.equal(saved.type,"application/pdf");assert.equal(saved.source,"Workstation scanner");assert.equal(saved.data,undefined);
+  assert.ok(saved);assert.equal(saved.type,"image/jpeg");assert.equal(saved.source,"Workstation scanner");assert.equal(saved.data,undefined);
   const downloaded=await (await fetch(base+"/api/scans/file?"+new URLSearchParams({clinic,patient:"scan-patient",id:saved.id}),{headers:auth})).json();
-  assert.match(Buffer.from(downloaded.data,"base64").toString("latin1"),/\/Count 2\b/);
+  assert.equal(downloaded.doc.category,"Identification");
+  const dimensions=await page.evaluate(async data=>{const im=new Image();im.src="data:image/jpeg;base64,"+data;await im.decode();return [im.naturalWidth,im.naturalHeight]},downloaded.data);
+  assert.ok(dimensions[0]>=480&&dimensions[1]>640,"Both labeled card images are stacked in one JPEG");
+  await page.getByText(/Identification scan/).first().locator("xpath=ancestor::div[contains(@class,'file-row')]").getByRole("button",{name:"View",exact:true}).click();
+  await page.locator("#edge-scan-viewer img").waitFor();
+  await page.evaluate(()=>close());
   // A canceled or incomplete batch never saves to a chart and cleans only job files.
   await page.locator('[data-action="scaninsurance:scan-patient"]').click();
   assert.equal(await page.locator("#edge-scan-category").inputValue(),"Insurance Card");
@@ -135,6 +140,60 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   assert.equal(await page.getByAltText("Scanned page 1").count(),0);
   assert.ok(await page.locator("#edge-scan-save").isDisabled());
   assert.equal((await docs()).length,2);
+  // Photo ID capture permits one side alone, preserves the expiry, and supports
+  // the generic manual upload action with explicit optional-back review.
+  await page.evaluate(()=>close());
+  await page.locator('[data-action="scanfile:scan-patient"]').click();
+  await page.locator("#edge-scan-category").selectOption("Identification");
+  await page.getByText("Step 1 of 2: FRONT of the ID").waitFor();
+  await page.waitForFunction(()=>!document.getElementById("edge-scan-pick").disabled);
+  await page.locator("#edge-scan-input").setInputFiles({name:"front.png",mimeType:"image/png",buffer:png});
+  await page.getByText("Step 2 of 2: BACK of the ID (optional)").waitFor();
+  await page.locator("#edge-scan-expires").fill("2099-01-01");
+  await page.locator("#edge-scan-noback").click();
+  await page.getByText("Front only captured",{exact:false}).waitFor();
+  await page.locator("#edge-scan-addback").click();
+  await page.getByText("Step 2 of 2: BACK of the ID (optional)").waitFor();
+  await page.locator("#edge-scan-confirm").check();
+  assert.ok(await page.locator("#edge-scan-save").isEnabled(),"front only needs no mandatory extra step");
+  await page.locator("#edge-scan-save").click();await page.getByText("Final file to save").waitFor();
+  await page.locator("#edge-scan-revise").click();await page.getByText("Front of ID",{exact:true}).waitFor();
+  await page.locator("#edge-scan-confirm").check();await page.locator("#edge-scan-save").click();await page.getByText("Final file to save").waitFor();
+  await page.locator("#edge-scan-confirm").check();await page.locator("#edge-scan-save").click();
+  await page.waitForFunction(()=>!document.getElementById("edge-scan-modal"));
+  await page.evaluate(()=>EdgeSync.flushConfirmed());
+  const frontOnly=(await docs()).find(d=>d.category==="Identification"&&d.source==="Scan to folder");
+  assert.ok(frontOnly);assert.equal(frontOnly.type,"image/jpeg");
+  const scanPt=(await (await fetch(base+"/api/session",{headers:auth})).json()).db.patients.find(p=>p.id==="scan-patient");
+  assert.equal(scanPt.docs.find(d=>d.scanRef===frontOnly.id).expires,"2099-01-01");
+
+  // Staff camera: real browser uses Chromium's synthetic camera stream, not hardware.
+  await page.locator('[data-action="scanid:scan-patient"]').click();
+  await page.locator("#edge-scan-camera").click();
+  await page.waitForFunction(()=>document.getElementById("edge-scan-video").videoWidth>0);
+  await page.locator("#edge-scan-snap").click();await page.getByText("Front of ID",{exact:true}).waitFor();
+  await page.locator("#edge-scan-snap").click();await page.getByText("Back of ID",{exact:true}).waitFor();
+  await page.locator("#edge-scan-confirm").check();await page.locator("#edge-scan-save").click();await page.getByText("Final file to save").waitFor();
+  await page.locator("#edge-scan-confirm").check();await page.locator("#edge-scan-save").click();
+  await page.waitForFunction(()=>!document.getElementById("edge-scan-modal"));
+  assert.equal((await docs()).filter(d=>d.source==="Camera capture"&&d.category==="Identification").length,1);
+
+  // Existing single-file ID PDFs remain valid (including old front-only scans).
+  await page.locator('[data-action="scanid:scan-patient"]').click();
+  await page.waitForFunction(()=>!document.getElementById("edge-scan-pick").disabled);
+  let pdfBody="%PDF-1.4\n",offsets=[];
+  ["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>","<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 190] >>"].forEach((obj,i)=>{offsets.push(pdfBody.length);pdfBody+=(i+1)+" 0 obj\n"+obj+"\nendobj\n"});
+  const xref=pdfBody.length;
+  pdfBody+="xref\n0 4\n0000000000 65535 f \n"+offsets.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
+  const pdf=Buffer.from(pdfBody);
+  await page.locator("#edge-scan-input").setInputFiles({name:"legacy-id.pdf",mimeType:"application/pdf",buffer:pdf});
+  await page.getByText("ID document captured",{exact:false}).waitFor();
+  assert.ok(await page.locator("#edge-scan-pick").isDisabled());
+  await page.locator("#edge-scan-confirm").check();await page.locator("#edge-scan-save").click();await page.getByText("Final file to save").waitFor();
+  await page.locator("#edge-scan-confirm").check();await page.locator("#edge-scan-save").click();
+  await page.waitForFunction(()=>!document.getElementById("edge-scan-modal"));
+  assert.equal((await docs()).filter(d=>d.type==="application/pdf"&&d.category==="Identification").length,1);
+
   // Clinic administrator configures Ambir only. File upload remains as a fallback.
   await page.evaluate(()=>{close();nav("settings")});
   await page.locator('[data-action="scansettings"]').first().click();
@@ -194,8 +253,8 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   await page.evaluate(()=>{window.ambirFixture.failure=false;window.ambirFixture.wait=true});
   await page.locator("#edge-scan-ambir").click();await page.getByText(/Scanning locally/).waitFor();
   await page.evaluate(()=>close());
-  assert.equal((await docs()).length,3);
+  assert.equal((await docs()).length,6);
   console.log("PASS: clinic-specific scanner settings, Ambir direct capture, two-side confirmation, malformed result rejection and cancellation.");
-  console.log("PASS: labels, file upload, v2 request-bound two-page capture, final PDF confirmation, chart save, cancellation, incomplete-batch rollback and local cleanup. Hardware was simulated.");
+  console.log("PASS: labels, file upload, v2 request-bound two-page capture, final image confirmation, chart save, cancellation, incomplete-batch rollback and local cleanup. Hardware was simulated.");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

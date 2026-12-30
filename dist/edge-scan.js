@@ -2,7 +2,7 @@
 // Scanner bridge uses a user-selected local folder or opt-in Ambir HTTPS loopback API.
 // The custom URL carries only a random job ID, never patient information.
 window.EdgeScan = (() => {
-  const MAX = 600 * 1024, origin = "/api/scans/";
+  const MAX = 600 * 1024, isCard = category => ["Insurance Card","Identification"].includes(category), origin = "/api/scans/";
   let folder = null, folderVersion = 0, folderScope = "", active = null;
   let statusPromise = null;
   const status = () => statusPromise ||= EdgeAuth.api(origin+"status").catch(e=>{statusPromise=null;throw e});
@@ -150,16 +150,16 @@ window.EdgeScan = (() => {
   function open(ctx,preset="",mode="scanner") {
     if(!ctx.valid())return;
     if(active)cleanup(active);
-    const s={id:crypto.randomUUID(),saveId:crypto.randomUUID(),ctx,category:preset,fixedCategory:preset,files:[],urls:[],source:"File capture",busy:false,enabled:false,manual:mode==="file",methods:[],card:preset==="Insurance Card"};
+    const s={id:crypto.randomUUID(),saveId:crypto.randomUUID(),ctx,category:preset,fixedCategory:preset,files:[],urls:[],source:"File capture",busy:false,enabled:false,manual:mode==="file",methods:[],card:isCard(preset)};
     active=s;
     ctx.modal(s.manual?"Add scanned file":preset?"Scan "+preset:"Scan document",
       '<div id="edge-scan-modal" data-session="'+s.id+'"><div class="settings-card" style="margin-bottom:12px"><strong>'+h(ctx.name)+'</strong><div class="muted">'+(ctx.inventory?h(ctx.clinicName)+' · clinic inventory file, not a patient chart':'DOB '+h(ctx.dob||"Not recorded")+' · Patient ID '+h(ctx.patient)+' · '+h(ctx.clinicName))+'</div></div>'+
       '<label class="field"><span>Document type</span><select id="edge-scan-category" '+(preset?'disabled':'required')+'><option value="">Select document type</option>'+ctx.labels.map(v=>'<option '+(v===preset?"selected":"")+'>'+h(v)+'</option>').join("")+'</select></label>'+(ctx.inventory?'<label class="field" style="margin-top:10px"><span>Reference (PO, invoice, order form or tracking number)</span><input id="edge-scan-ref" maxlength="80" placeholder="e.g. PO 10482 or invoice INV-5531"></label>':'')+
       '<div class="heading-actions" style="margin:12px 0"><button type="button" class="btn '+(s.manual?'primary':'')+'" id="edge-scan-pick" disabled>Add scanned file</button><button type="button" class="btn" id="edge-scan-camera" style="display:none" disabled>Use camera</button><button type="button" class="btn" id="edge-scan-ambir" style="display:none" disabled>Scan with Ambir</button><select id="edge-scan-ambir-device" aria-label="Ambir scanner" style="display:none"></select><span id="edge-scan-windows" class="heading-actions" style="display:none"><button type="button" class="btn" id="edge-scan-connect">Connect scanner folder</button>'+managerLink()+'<button type="button" class="btn primary" id="edge-scan-start" disabled>Scan page</button></span></div>'+(s.manual?'<p class="muted">Use a PDF or image from your existing scanner app. Select the document type, then add the file. No Scan Manager installation is needed.</p>':"")+
-      (s.card?'<div id="edge-scan-cue" class="scan-cue" role="status" aria-live="polite"></div>':'')+'<label class="field" id="edge-scan-exp-wrap" style="margin:0 0 12px;'+(preset==="Identification"?"":"display:none")+'"><span>ID expiration date (optional)</span><input type="date" id="edge-scan-expires"></label><input type="file" id="edge-scan-input" accept=".pdf,.jpg,.jpeg,.png" hidden multiple><input type="file" id="edge-scan-photo" accept="image/jpeg,image/png" capture="environment" hidden><div id="edge-scan-cam" hidden style="margin:0 0 12px"><video id="edge-scan-video" playsinline muted autoplay style="width:100%;max-height:52vh;background:#0b1f26;border-radius:10px;object-fit:contain"></video><div class="heading-actions" style="margin-top:8px"><button type="button" class="btn primary" id="edge-scan-snap">Capture</button><button type="button" class="btn" id="edge-scan-camstop">Cancel camera</button><span class="muted">Fill the frame with the card on a dark, flat surface; avoid glare.</span></div></div><p class="muted" id="edge-scan-message" role="status">Checking availability…</p><div id="edge-scan-preview" style="display:grid;gap:8px"></div>'+
+      '<div id="edge-scan-cue" class="scan-cue" role="status" aria-live="polite" hidden></div>'+'<label class="field" id="edge-scan-exp-wrap" style="margin:0 0 12px;'+(preset==="Identification"?"":"display:none")+'"><span>ID expiration date (optional)</span><input type="date" id="edge-scan-expires"></label><input type="file" id="edge-scan-input" accept=".pdf,.jpg,.jpeg,.png" hidden multiple><input type="file" id="edge-scan-photo" accept="image/jpeg,image/png" capture="environment" hidden><div id="edge-scan-cam" hidden style="margin:0 0 12px"><video id="edge-scan-video" playsinline muted autoplay style="width:100%;max-height:52vh;background:#0b1f26;border-radius:10px;object-fit:contain"></video><div class="heading-actions" style="margin-top:8px"><button type="button" class="btn primary" id="edge-scan-snap">Capture</button><button type="button" class="btn" id="edge-scan-camstop">Cancel camera</button><span class="muted">Fill the frame with the card on a dark, flat surface; avoid glare.</span></div></div><p class="muted" id="edge-scan-message" role="status">Checking availability…</p><div id="edge-scan-preview" style="display:grid;gap:8px"></div>'+
       '<label class="check" style="margin:12px 0"><input type="checkbox" id="edge-scan-confirm"> '+(ctx.inventory?'I verified the document type, reference and all pages.':'I verified the correct patient, document type and all pages.')+'</label><button type="button" id="edge-scan-save" class="btn primary" disabled>'+(ctx.inventory?'Save to inventory documents':'Save to patient documents')+'</button></div>',"","Close",true);
     const category=$("edge-scan-category");
-    category.onchange=()=>{s.category=category.value;$("edge-scan-exp-wrap").style.display=s.category==="Identification"?"":"none";s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;refresh(s)};
+    category.onchange=()=>{s.category=category.value;s.card=isCard(s.category);s.frontOnly=false;$("edge-scan-exp-wrap").style.display=s.category==="Identification"?"":"none";s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;refresh(s)};
     $("edge-scan-confirm").onchange=()=>refresh(s);
     $("edge-scan-connect").onclick=async()=>{if(!usable(s)||!s.methods.includes("windows")||s.busy||!s.enabled)return;try{await chooseFolder(ctx);if(usable(s))msg("edge-scan-message","Inbox connected. Place the document on the scanner and select Scan.")}catch(e){if(usable(s))msg("edge-scan-message",folderProblem(e))}finally{refresh(s)}};
     $("edge-scan-pick").onclick=()=>$("edge-scan-input").click();
@@ -168,8 +168,8 @@ window.EdgeScan = (() => {
     $("edge-scan-ambir").onclick=()=>captureAmbir(s);
     $("edge-scan-camstop").onclick=()=>{stopCamera(s);refresh(s)};
     $("edge-scan-snap").onclick=()=>snapCamera(s);
-    $("edge-scan-photo").onchange=async e=>{try{const f=e.currentTarget.files[0];if(f&&usable(s)&&s.category&&s.enabled&&s.methods.includes("camera"))await addFile(s,await shrinkImage(f),"Camera capture")}catch(err){if(usable(s))msg("edge-scan-message",err.message)}finally{if(usable(s)){$("edge-scan-photo").value="";refresh(s)}}};
-    $("edge-scan-input").onchange=async e=>{try{if(!usable(s)||!s.category||!s.enabled)return;const files=[...e.currentTarget.files];if(s.files.length+files.length>6)throw new Error("Select at most six pages per scan.");for(const f of files)await addFile(s,f,"Scan to folder");}catch(e){if(usable(s))msg("edge-scan-message",e.message)}finally{if(usable(s))$("edge-scan-input").value="";refresh(s)}};
+    $("edge-scan-photo").onchange=async e=>{try{const f=e.currentTarget.files[0];if(f&&usable(s)&&s.category&&s.enabled&&s.methods.includes("camera")&&!s.busy&&!s.frontOnly&&s.files.length<(s.card?2:6)){s.busy=true;refresh(s);try{await addFile(s,await shrinkImage(f),"Camera capture")}finally{s.busy=false}}}catch(err){if(usable(s))msg("edge-scan-message",err.message)}finally{if(usable(s)){$("edge-scan-photo").value="";refresh(s)}}};
+    $("edge-scan-input").onchange=async e=>{try{if(!usable(s)||!s.category||!s.enabled)return;const files=[...e.currentTarget.files];if(s.busy||s.frontOnly)return;const max=s.card?2:6;if(s.files.length+files.length>max)throw new Error(s.card?"Choose up to two images, front first and back second.":"Select at most six pages per scan.");const old=s.files.slice(),oldSource=s.source;s.busy=true;refresh(s);try{for(const f of files)await addFile(s,f,"Scan to folder")}catch(err){if(usable(s)){s.files=old;s.source=oldSource;s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;preview(s)}throw err}finally{s.busy=false}}catch(e){if(usable(s))msg("edge-scan-message",e.message)}finally{if(usable(s))$("edge-scan-input").value="";refresh(s)}};
     $("edge-scan-start").onclick=()=>capture(s);
     $("edge-scan-save").onclick=()=>save(s);
     Promise.all([status(),methods(ctx)]).then(([info,config])=>{if(!usable(s))return;s.methods=s.manual?[]:config.methods;s.enabled=info.enabled;
@@ -191,7 +191,7 @@ window.EdgeScan = (() => {
     throw new Error("The photo is too large to save. Move closer to the card and try again.");
   }
   async function startCamera(s){
-    if(!usable(s)||!s.category||!s.enabled||s.busy||!s.methods.includes("camera"))return;
+    if(!usable(s)||!s.category||!s.enabled||s.busy||!s.methods.includes("camera")||s.frontOnly||s.files.length>=(s.card?2:6)||s.files.some(f=>f.type==="application/pdf"))return;
     if(!navigator.mediaDevices?.getUserMedia){$("edge-scan-photo").click();return}
     try{
       s.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
@@ -204,13 +204,14 @@ window.EdgeScan = (() => {
     }finally{refresh(s)}
   }
   async function snapCamera(s){
-    const v=$("edge-scan-video");if(!usable(s)||!s.stream||!v||!v.videoWidth)return;
+    const v=$("edge-scan-video");if(!usable(s)||!s.stream||!v||!v.videoWidth||s.busy||s.frontOnly||s.files.length>=(s.card?2:6))return;
+    s.busy=true;refresh(s);
     try{
       const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");
       c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext("2d").drawImage(v,0,0,c.width,c.height);
       await addFile(s,await canvasFile(c),"Camera capture");
-      if(usable(s))msg("edge-scan-message","Page captured. Capture another page, or review and save.");
-    }catch(e){if(usable(s))msg("edge-scan-message",e.message)}finally{refresh(s)}
+      if(usable(s)){if(s.files.length>=(s.card?2:6))stopCamera(s);msg("edge-scan-message","Page captured. Capture another page, or review and save.")}
+    }catch(e){if(usable(s))msg("edge-scan-message",e.message)}finally{s.busy=false;refresh(s)}
   }
   function stopCamera(s){
     if(s?.stream){for(const t of s.stream.getTracks())t.stop();s.stream=null}
@@ -221,12 +222,20 @@ window.EdgeScan = (() => {
     if(!usable(s))return;
     const type=s.ctx.labels.includes(s.category);
     $("edge-scan-connect").disabled=s.busy||!s.enabled||!type||!s.methods.includes("windows");
-    $("edge-scan-category").disabled=s.busy||!!s.ctx.preset||s.ctx.labels.includes(s.fixedCategory);
+    $("edge-scan-category").disabled=s.busy||!!s.ctx.preset||s.ctx.labels.includes(s.fixedCategory)||!!s.files.length;
     // A fixed category is set by the dedicated button; do not allow relabeling.
     if(s.fixedCategory)$("edge-scan-category").disabled=true;
     const hasPDF=s.files.some(f=>f.type==="application/pdf");
     const max=s.card?2:6,full=s.files.length>=max;
-    if(s.card){const cue=$("edge-scan-cue");if(cue){const n=s.files.length;cue.className="scan-cue"+(n>=2||s.frontOnly?" done":"");cue.innerHTML=n===0?'<strong>Step 1 of 2: FRONT of the card</strong><span>Scan, photograph or upload the front of the insurance card.</span>':n===1&&!s.frontOnly?'<strong>Step 2 of 2: BACK of the card</strong><span>Turn the card over and scan, photograph or upload the back.</span> <button type="button" class="btn small" id="edge-scan-noback">Back is blank \u2014 save front only</button>':'<strong>\u2713 Front'+(s.frontOnly?' only':' and back')+' captured</strong><span>'+(s.frontOnly?'The front':'Both sides')+' will be saved as one image.</span>';const nb=$("edge-scan-noback");if(nb)nb.onclick=()=>{s.frontOnly=true;s.saveId=crypto.randomUUID();refresh(s)}}}
+    const cue=$("edge-scan-cue");
+    cue.hidden=!s.card;cue.style.display=s.card?"":"none";
+    if(s.card){
+      const n=s.files.length,id=s.category==="Identification",kind=id?"photo ID":"insurance card";
+      cue.className="scan-cue"+(n>=2||s.frontOnly||hasPDF?" done":"");
+      cue.innerHTML=hasPDF?'<strong>✓ ID document captured</strong><span>Review the existing PDF and save it as one document.</span>':n===0?'<strong>Step 1 of 2: FRONT of the '+(id?"ID":"card")+'</strong><span>Scan, photograph or upload the front of the '+kind+'.</span>':n===1&&!s.frontOnly?'<strong>Step 2 of 2: BACK of the '+(id?"ID (optional)":"card")+'</strong><span>Turn the '+kind+' over and scan, photograph or upload the back.'+(id?' You may also save the front alone.':'')+'</span> <button type="button" class="btn small" id="edge-scan-noback">'+(id?"Skip optional back":"Back is blank — save front only")+'</button>':'<strong>✓ Front'+(s.frontOnly?' only':' and back')+' captured</strong><span>'+(s.frontOnly?'The front':'Both sides')+' will be saved as one image.</span>'+(s.frontOnly?'<button type="button" class="btn small" id="edge-scan-addback">Add back instead</button>':'');
+      const nb=$("edge-scan-noback");if(nb){nb.disabled=s.busy;nb.onclick=()=>{if(!usable(s)||s.busy)return;s.frontOnly=true;s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;stopCamera(s);preview(s);refresh(s)}}
+      const ab=$("edge-scan-addback");if(ab){ab.disabled=s.busy;ab.onclick=()=>{if(!usable(s)||s.busy)return;s.frontOnly=false;s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;preview(s);refresh(s)}}
+    }
     $("edge-scan-start").disabled=s.busy||!s.enabled||!type||!s.methods.includes("windows")||!readyFolder(s.ctx)||hasPDF||full||(s.card&&s.frontOnly);
     $("edge-scan-start").textContent=folderVersion===2?(s.files.length?"Scan more pages":"Scan document"):(s.files.length?"Scan another page":"Scan page");
     const nativeLink=$("edge-scan-manager-open");if(nativeLink)nativeLink.style.display="none";
@@ -237,8 +246,8 @@ window.EdgeScan = (() => {
     $("edge-scan-camera").disabled=s.busy||!s.enabled||!type||hasPDF||full||!!s.stream||!s.methods.includes("camera")||(s.card&&s.frontOnly);
     $("edge-scan-ambir").disabled=s.busy||!s.enabled||!type||hasPDF||full||!!s.stream||!s.methods.includes("ambir")||(s.card&&s.frontOnly);
     $("edge-scan-ambir-device").disabled=s.busy;
-    const snap=$("edge-scan-snap");if(snap)snap.disabled=s.busy||hasPDF||full;
-    const cardReady=!s.card||s.files.length>=2||(s.frontOnly&&s.files.length===1);
+    const snap=$("edge-scan-snap");if(snap)snap.disabled=s.busy||hasPDF||full||!!s.frontOnly;
+    const cardReady=!s.card||s.category==="Identification"||s.files.length>=2||(s.frontOnly&&s.files.length===1);
     $("edge-scan-save").disabled=s.busy||!s.enabled||!type||!s.files.length||!cardReady||!$("edge-scan-confirm").checked;
     $("edge-scan-confirm").disabled=s.busy||!s.files.length;
     $("edge-scan-preview").querySelectorAll("button").forEach(b=>b.disabled=s.busy);
@@ -249,8 +258,8 @@ window.EdgeScan = (() => {
     const header=new Uint8Array(await f.slice(0,8).arrayBuffer());
     if((f.type==="application/pdf"&&String.fromCharCode(...header.slice(0,5))!=="%PDF-")||(f.type==="image/jpeg"&&(header[0]!==255||header[1]!==216||header[2]!==255))||(f.type==="image/png"&&header.join(",")!=="137,80,78,71,13,10,26,10"))throw new Error("The file header does not match its type.");
     if(!usable(s))return;
-    if(s.card&&f.type==="application/pdf")throw new Error("For insurance cards, use the scanner, camera or a JPEG/PNG photo of each side.");
-    if(s.card&&s.files.length>=2)throw new Error("Both sides are already captured. Remove one to replace it.");
+    if(s.category==="Insurance Card"&&f.type==="application/pdf")throw new Error("For insurance cards, use the scanner, camera or a JPEG/PNG photo of each side.");
+    if(s.card&&(s.files.length>=2||s.frontOnly))throw new Error("Remove or reopen a side before capturing another image.");
     if(s.files.length>=6||s.files.some(x=>x.type==="application/pdf")||(f.type==="application/pdf"&&s.files.length))throw new Error("Use a single multipage PDF or up to six image pages.");
     if(f.type==="application/pdf"&&f.size>MAX)throw new Error("PDF exceeds 600 KB. Create a smaller scanned PDF before adding.");
     const localCopy=new File([await f.arrayBuffer()], "scan-page", {type:f.type});if(!usable(s))return;
@@ -261,9 +270,9 @@ window.EdgeScan = (() => {
     for(const u of s.urls)URL.revokeObjectURL(u);s.urls=[];
     $("edge-scan-preview").innerHTML=s.files.map((f,i)=>{
       const u=URL.createObjectURL(f);s.urls.push(u);
-      return '<div class="settings-card"><div class="row"><strong>'+(s.card?(i===0?"Front of card":"Back of card"):'Page '+(i+1))+(f.type==="application/pdf"?" · PDF document":"")+'</strong><button type="button" class="btn small" data-page-remove="'+i+'">Remove</button></div>'+(f.type==="application/pdf"?'<iframe title="Review scanned PDF" sandbox src="'+u+'" style="width:100%;height:320px;border:1px solid #ddd"></iframe><p class="muted">If preview is unavailable, <a href="'+u+'" target="_blank" rel="noopener">review PDF in a new tab</a> before confirming.</p>':'<img alt="Scanned page '+(i+1)+'" src="'+u+'" style="max-width:100%;max-height:320px;display:block;margin:6px auto;object-fit:contain">')+'</div>';
+      return '<div class="settings-card"><div class="row"><strong>'+(s.card&&f.type!=="application/pdf"?(i===0?"Front of ":"Back of ")+(s.category==="Identification"?"ID":"card"):'Page '+(i+1))+(f.type==="application/pdf"?" · PDF document":"")+'</strong><button type="button" class="btn small" data-page-remove="'+i+'">Remove</button></div>'+(f.type==="application/pdf"?'<iframe title="Review scanned PDF" sandbox src="'+u+'" style="width:100%;height:320px;border:1px solid #ddd"></iframe><p class="muted">If preview is unavailable, <a href="'+u+'" target="_blank" rel="noopener">review PDF in a new tab</a> before confirming.</p>':'<img alt="Scanned page '+(i+1)+'" src="'+u+'" style="max-width:100%;max-height:320px;display:block;margin:6px auto;object-fit:contain">')+'</div>';
     }).join("");
-    $("edge-scan-preview").querySelectorAll("[data-page-remove]").forEach(b=>b.onclick=()=>{if(!usable(s)||s.busy)return;s.files.splice(+b.dataset.pageRemove,1);s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;preview(s);refresh(s)});
+    $("edge-scan-preview").querySelectorAll("[data-page-remove]").forEach(b=>b.onclick=()=>{if(!usable(s)||s.busy)return;const i=+b.dataset.pageRemove;if(s.card&&i===0&&s.files.length>1){if(!confirm("Remove the front and back images? Both sides will need to be captured again."))return;s.files=[]}else s.files.splice(i,1);s.frontOnly=false;s.saveId=crypto.randomUUID();$("edge-scan-confirm").checked=false;preview(s);refresh(s)});
   }
   async function captureAmbir(s) {
     if(!usable(s)||s.busy||!s.enabled||!s.ctx.labels.includes(s.category)||!s.methods.includes("ambir")||s.stream||s.files.some(f=>f.type==="application/pdf")||s.files.length>=(s.card?2:6)||s.frontOnly)return;
@@ -304,9 +313,9 @@ window.EdgeScan = (() => {
     }finally{s.ambirController=null;s.busy=false;refresh(s)}
   }
   async function capture(s) {
-    if(!usable(s)||s.busy||!s.enabled||!s.category||!s.methods.includes("windows")||!readyFolder(s.ctx))return;
+    if(!usable(s)||s.busy||!s.enabled||!s.category||!s.methods.includes("windows")||!readyFolder(s.ctx)||s.frontOnly||s.files.some(f=>f.type==="application/pdf")||s.files.length>=(s.card?2:6))return;
     s.busy=true;refresh(s);
-    const dir=folder,version=folderVersion,id=crypto.randomUUID(),remaining=6-s.files.length;
+    const dir=folder,version=folderVersion,id=crypto.randomUUID(),remaining=(s.card?2:6)-s.files.length;
     const prefix="scan-"+id,request=prefix+".request",legacy=prefix+".jpg",manifest=prefix+".json",cancel=prefix+".cancel";
     const candidates=version===2?Array.from({length:remaining},(_,i)=>prefix+"-"+(i+1)+".jpg"):[legacy];
     const requestMs=version===2?300000:120000;
@@ -378,7 +387,7 @@ window.EdgeScan = (() => {
     const start=n;add("xref\n0 "+offsets.length+"\n0000000000 65535 f \n");for(let i=1;i<offsets.length;i++)add(String(offsets[i]).padStart(10,"0")+" 00000 n \n");add("trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+start+"\n%%EOF\n");
     return new Blob(chunks,{type:"application/pdf"});
   }
-  // Insurance card: front stacked above back in one JPEG, labeled, so the chart keeps a single image.
+  // ID/insurance card: front stacked above back in one labeled JPEG; keep one chart document.
   async function cardImage(s){
     for(const [edge,quality] of [[1600,.85],[1300,.78],[1000,.7],[800,.62]]){
       const imgs=await Promise.all(s.files.slice(0,2).map(async f=>{const b=await createImageBitmap(f);const k=Math.min(1,edge/Math.max(b.width,b.height));return {b,w:Math.round(b.width*k),h:Math.round(b.height*k)}}));
@@ -400,7 +409,7 @@ window.EdgeScan = (() => {
     throw new Error("Scan cannot fit within 600 KB. Reduce resolution or split into smaller documents.");
   }
   async function save(s){
-    if(!usable(s)||s.busy||!s.enabled||!s.ctx.labels.includes(s.category)||!s.files.length||!$("edge-scan-confirm").checked)return;
+    if(!usable(s)||s.busy||!s.enabled||!s.ctx.labels.includes(s.category)||!s.files.length||!$("edge-scan-confirm").checked||(s.category==="Insurance Card"&&s.files.length!==2&&!s.frontOnly))return;
     s.busy=true;refresh(s);msg("edge-scan-message","Preparing and saving scan…");
     try{
       // Cache the exact encoded data to safely retry after a lost response.
@@ -409,7 +418,8 @@ window.EdgeScan = (() => {
       // Preview the actual compressed/combined file before its first upload.
       if(s.finalReviewed!==s.saveId){
         const u=URL.createObjectURL(from64(s.prepared.data,s.prepared.type));s.urls.push(u);
-        $("edge-scan-preview").innerHTML='<div class="settings-card"><strong>Final file to save</strong>'+(s.prepared.type==="application/pdf"?'<iframe title="Review final PDF" sandbox src="'+u+'" style="height:320px;width:100%;border:1px solid #ddd"></iframe><a target="_blank" rel="noopener" href="'+u+'">Open final PDF for review</a>':'<img src="'+u+'" alt="Final scanned image" style="display:block;max-width:100%;max-height:320px;margin:auto">')+'</div>';
+        $("edge-scan-preview").innerHTML='<div class="settings-card"><strong>Final file to save</strong>'+(s.prepared.type==="application/pdf"?'<iframe title="Review final PDF" sandbox src="'+u+'" style="height:320px;width:100%;border:1px solid #ddd"></iframe><a target="_blank" rel="noopener" href="'+u+'">Open final PDF for review</a>':'<img src="'+u+'" alt="Final scanned image" style="display:block;max-width:100%;max-height:320px;margin:auto">')+'<button type="button" class="btn small" id="edge-scan-revise">Change captured pages</button></div>';
+        $("edge-scan-revise").onclick=()=>{if(!usable(s)||s.busy)return;s.finalReviewed=null;$("edge-scan-confirm").checked=false;preview(s);refresh(s)};
         s.finalReviewed=s.saveId;$("edge-scan-confirm").checked=false;msg("edge-scan-message","Review the final compressed file, reconfirm and select "+(s.ctx.inventory?"Save to inventory documents.":"Save to patient documents."));return;
       }
       const r=await EdgeAuth.api(origin+"save",{method:"POST",body:JSON.stringify({id:s.saveId,clinic:s.ctx.clinic,patient:s.ctx.patient,category:s.category,source:s.source,type:s.prepared.type,data:s.prepared.data,confirmed:true,...(s.ctx.inventory?{ref:($("edge-scan-ref")?.value||"").trim()}:{})})});

@@ -10,6 +10,13 @@ changes. Use this update rather than deploying PR #25 separately. It is
 - Open a patient's Documents section. Scan ID and Scan Insurance Card
   select Identification and Insurance Card. Scan Document requires one of
   the existing chart document labels.
+- Photo ID capture uses the same front/back guidance as insurance cards. Staff
+  can capture the front using any enabled method and optionally capture the back,
+  or save the front by itself. Review both labeled sides and the combined JPEG
+  before saving it as one Identification document with the optional expiration
+  date. Existing front-only scans and standalone PDF uploads remain supported.
+  Patient-facing booking and secure form ID capture also supports an optional
+  back photo, combined into one image within the existing upload limit.
 - Settings > Devices & scanners supplies the approved signed Windows setup (when release-gated), a native settings launcher and the folder connection.
 - The workstation manager lists installed WIA scanners, saves a default
   device and preferred capture mode per Windows user, tests connectivity,
@@ -26,7 +33,8 @@ changes. Use this update rather than deploying PR #25 separately. It is
   utility as fallback.
 - Review each page, verify patient and category, then review/confirm the
   final file. The final saved document is limited to 600 KB. A batch may
-  include up to six image pages or a single PDF uploaded via Add scanned file.
+  include up to six image pages for ordinary documents, two image sides for ID
+  or insurance cards, or a standalone PDF for non-insurance documents.
 - Preferences stay on the Windows workstation. The protocol includes only
   a random request ID and local page count, not patient identifiers or tokens.
   Old v1 folders retain their single-page behavior.

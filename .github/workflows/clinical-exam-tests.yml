@@ -9,6 +9,7 @@ on:
       - 'tests/security-monitor*'
       - 'tests/scribe*'
       - 'tests/psych-physical-exam*'
+      - 'tests/clinic-note-templates*'
       - 'tests/brief-note*'
       - 'tests/chart-communications*'
       - 'lib/chart-communications.mjs'
@@ -67,6 +68,7 @@ jobs:
       - run: node tests/labcorp-setup-browser.cjs
       - run: node tests/scribe-browser.cjs
       - run: node tests/psych-physical-exam-browser.cjs
+      - run: node tests/clinic-note-templates-browser.cjs
       - run: node tests/brief-note-browser.cjs
       - run: node tests/questionnaire-review-browser.cjs
       - run: node tests/visit-link-browser.cjs
