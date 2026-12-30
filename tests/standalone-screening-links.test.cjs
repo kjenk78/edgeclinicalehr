@@ -23,7 +23,7 @@ async function fixture(){
 }
 test('email and consented SMS work without any portal access and require DOB before forms are revealed',async()=>{
  const {context,p,send,mail,sms,records}=await fixture(),token=await send(),smsToken=await send('sms');
- assert.notEqual(token,smsToken);assert.equal(p.portalAccess.status,'No access');assert.doesNotMatch(mail[0].text,/PHQ|GAD|C-SSRS|1980/);assert.match(sms[0],/Reply STOP/);
+ assert.notEqual(token,smsToken);assert.equal(p.portalAccess.status,'No access');assert.doesNotMatch(mail[0].text.replace(token,'<random code>'),/PHQ|GAD|C-SSRS|1980/);assert.match(sms[0],/Reply STOP/);
  assert.ok(![...records.keys()].some(k=>k.includes(token)));
  await assert.rejects(context.openQuestionnaireLink({token,dob:'1981-01-01'},'ip'),e=>e.status===403);
  const open=await context.openQuestionnaireLink({token,dob:p.dob},'ip');

@@ -118,7 +118,9 @@ const run=async n=>{let done;const p=new Promise(r=>done=r);const r=await E.rece
 test("webhook: both signatures are required; forged, tampered and replayed requests are refused",async()=>{
   E._resetJwks();
   const other=crypto.generateKeyPairSync("rsa",{modulusLength:2048}).privateKey;
-  assert.equal((await E.receiveWebhook(notification("evt_bad1",rxData(1,"queued"),{key:other}).headers,notification("evt_bad1",rxData(1,"queued"),{key:other}).raw,env)).why,"jws");
+  // Built once: two copies made on either side of a clock second wouldn't match each other.
+  const forged=notification("evt_bad1",rxData(1,"queued"),{key:other});
+  assert.equal((await E.receiveWebhook(forged.headers,forged.raw,env)).why,"jws");
   const n=notification("evt_bad2",rxData(1,"queued"));
   assert.equal((await E.receiveWebhook({...n.headers,"webhook-signature":"v1,AAAA"},n.raw,env)).why,"hmac");
   assert.equal((await E.receiveWebhook(n.headers,Buffer.concat([n.raw,Buffer.from(" ")]),env)).why,"hmac");
