@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
+import {aestheticConsentWorkspace} from "../lib/aesthetic-consent-workspace.mjs";
 import {procedureWorkspace} from "../lib/procedure-workspace.mjs";
 // Fictional data only.
 const html=readFileSync(new URL("../dist/workspace.html",import.meta.url),"utf8");
@@ -32,7 +33,7 @@ for(const d of [{adjustMode:"Add stock",quantity:""},{adjustMode:"Remove stock",
   test("rejects "+JSON.stringify(d),()=>{const r=adjust(d);assert.equal(r.move,undefined);assert.equal(r.toasts.length,1)});
 test("every served-workspace patch still finds its target",()=>{
   const src=readFileSync(new URL("../server.mjs",import.meta.url),"utf8"),dist=n=>readFileSync(new URL("../dist/"+n,import.meta.url));
-  const out=new Function("file","Buffer","procedureWorkspace",src.slice(src.indexOf("const workspaceSource"),src.indexOf("const home = asset"))+";return realWorkspace")(dist,Buffer,procedureWorkspace).toString();
+  const out=new Function("file","Buffer","procedureWorkspace","aestheticConsentWorkspace",src.slice(src.indexOf("const workspaceSource"),src.indexOf("const home = asset"))+";return realWorkspace")(dist,Buffer,procedureWorkspace,aestheticConsentWorkspace).toString();
   for(const m of ['table-wrap recent-dispense-table"','"Add / remove / adjust"','["inventoryAdjust","Adjust inventory"','if(k==="inventoryAdjust")p.add("inventory")','role==="Nurse"||hasGrant("inventoryAdjust")','(hasGrant("inventoryAdjust")||','return edgeClaimsDashboard(bs)','"adjustMode",['])assert.equal(out.split(m).length-1,1,m);
   const main=out.slice(out.indexOf('id="edge-main">')+15);new vm.Script(main.slice(0,main.indexOf("</script>")));
 });
