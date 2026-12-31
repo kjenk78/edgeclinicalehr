@@ -60,6 +60,10 @@
   }
   // Providers with at least one open time on a date (for the booking page's provider list).
   function providersOn(s, appts, date, typeId, at, mode) { var seen = {}; slots(s, appts, date, typeId, "", at, mode).forEach(function (x) { x.providers.forEach(function (n) { seen[n] = 1; }); }); return (s.providers || []).filter(function (p) { return seen[p.name]; }).map(function (p) { return p.name; }); }
-  var BC = { slots: slots, providersOn: providersOn, typeModes: typeModes, teleOn: teleOn, onlineTypes: onlineTypes, clinicNow: clinicNow, dateShift: dateShift, dateDiff: dateDiff, validDate: validDate, minOf: minOf, hhmm: hhmm, dow: dow, blockApplies: blockApplies };
+  // Keep the consent wording identical between the registration UI and the server's record.
+  function registrationSmsDisclosure(clinic, phone) {
+    return "I agree to receive automated appointment reminders and form links by text from " + (clinic || "the clinic") + " at " + phone + ". Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is not required to register or receive care.";
+  }
+  var BC = { registrationSmsDisclosure: registrationSmsDisclosure, slots: slots, providersOn: providersOn, typeModes: typeModes, teleOn: teleOn, onlineTypes: onlineTypes, clinicNow: clinicNow, dateShift: dateShift, dateDiff: dateDiff, validDate: validDate, minOf: minOf, hhmm: hhmm, dow: dow, blockApplies: blockApplies };
   if (typeof module !== "undefined" && module.exports) module.exports = BC; else root.BookingCore = BC;
 })(typeof self !== "undefined" ? self : this);
