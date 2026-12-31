@@ -29,6 +29,16 @@ test("stock diagram suggests anatomical region and patient side, not treatment g
  const r=aes();r.points[0].siteSource="diagram";assert.equal(A.validate(r,true),"");
  r.points[0].siteSource="unknown";assert.match(A.validate(r,false),/injection site/);
 });
+test("documentation templates are draft location placeholders without doses or completed care",()=>{
+ const toxin=A.templates("Neurotoxin"),filler=A.templates("Dermal filler");
+ assert.deepEqual(toxin.slice(0,3).map(x=>x.marks.length),[5,10,6]);
+ assert.equal(new Set([...toxin[0].marks,...toxin[1].marks].map(m=>m.key)).size,10,"combined pattern does not duplicate glabellar markers");
+ for(const t of [...toxin,...filler])for(const m of t.marks){assert.ok(m.site);assert.ok(m.x>=0&&m.x<=100&&m.y>=0&&m.y<=100);assert.equal(m.amount,undefined)}
+ const r=aes();r.points.push({...map(),id:"draft",site:"Unconfirmed documentation placeholder",amount:"1",templatePending:true,templateKey:"test",siteSource:"template"});
+ assert.equal(A.validate(r,false),"");assert.match(A.validate(r,true),/confirm or remove/i);
+ assert.equal(A.totals(r,"p"),3.5);assert.doesNotMatch(A.sections(r).OBJECTIVE,/Unconfirmed documentation placeholder/);
+ r.points[1].templatePending=false;assert.equal(A.totals(r,"p"),4.5);assert.match(A.validate(r,true),/mapped site amounts/i);assert.match(A.sections(r).OBJECTIVE,/Unconfirmed documentation placeholder/);
+});
 test("Aesthetics supports mixed treatments and validates quantities separately",()=>{
  const r=aes();r.products.push({...record("Dermal filler"),id:"f",administered:"0.4"});r.points.push({...map("f"),id:"mark2",amount:"0.4"});
  assert.equal(A.validate(r,true),"");assert.equal(A.totals(r,"p"),3.5);assert.equal(A.totals(r,"f"),.4);assert.match(A.sections(r).OBJECTIVE,/3.5 units/);assert.match(A.sections(r).OBJECTIVE,/0.4 mL/);
