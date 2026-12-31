@@ -11,7 +11,7 @@ const base="http://localhost:18899";
   await store.commit([rec("clinics",c),...person("sub","Subadministrator"),...person("desk","Front desk")]);
   const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:["--no-sandbox"]}),errors=[];
   const shot=(p,n)=>process.env.SHOTS?p.screenshot({path:path.join(process.env.SHOTS,"mfa-"+n+".png")}):null;
-  const login=async who=>{const x=await browser.newContext({viewport:{width:1280,height:950}}),p=await x.newPage();p.on("pageerror",e=>errors.push(who+": "+e.message));p.on("dialog",d=>d.accept("Lost phone"));await p.goto(base+"/");await p.evaluate(e=>EdgeAuth.signIn(e,"x"),who+"@example.invalid");await p.goto(base+"/app");return p};
+  const login=async who=>{const x=await browser.newContext({viewport:{width:1280,height:950}}),p=await x.newPage();p.on("pageerror",e=>errors.push(who+": "+e.message));p.on("dialog",d=>d.accept("Lost phone"));await p.goto(base+"/login");await p.evaluate(e=>EdgeAuth.signIn(e,"x"),who+"@example.invalid");await p.goto(base+"/app");return p};
   const ready=p=>p.waitForFunction(()=>typeof window.db_ref==="function"&&!document.getElementById("mfa-cover"));
   const text=()=>/: (\d{6}) /.exec(smsOutbox.at(-1).body)[1],step=()=>Math.floor(Date.now()/30e3);
   const finish=async p=>{await p.locator(".mfa-codes li").first().waitFor();const codes=await p.locator(".mfa-codes li").allInnerTexts();assert.equal(codes.length,10);await p.getByRole("button",{name:"Continue"}).click();assert.match(await p.locator(".mfa-note").innerText(),/Save the codes/);await p.locator("[name=saved]").check();await p.getByRole("button",{name:"Continue"}).click();return codes};
