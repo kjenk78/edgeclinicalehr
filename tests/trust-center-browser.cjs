@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
-  const browser=await chromium.launch();
+  const browser=await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']} : {});
   try{
     for(const width of [320,390,1280]){
       const page=await browser.newPage({viewport:{width,height:860}});
@@ -10,6 +10,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       await page.goto(origin+'/');
       const badges=page.locator('.footer-trust .trust-badge');
       assert.equal(await badges.count(),2);
+      assert.equal(await badges.first().locator('b').innerText(),'HIPAA');
+      assert.equal(await badges.first().locator('strong').innerText(),'Compliance & Security');
+      assert.equal(await badges.first().getAttribute('href'),'/trust');
       const first=await badges.first().boundingBox(),second=await badges.last().boundingBox();
       assert.ok(second.x>=0 && second.x+second.width<=width+1);
       assert.ok(width>720 ? Math.abs(second.y-first.y)<2 : second.y>=first.y+first.height);

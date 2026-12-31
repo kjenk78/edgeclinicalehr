@@ -25,7 +25,7 @@ test("No mock success, injected topic, recipient, arbitrary text or attachments"
 });
 test("readiness link follows HIPAA safeguards and points to a clear non-attestation disclosure",()=>{
   const footer=read("index.html").split('class="container footer-trust"')[1].split('</div>')[0];
-  assert.match(footer,/Designed to support HIPAA safeguards.*href="\/trust#soc2".*SOC 2 Readiness Initiative/s);
+  assert.match(footer,/Compliance &amp; Security.*href="\/trust#soc2".*SOC 2 Readiness Initiative/s);
   assert.match(html,/<h3 id="soc2">SOC 2 Readiness Initiative<\/h3>.*does not claim a SOC 2 Type I or Type II attestation/s);
   assert.doesNotMatch(footer,/SOC 2 (certified|attested|compliant)/i);
 });

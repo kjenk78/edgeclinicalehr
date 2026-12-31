@@ -10,7 +10,7 @@ test("the home page names its specialties, welcomes others and keeps the demo vi
 });
 test("links on the public pages resolve and nothing is left from the preview", () => {
   for (const f of ["index.html", "features.html", "pricing.html"]) { const s = read(f);
-    assert.doesNotMatch(s, /\$49|_blob|\.dc\.html|\{\{|https?:\/\/fonts/); assert.match(s, /trust-badge hipaa[\s\S]*Designed to support HIPAA safeguards/); assert.doesNotMatch(s, /HIPAA[- ]certified/i);
+    assert.doesNotMatch(s, /\$49|_blob|\.dc\.html|\{\{|https?:\/\/fonts/); assert.match(s, /trust-badge hipaa[\s\S]*Compliance &amp; Security/); assert.doesNotMatch(s, /HIPAA[- ]certified/i);
     for (const [, id] of s.matchAll(/href="\/#([\w-]+)"/g)) assert.ok(home.includes('id="' + id + '"'), id);
     for (const [, id] of s.matchAll(/href="#([\w-]+)"/g)) assert.ok(s.includes('id="' + id + '"'), id); }
 });
