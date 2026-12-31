@@ -2,10 +2,10 @@
 // Run: node tests/self-registration-browser.cjs (requires Playwright and Chromium).
 const {chromium}=require("playwright");
 const assert=require("node:assert/strict"),path=require("node:path");
-process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";process.env.PORT="18894";process.env.OWNER_EMAIL="admin@example.invalid";
+process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";process.env.EDGE_SMS="mock";process.env.PORT="18894";process.env.OWNER_EMAIL="admin@example.invalid";
 const base="http://localhost:18894";
 (async()=>{
-  const {store}=await import("../lib/store.mjs"),{loadDb}=await import("../lib/api.mjs");
+  const {store}=await import("../lib/store.mjs"),{loadDb}=await import("../lib/api.mjs"),{smsOutbox}=await import("../lib/sms.mjs");
   await import("../server.mjs");
   const c=(await loadDb({kind:"admin",role:"Administrator",uid:"owner",email:"admin@example.invalid",clinic:"",recordId:""})).clinics[0];
   c.scheduling.providers=[{id:"tp",name:"Dr Test",active:true,days:[1,2,3,4,5]}];c.booking={slug:"main-clinic-test",enabled:true,createdAt:new Date().toISOString()};c.phone="6155550199";
@@ -35,6 +35,24 @@ const base="http://localhost:18894";
     await pt.goBack();await ask.waitFor();await pt.getByRole("button",{name:yes}).click();await pt.waitForURL(base+"/portal/main-clinic-test");
     // Register only: details are taken, and no times are offered.
     await options({newPatients:"registerOnly",existingPatients:"book"});await pt.goto(base+"/book/main-clinic-test");await pt.getByRole("button",{name:no}).click();await pt.getByRole("button",{name:"Send registration"}).waitFor();
+    const fillRegister=async(first,phone)=>{
+      for(const [k,v] of Object.entries({rfn:first,rln:"NoTexts",rdob:"1990-02-03",rph:phone,rem:first+"@example.invalid",ra1:"1 Test Street",rci:"Nashville",rzip:"37201"}))await pt.locator("#"+k).fill(v);
+      await pt.locator("#rsex").selectOption("Female");await pt.locator("#rst").selectOption("TN");await pt.locator("#rok").check();
+    };
+    // The default is selected, but cannot turn on SMS without a separate affirmative click.
+    assert.equal(await pt.locator("#rsms").isChecked(),true);
+    await fillRegister("Uncheck","6155550141");await pt.locator("#rsms").uncheck();await pt.getByRole("button",{name:"Send registration"}).click();
+    await pt.getByText("Thank you, Uncheck NoTexts.").waitFor();assert.equal((await rows("patients")).find(x=>x.name==="Uncheck NoTexts").smsConsent,"No");
+    await pt.reload();await pt.getByRole("button",{name:"Send registration"}).waitFor();
+    await fillRegister("Decline","6155550142");await pt.getByRole("button",{name:"Send registration"}).click();
+    await pt.getByRole("dialog",{name:"Confirm text reminders"}).waitFor();
+    assert.match(await pt.locator("#rsmsDetails").innerText(),/6155550142.*Reply STOP/);
+    assert.equal((await rows("patients")).filter(x=>x.name==="Decline NoTexts").length,0);
+    await pt.getByRole("button",{name:"Back to registration"}).click();assert.equal(await pt.locator("#rsmsDialog").isVisible(),false);
+    await pt.getByRole("button",{name:"Send registration"}).click();
+    await pt.getByRole("button",{name:"Continue without texts"}).click();
+    await pt.getByText("Thank you, Decline NoTexts.").waitFor();assert.equal((await rows("patients")).find(x=>x.name==="Decline NoTexts").smsConsent,"No");
+    assert.equal(smsOutbox.length,0,"no text sent before affirmation or for opted-out registrations");
     await options({newPatients:"register"});assert.match(await row.innerText(),/New: Register online, then book a visit\. Existing: Book a visit online/);if(process.env.SHOTS)await page.locator(".bl-clinic").first().screenshot({path:path.join(process.env.SHOTS,"links-after.png")});
     // A new link keeps the clinic's choices.
     await page.evaluate(id=>{saveBookingRegen({id});C().booking.slug="main-clinic-test";persistDb()},c.id);await page.waitForTimeout(300);await page.evaluate(()=>EdgeSync.flush());assert.equal((await rows("clinics")).find(x=>x.id===c.id).booking.newPatients,"register");
@@ -56,14 +74,18 @@ const base="http://localhost:18894";
     await pt.locator("#recn").fill("Morgan Example");await pt.getByRole("button",{name:"Continue to appointment times"}).click();assert.match(await pt.locator("#rerr").innerText(),/relationship to the patient/);
     await pt.locator("#recr").fill("Friend");await pt.locator("#recp").fill("6155550134");await shot(pt,"reg-emergency");
     assert.ok(await pt.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"fits a phone");
+    assert.equal(await pt.locator("#rsms").isChecked(),true);
     await pt.getByRole("button",{name:"Continue to appointment times"}).click();
+    await pt.getByRole("dialog",{name:"Confirm text reminders"}).waitFor();assert.equal((await rows("patients")).filter(x=>x.name==="Casey Newperson").length,0);
+    assert.equal(smsOutbox.length,0);await shot(pt,"confirm-reminders");
+    await pt.getByRole("button",{name:"Agree to texts and continue"}).click();
     await pt.getByText("Casey Newperson is registered. Now choose a time.").waitFor();
     if(!await pt.locator(".slot").count())await pt.locator("#next").click();
     await pt.locator(".slot").first().click();
     assert.equal(await pt.locator("#nm").count(),0,"details are not asked twice");await shot(pt,"reg-book");
     await pt.locator("#rs").fill("New patient visit");await pt.getByRole("button",{name:"Book appointment"}).click();
     await pt.getByRole("heading",{name:/You.re booked/}).waitFor();await shot(pt,"reg-done");
-    const p=(await rows("patients")).filter(x=>x.name==="Casey Newperson");assert.equal(p.length,1);assert.deepEqual(p[0].registration.emergency,{name:"Morgan Example",relationship:"Friend",phone:"6155550134"});
+    const p=(await rows("patients")).filter(x=>x.name==="Casey Newperson");assert.equal(p.length,1);assert.deepEqual(p[0].registration.emergency,{name:"Morgan Example",relationship:"Friend",phone:"6155550134"});assert.equal(p[0].smsConsent,"Yes");assert.ok(p[0].smsConsentAt);assert.match(p[0].smsConsentSource,/affirmative confirmation/);assert.match(p[0].smsConsentDisclosure,/6155550100.*Reply STOP/);
     const a=(await rows("appointments")).find(x=>x.reason==="New patient visit");assert.equal(a.patient,p[0].id);
     assert.equal(await pt.evaluate(()=>JSON.stringify([{...localStorage},{...sessionStorage}]).includes("Newperson")),false,"nothing is kept in the browser");
     // Straight on to consent and the health history.
@@ -72,7 +94,7 @@ const base="http://localhost:18894";
     await pt.waitForFunction(()=>/consent|health history|questionnaire/i.test(document.querySelector("main").innerText)&&!/confirm your date of birth/i.test(document.querySelector("h1,h2").innerText));await shot(pt,"reg-sign");
     page=await staff();await page.evaluate(id=>{clinicId=id;inboxTab="tasks";nav("inbox")},c.id);
     await page.getByText("New patient registered online").first().waitFor();await shot(page,"reg-inbox");
-    await page.evaluate(()=>taskDetail(scoped("tasks").find(t=>t.id.startsWith("reg-")).id));
+    await page.evaluate(id=>taskDetail(scoped("tasks").find(t=>t.id.startsWith("reg-")&&t.patient===id).id),p[0].id);
     assert.match(await page.locator("#modal-root").innerText(),/1 Test Street, Nashville, TN 37201[\s\S]*Appointment: .* on \d{4}-/);
     assert.match(await page.locator("#modal-root").innerText(),/Emergency contact: Morgan Example · Friend · 6155550134/);
     await page.evaluate(id=>{close();chart(id);chartTab="Registration";render()},p[0].id);

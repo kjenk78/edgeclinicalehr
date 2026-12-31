@@ -1,16 +1,16 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 // Fictional data only.
-process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";
+process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";process.env.EDGE_SMS="mock";
 const {store}=await import("../lib/store.mjs");
 const {publicRegister,publicBook,publicBookInfo,runPacketReminders,openSignLink}=await import("../lib/api.mjs");
 const {createRequire}=await import("node:module");const BC=createRequire(import.meta.url)("../dist/booking-core.js");
 const every=[0,1,2,3,4,5,6];
 const clinic={id:"c1",name:"Test clinic",phone:"6155550199",booking:{slug:"test-clinic-abcd",enabled:true,register:true},scheduling:{online:true,timezone:"America/Chicago",horizon:30,lead:0,step:30,hours:every.map(d=>({day:d,open:true,periods:[{start:"08:00",end:"17:00"}]})),providers:[{name:"Dr Example",active:true,days:every}],types:[{id:"t1",name:"Initial evaluation",duration:30,active:true,online:true,modes:["In person"]}]}};
 const rec=(coll,item)=>({coll:"records",id:coll+"__"+item.id,fields:{coll,rid:item.id,clinic:item.clinic||item.id,patient:coll==="patients"?item.id:"",data:JSON.stringify(item)}});
-const existing={id:"p1",clinic:"c1",name:"Robin Example",dob:"1980-05-05",phone:"",email:"",address:"",medications:[]};
+const existing={id:"p1",clinic:"c1",name:"Robin Example",dob:"1980-05-05",phone:"6155550198",email:"",address:"",medications:[],smsConsent:"Yes",smsOptOut:true};
 await store.commit([rec("clinics",clinic),rec("clinics",{...clinic,id:"c2",booking:{slug:"off-clinic-abcd",enabled:true}}),rec("patients",existing)]);
-const good={slug:"test-clinic-abcd",first:"Casey",last:"Newperson",dob:"1990-02-03",sexAtBirth:"Female",phone:"(615) 555-0100",email:"casey@example.invalid",addr1:"1 Test Street",city:"Nashville",state:"TN",zip:"37201",smsConsent:true,attest:true};
+const good={slug:"test-clinic-abcd",first:"Casey",last:"Newperson",dob:"1990-02-03",sexAtBirth:"Female",phone:"(615) 555-0100",email:"casey@example.invalid",addr1:"1 Test Street",city:"Nashville",state:"TN",zip:"37201",smsConsent:true,smsConsentConfirmed:true,attest:true};
 const all=async coll=>(await store.query("records",[["coll",coll]])).map(r=>JSON.parse(r.data));
 let n=0;const ip=()=>"10.0.0."+(++n);
 const info=await publicBookInfo({slug:good.slug},ip());
@@ -30,7 +30,7 @@ test("registering creates one patient and a front desk task, then books once wit
  const emergency={name:"Morgan Example",relationship:"Friend",phone:"615-555-0134"};
  const r=await publicRegister({...good,emergencyName:emergency.name,emergencyRelationship:emergency.relationship,emergencyPhone:emergency.phone,clinic:"c2",portalAccess:{status:"Active"},id:"evil"},ip());assert.deepEqual(Object.keys(r).sort(),["registered","token"]);
  const p=(await all("patients")).find(x=>x.name==="Casey Newperson");
- assert.equal(p.clinic,"c1");assert.notEqual(p.id,"evil");assert.equal(p.portalAccess.status,"No access");assert.equal(p.address,"1 Test Street, Nashville, TN 37201");assert.equal(p.smsConsent,"Yes");assert.deepEqual(p.registration.emergency,emergency);assert.equal(p.registration.history[0].by,"Online registration");assert.equal(p.registration.primary.status,"Not verified");
+ assert.equal(p.clinic,"c1");assert.notEqual(p.id,"evil");assert.equal(p.portalAccess.status,"No access");assert.equal(p.address,"1 Test Street, Nashville, TN 37201");assert.equal(p.smsConsent,"Yes");assert.ok(p.smsConsentAt);assert.match(p.smsConsentSource,/affirmative confirmation/);assert.equal(p.smsConsentDisclosure,BC.registrationSmsDisclosure(clinic.name,good.phone));assert.deepEqual(p.registration.emergency,emergency);assert.equal(p.registration.history[0].by,"Online registration");assert.equal(p.registration.primary.status,"Not verified");
  let t=(await all("tasks")).find(x=>x.patient===p.id);assert.equal(t.team,"Front desk");assert.match(t.details,/none booked yet/);assert.match(t.details,/Emergency contact: Morgan Example · Friend · 615-555-0134/);
  const {date,times}=slot(),b={slug:good.slug,registration:r.token,typeId:"t1",mode:"In person",date,time:times[0],name:"Robin Example",dob:"1980-05-05"};
  await assert.rejects(publicBook({...b,registration:"wrong"},ip()),{status:410});
@@ -50,6 +50,26 @@ test("an existing patient's chart is never changed or revealed",async()=>{
  assert.equal(JSON.stringify((await all("patients")).find(p=>p.id==="p1")),before);
  assert.equal((await all("patients")).filter(p=>/robin example/i.test(p.name)).length,1);
  const t=(await all("tasks")).find(x=>x.patient==="p1");assert.equal(t.priority,"High");assert.match(t.details,/NOT changed/);assert.match(t.details,/other@example\.invalid/);assert.match(t.details,/Emergency contact: Submitted Contact · Sibling · 6155550121/);
+});
+test("declined text preference for a matched patient is respected for the new visit without changing the existing chart",async()=>{
+ const {smsOutbox}=await import("../lib/sms.mjs");
+ const p={id:"pPriorConsent",clinic:"c1",name:"Prior Consent",dob:"1982-05-05",phone:"6155550177",email:"",smsConsent:"Yes",smsOptOut:false};
+ await store.commit([rec("patients",p)]);
+ const before=smsOutbox.length;
+ const r=await publicRegister({...good,first:"Prior",last:"Consent",dob:p.dob,smsConsent:false,smsConsentConfirmed:false},ip());
+ const {date,times}=slot();const b=await publicBook({slug:good.slug,registration:r.token,typeId:"t1",mode:"In person",date,time:times[4]},ip());
+ const a=(await all("appointments")).find(x=>x.patient===p.id);
+ assert.equal(b.booked,true);assert.equal(a.smsReminderOptOut,true);
+ assert.deepEqual((await all("patients")).find(x=>x.id===p.id),p);
+ assert.equal(smsOutbox.length,before,"prior chart consent cannot cause a booking SMS when this registration declined");
+});
+test("text preference defaults safely without separate affirmative confirmation; explicit opt-outs remain no",async()=>{
+ for(const [first,sms] of [["PreferenceOnly",{smsConsent:true,smsConsentConfirmed:undefined}],["Declined",{smsConsent:false,smsConsentConfirmed:false}],["Conflicting",{smsConsent:false,smsConsentConfirmed:true}],["Missing",{smsConsent:undefined,smsConsentConfirmed:undefined}]]){
+  await publicRegister({...good,first,...sms},ip());
+  const p=(await all("patients")).find(x=>x.name===first+" Newperson");
+  assert.equal(p.smsConsent,"No");assert.ok(!p.smsConsentAt&&!p.smsConsentDisclosure);
+  const t=(await all("tasks")).find(x=>x.patient===p.id);assert.match(t.details,/OK to text: No/);
+ }
 });
 test("the regular registration details are kept, and choosing insurance never records a plan",async()=>{
  await publicRegister({...good,first:"Full",marital:"Married",phone2:"615-555-0111",phone2Type:"Work",pcpStatus:"Yes",pcpName:"Dr Primary",pcpPractice:"Test Practice",payment:"Self pay"},ip());
