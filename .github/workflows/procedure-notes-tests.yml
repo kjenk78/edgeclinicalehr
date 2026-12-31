@@ -6,6 +6,7 @@ on:
       - 'dist/iv-record.cjs'
       - 'dist/edge-aesthetics.js'
       - 'dist/edge-iv.js'
+      - 'dist/edge-procedure-templates.js'
       - 'dist/edge-procedure-notes.css'
       - 'dist/workspace.html'
       - 'dist/edge-app.js'
@@ -34,4 +35,4 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.51.1
           npx playwright install --with-deps chromium
       - name: Exercise local clinical chart and IV co-sign flow
-        run: node tests/procedure-notes-browser.cjs
+        run: node tests/procedure-notes-browser.cjs && node tests/procedure-templates-browser.cjs

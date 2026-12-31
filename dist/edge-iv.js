@@ -15,10 +15,11 @@ function actor(){
  if(!["Nurse","Clinician","Supervisor"].includes(role))return null;
  return {id:staffPreviewId,name:topName(),role};
 }
-const chartButton=p=>actor()?'<button type="button" class="btn small" data-iv-action="new" data-patient="'+esc(p.id)+'">IV therapy note</button>':"";
+const offered=()=>window.EdgeProcedureTemplates?.on("iv")!==false;
+const chartButton=p=>actor()&&offered()?'<button type="button" class="btn small" data-iv-action="new" data-patient="'+esc(p.id)+'">IV therapy note</button>':"";
 const providers=()=>clinicProviders().map(p=>[p.id,p.name]);
 function start(pid){
- const a=actor();if(!a||!P(pid))return;
+ const a=actor();if(!a||!offered()||!P(pid))return;
  editing={pid,clinic:clinicId,actor:a,provider:"",attested:false,r:R.blank()};
  if(a.role!=="Nurse")editing.provider=a.id;
  form();
@@ -81,5 +82,5 @@ document.addEventListener("click",e=>{
  else if(cmd==="remove-monitoring")r.monitoring.splice(Number(id),1);else return;
  form();
 });
-return {chartButton,view};
+return {chartButton,view,start,allowed:()=>!!actor()};
 })();

@@ -10,11 +10,18 @@ const sect=(letter,title,body)=>'<section class="composer-sect aes-section"><div
 const grid=html=>'<div class="aes-grid">'+html+'</div>';
 const eligible=()=>typeof canEdit==="function"&&canEdit()&&!external&&!sessionBlocked();
 const current=()=>eligible()&&noteDraft?.aesthetics&&noteDraft.clinic===clinicId&&!locked(noteDraft)&&!locked(scoped("notes").find(n=>n.id===noteDraft.id))?noteDraft:null;
-const chartButton=p=>eligible()?'<button type="button" class="btn small" data-aes-action="new" data-patient="'+str(p.id)+'">Aesthetics note</button>':"";
+const offered=()=>window.EdgeProcedureTemplates?.on("aesthetics")!==false;
+const chartButton=p=>eligible()&&offered()?'<button type="button" class="btn small" data-aes-action="new" data-patient="'+str(p.id)+'">Aesthetics note</button>':"";
 function create(pid){
-  if(!eligible()||!P(pid))return;
+  if(!eligible()||!offered()||!P(pid))return;
   const acct=role==="Clinician"&&previewAccount();
   openClinicalEncounter({id:uid(),clinic:clinicId,patient:pid,appointment:"",date:today(),provider:acct?acct.name:(window.EDGE_REAL?.me?.kind==="admin"?adminClinician()?.name:topName())||"",providerStaffId:acct?acct.id:"",specialty:R.TYPE,type:R.TYPE,brief:true,aesthetics:R.empty(),status:"Draft",s:"",o:"",a:"",p:"",vitals:"",tags:"",dx:[],cpt:"",codesConfirmed:false,newStatus:"Established",medImported:false,medSnapshot:[],medReview:"Not reviewed",historySnapshot:null});
+}
+// An open draft becomes an aesthetics note: the visit, vitals and diagnoses stay, the other template's sections go.
+function convert(n){
+  const keep=/^(id|clinic|patient|date|provider|providerStaffId|status|dx|dxAdded|vitalSnapshot|newStatus|feedback)$|^(appointment|visit|supervis|cosign|return)/i;
+  for(const k of Object.keys(n))if(!keep.test(k))delete n[k];
+  Object.assign(n,{specialty:R.TYPE,type:R.TYPE,brief:true,aesthetics:R.empty(),s:"",o:"",a:"",p:"",vitals:"",tags:"",dx:n.dx||[],cpt:"",codesConfirmed:false,medImported:false,medSnapshot:[],medReview:"Not reviewed",historySnapshot:null});
 }
 const cache=new Map();
 const mapState=n=>{let s=cache.get(n.id);if(!s){s={view:"Front",product:"",move:""};cache.set(n.id,s);if(cache.size>50)cache.delete(cache.keys().next().value)}return s};
@@ -151,5 +158,5 @@ document.addEventListener("input",e=>{
 });
 function ledgerButton(n){return eligible()&&canPayments()&&locked(n)&&!n.masked&&R.is(n)?'<button type="button" class="btn" data-aes-charge="'+str(n.id)+'">Create patient charge</button>':""}
 document.addEventListener("click",e=>{const b=e.target.closest?.("[data-aes-charge]");if(!b||!eligible()||!canPayments())return;const n=scoped("notes").find(n=>n.id===b.dataset.aesCharge&&locked(n)&&R.is(n)&&!n.masked);if(!n)return;e.preventDefault();chargeForm(n.patient,n.appointment||"");const f=document.querySelector('[name="encounter"]');if(f){f.value=n.id;const base=f.closest(".modal")||document;const date=base.querySelector('[name="date"]'),desc=base.querySelector('[name="description"]');if(date)date.value=n.signedBody?.date||n.date;if(desc)desc.value="Medical aesthetics treatment";}});
-return {chartButton,composer,capture,content,checks,warnings,validate,title,print,ledgerButton};
+return {convert,chartButton,composer,capture,content,checks,warnings,validate,title,print,ledgerButton};
 })();
