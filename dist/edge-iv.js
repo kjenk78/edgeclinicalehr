@@ -11,13 +11,17 @@ const section=(title,html)=>'<section class="composer-sect"><div class="composer
 function actor(){
  if(external||sessionBlocked())return null;
  const me=window.EDGE_REAL?.me;
+ // An administrator login works as the clinician marked "This clinician is me"; a subadministrator who is a provider works as one.
+ if(me?.kind==="admin"){const s=previewAccount()?null:linkedSigner();return s&&s.clinic===clinicId?{id:s.id,name:s.name,role:"Clinician"}:null}
+ if(me?.kind==="staff"&&me.clinic===clinicId&&meProvider())return {id:me.recordId,name:topName(),role:"Clinician"};
  if(me){if(me.kind!=="staff"||!["Nurse","Clinician","Supervisor"].includes(me.role)||me.clinic!==clinicId)return null;return {id:me.recordId,name:topName(),role:me.role}}
  if(!["Nurse","Clinician","Supervisor"].includes(role))return null;
  return {id:staffPreviewId,name:topName(),role};
 }
 const offered=()=>window.EdgeProcedureTemplates?.on("iv")!==false;
 const chartButton=p=>actor()&&offered()?'<button type="button" class="btn small" data-iv-action="new" data-patient="'+esc(p.id)+'">IV therapy note</button>':"";
-const providers=()=>clinicProviders().map(p=>[p.id,p.name]);
+const ordering=()=>[...clinicProviders(),...db.staff.filter(u=>u.clinic===clinicId&&u.role==="Subadministrator"&&u.isProvider===true&&(u.access?.status||"Active")!=="Suspended")];
+const providers=()=>ordering().map(p=>[p.id,p.name]);
 function start(pid){
  const a=actor();if(!a||!offered()||!P(pid))return;
  editing={pid,clinic:clinicId,actor:a,provider:"",attested:false,r:R.blank()};
@@ -53,7 +57,7 @@ function say(t){const s=document.querySelector("[data-iv-status]");if(s)s.textCo
 function sign(){
  const e=editing,a=actor();if(!e||!a||a.id!==e.actor.id||clinicId!==e.clinic||!P(e.pid))return;
  const err=R.validate(e.r);if(err)return say(err);
- const p=clinicProviders().find(x=>x.id===e.provider);if(!p)return say("Choose the ordering / reviewing provider.");
+ const p=ordering().find(x=>x.id===e.provider);if(!p)return say("Choose the ordering / reviewing provider.");
  if(!e.attested)return say("Confirm the documentation attestation.");
  if(a.role==="Nurse"&&!confirm("Sign and route this record to "+p.name+"? Signed administration content is read-only."))return;
  const at=new Date().toISOString(),date=e.r.startDate||clinicNow().date,needs=a.id!==p.id||a.role==="Nurse",n={id:"iv-"+uid().slice(0,18),clinic:clinicId,patient:e.pid,date,time:e.r.start||"",medication:e.r.type,dose:[e.r.actualVolume,e.r.additives.map(x=>x.name).join(", ")].filter(Boolean).join(" · ").slice(0,120),route:"IV",site:e.r.site,lot:"",expires:"",tolerance:"",educated:false,comments:"",nurseId:a.id,nurseName:a.name,at,ivTherapy:{...e.r,orderingProviderId:p.id,orderingProviderName:p.name,attested:true,authorRole:a.role},cosign:needs?{status:"Pending",providerId:p.id,providerName:p.name,requestedAt:at}:{status:"Not requested"}};

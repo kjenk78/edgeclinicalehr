@@ -75,6 +75,15 @@ test("IV stamps actual staff, routes nursing signature, rejects MA/admin and edi
  const reviewed=structuredClone(n);reviewed.cosign.status="Co-signed";await assert.rejects(guardIV(structuredClone(reviewed),n,user(nurse),read,"now"),/only the assigned provider/);
  await guardIV(reviewed,n,user(doc),read,"now");assert.equal(reviewed.cosign.status,"Co-signed");assert.equal(reviewed.cosign.byName,doc.name);
 });
+test("an administrator signs and co-signs IV notes only as their own linked clinician record",async()=>{
+ const admin={kind:"admin",uid:"a"},linked={...doc,clinic:"c"};
+ const own=ivnote();await guardIV(own,null,admin,read,"now",linked);assert.deepEqual([own.nurseId,own.nurseName,own.ivTherapy.authorRole,own.cosign.status],["doc",doc.name,"Clinician","Not requested"]);
+ for(const bad of [{...linked,clinic:"other"},{...linked,access:{status:"Suspended"}},{...ma,clinic:"c"},{...nurse,clinic:"c"}])await assert.rejects(guardIV(ivnote(),null,admin,read,"now",bad),/authorized nursing/);
+ const n=ivnote();await guardIV(n,null,user(nurse),read,"now");const r=structuredClone(n);r.cosign.status="Co-signed";
+ await assert.rejects(guardIV(structuredClone(r),n,admin,read,"now",{...linked,id:"doc2"}),/only the assigned provider/);await guardIV(r,n,admin,read,"now",linked);assert.equal(r.cosign.by,"doc");
+ // A staff login can't borrow someone else's record.
+ await assert.rejects(guardIV(ivnote(),null,user(ma),read,"now",linked),/authorized nursing/);
+});
 test("Real workspace integration anchors are exact and include capture, signing, freeze, map, nursing list",()=>{
  const s=fs.readFileSync(new URL("../dist/workspace.html",import.meta.url),"utf8"),raw=s.slice(s.lastIndexOf("<script>")+8),t=procedureWorkspace(raw);
  for(const p of ["EdgeAesthetics.capture","EdgeAesthetics.composer","EdgeAesthetics.validate","EdgeAesthetics.print","aesthetics:clone(n.aesthetics)","EdgeIV.view(n)","EdgeIV?.chartButton"])assert.ok(t.includes(p),p);
