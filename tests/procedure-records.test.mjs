@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import A from "../dist/aesthetic-record.cjs";
+import IV from "../dist/iv-record.cjs";
+import {guardAesthetic,guardIV} from "../lib/procedure-records.mjs";
+import {procedureWorkspace} from "../lib/procedure-workspace.mjs";
+import fs from "node:fs";
+const record=(kind="Neurotoxin")=>({id:"p",kind,name:"Synthetic product",lot:"L1",expiry:"2030-06-01",reconstitution:"",administered:"3.5",waste:"0",inventoryRef:""});
+const map=(product="p")=>({id:"mark1",product,view:"Front",x:40,y:45,site:"Recorded location",amount:"3.5"});
+const aes=()=>({...A.empty(),visit:"Treatment",consent:"Confirmed documented",products:[record()],points:[map()]});
+const note=r=>({type:A.TYPE,brief:true,clinic:"c",patient:"patient",aesthetics:r,status:"Draft"});
+test("Aesthetics supports mixed treatments and validates quantities separately",()=>{
+ const r=aes();r.products.push({...record("Dermal filler"),id:"f",administered:"0.4"});r.points.push({...map("f"),id:"mark2",amount:"0.4"});
+ assert.equal(A.validate(r,true),"");assert.equal(A.totals(r,"p"),3.5);assert.equal(A.totals(r,"f"),.4);assert.match(A.sections(r).OBJECTIVE,/3.5 units/);assert.match(A.sections(r).OBJECTIVE,/0.4 mL/);
+ r.points[1].amount="0.5";assert.match(A.validate(r,true),/Mapped site amounts/);
+ r.points[1].amount="-1";assert.match(A.validate(r,false),/Check injection/);
+});
+test("Aesthetics consultation omits absent fields, procedure requires actual details, photo consent enforced",()=>{
+ const r=A.empty();r.visit="Consultation";assert.equal(A.validate(r,true),"");assert.equal(A.sections(r).OBJECTIVE,"");assert.equal(A.sections(r).PLAN,"");
+ r.visit="Treatment";assert.match(A.validate(r,true),/at least one/);
+ const p=aes();p.photos.Front={data:"data:image/jpeg;base64,AAAA",caption:"actual"};assert.match(A.validate(p,true),/photo consent/i);p.photoConsent="Confirmed documented";assert.equal(A.validate(p,true),"");
+ p.photos.Front.data="data:image/svg+xml,<svg/>";assert.match(A.validate(p,false),/photograph/);
+});
+test("Aesthetics signed snapshot cannot be altered; cross-clinic inventory rejected",async()=>{
+ const n=note(aes());await guardAesthetic(n,null,async()=>null);
+ n.status="Signed";n.signedBody={body:"record",aesthetics:structuredClone(n.aesthetics)};await guardAesthetic(n,null,async()=>null);
+ const modified=structuredClone(n);modified.aesthetics.products[0].administered="12";await assert.rejects(guardAesthetic(modified,n,async()=>null),/read-only/);
+ const missing=structuredClone(n);delete missing.signedBody.aesthetics;await assert.rejects(guardAesthetic(missing,null,async()=>null),/snapshot/);
+ const x=note(aes());x.aesthetics.products[0].inventoryRef="lot2";await assert.rejects(guardAesthetic(x,null,async()=>({clinic:"another",item:{item:"i"}})),/does not match/);
+});
+const infusion=()=>({...IV.blank(),type:"IV therapy",indication:"Synthetic chart-only example",orderRef:"Existing provider order ID",consent:"Confirmed documented",outcome:"Completed",fluid:"Recorded solution",orderedVolume:"Recorded volume",orderedRate:"Recorded rate",actualVolume:"Recorded amount",actualRate:"Recorded rate",access:"Peripheral",site:"Documented site",preAssessment:"Recorded findings",postAssessment:"Recorded findings",startDate:"2026-12-30",endDate:"2026-12-30",start:"10:00",end:"11:00",additives:[{name:"NAD+",orderedDose:"Documented dose",administeredDose:"Documented actual amount",route:"As ordered",lot:"Lot",expiry:"2030-01-01",notes:""}],monitoring:[{date:"2026-12-30",time:"10:30",vitals:"Documented vital signs",observations:"Observed response"}]});
+const nurse={id:"rn",role:"Nurse",name:"Fictional RN"},doc={id:"doc",role:"Clinician",name:"Fictional Provider"},ma={id:"ma",role:"Front desk",name:"Fictional Assistant"};
+const read=async(coll,id)=>coll==="patients"&&id==="patient"?{clinic:"c",item:{id}}:coll==="staff"&&[nurse,doc,ma].find(x=>x.id===id)?{clinic:"c",item:[nurse,doc,ma].find(x=>x.id===id)}:null;
+const user=u=>({kind:"staff",recordId:u.id,role:u.role,clinic:"c"});
+const ivnote=()=>({id:"iv-1",clinic:"c",patient:"patient",date:"2026-12-30",ivTherapy:{...infusion(),attested:true,orderingProviderId:"doc"},cosign:{status:"fake"},nurseName:"Forged identity"});
+test("IV additive documentation includes NAD+ without defaults or treatment instructions",()=>{
+ assert.equal(IV.validate(infusion()),"");assert.match(IV.lines(infusion()).flat(2).join(" "),/NAD\+/);
+ const r=infusion();r.end="09:00";assert.match(IV.validate(r),/chronological/);r.end="11:00";r.additives[0].administeredDose="";assert.match(IV.validate(r),/actual additive dose/);
+ const stopped=infusion();stopped.outcome="Not started";assert.match(IV.validate(stopped),/No infusion times/);
+});
+test("IV stamps actual staff, routes nursing signature, rejects MA/admin and edits, allows assigned provider co-sign",async()=>{
+ const n=ivnote();await assert.rejects(guardIV(structuredClone(n),null,user(ma),read,"now"),/authorized nursing/);await assert.rejects(guardIV(structuredClone(n),null,{kind:"admin"},read,"now"),/authorized nursing/);
+ await guardIV(n,null,user(nurse),read,"2026-12-30T18:00:00Z");assert.equal(n.nurseName,nurse.name);assert.equal(n.cosign.providerId,doc.id);assert.equal(n.cosign.status,"Pending");
+ const tamper=structuredClone(n);tamper.ivTherapy.fluid="tampered";await assert.rejects(guardIV(tamper,n,user(nurse),read,"now"),/read-only/);
+ const reviewed=structuredClone(n);reviewed.cosign.status="Co-signed";await assert.rejects(guardIV(structuredClone(reviewed),n,user(nurse),read,"now"),/only the assigned provider/);
+ await guardIV(reviewed,n,user(doc),read,"now");assert.equal(reviewed.cosign.status,"Co-signed");assert.equal(reviewed.cosign.byName,doc.name);
+});
+test("Real workspace integration anchors are exact and include capture, signing, freeze, map, nursing list",()=>{
+ const s=fs.readFileSync(new URL("../dist/workspace.html",import.meta.url),"utf8"),raw=s.slice(s.lastIndexOf("<script>")+8),t=procedureWorkspace(raw);
+ for(const p of ["EdgeAesthetics.capture","EdgeAesthetics.composer","EdgeAesthetics.validate","EdgeAesthetics.print","aesthetics:clone(n.aesthetics)","EdgeIV.view(n)","EdgeIV?.chartButton"])assert.ok(t.includes(p),p);
+ assert.throws(()=>procedureWorkspace("invalid"),/anchor changed/);
+});

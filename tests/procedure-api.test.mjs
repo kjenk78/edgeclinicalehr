@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import A from "../dist/aesthetic-record.cjs";
+import IV from "../dist/iv-record.cjs";
+process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";process.env.OWNER_EMAIL="synthetic-procedure-owner@example.invalid";
+const {store}=await import("../lib/store.mjs"),{loadDb,saveRecords}=await import("../lib/api.mjs");
+test("Procedure records save through real API, respect permissions and never post stock/Rx/charges",async()=>{
+ const clinic=(await loadDb({kind:"admin",uid:"owner"})).clinics[0].id;
+ const r=(coll,x)=>({coll:"records",id:coll+"__"+x.id,fields:{coll,rid:x.id,clinic,patient:coll==="patients"?x.id:x.patient||"",data:JSON.stringify(x)}});
+ const u=(id,role)=>({id,clinic,role,name:id,access:{status:"Active",grants:[]}}),me=x=>({kind:"staff",uid:x.id,recordId:x.id,clinic,role:x.role,email:x.id+"@example.invalid"});
+ const rn=u("rn","Nurse"),doc=u("doc","Clinician"),desk=u("desk","Front desk");
+ await store.commit([r("staff",rn),r("staff",doc),r("staff",desk),r("patients",{id:"p",clinic,name:"Synthetic patient",dob:"1990-01-01",dx:[],medications:[]})]);
+ const before=async coll=>(await store.query("records",[["coll",coll]])).length;
+ const qty=await Promise.all(["dispenses","rxOrders","patientCharges","stockMoves"].map(before));
+ const n={id:"iv-test",clinic,patient:"p",date:"2026-12-30",ivTherapy:{...IV.blank(),type:"IV hydration",consent:"Declined",consentDetails:"Declined",outcome:"Not started",orderRef:"Synthetic order reference",indication:"Synthetic indication",disposition:"No fluid administered",orderingProviderId:"doc",attested:true}};
+ await assert.rejects(saveRecords(me(desk),{upserts:[{coll:"nurseNotes",item:structuredClone(n)}]}),e=>e.status===403);
+ const res=await saveRecords(me(rn),{upserts:[{coll:"nurseNotes",item:n}]});assert.equal(res.procedureRecords[0].item.nurseName,"rn");assert.equal(res.procedureRecords[0].item.cosign.status,"Pending");
+ const signed=structuredClone(res.procedureRecords[0].item);signed.cosign.status="Co-signed";const result=await saveRecords(me(doc),{upserts:[{coll:"nurseNotes",item:signed}]});assert.equal(result.procedureRecords[0].item.cosign.status,"Co-signed");
+ const tamper=structuredClone(result.procedureRecords[0].item);tamper.ivTherapy.disposition="Altered";await assert.rejects(saveRecords(me(doc),{upserts:[{coll:"nurseNotes",item:tamper}]}),e=>e.status===403);
+ await assert.rejects(saveRecords(me(doc),{deletes:[{coll:"nurseNotes",id:n.id}]}),e=>e.status===403);
+ const note={id:"a1",clinic,patient:"p",date:"2026-12-30",type:A.TYPE,brief:true,status:"Draft",aesthetics:{...A.empty(),visit:"Consultation"},dx:[]};const ar=await saveRecords(me(doc),{upserts:[{coll:"notes",item:note}]});assert.equal(ar.saved,1);
+ assert.deepEqual(await Promise.all(["dispenses","rxOrders","patientCharges","stockMoves"].map(before)),qty);
+});

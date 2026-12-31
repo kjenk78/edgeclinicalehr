@@ -1,0 +1,37 @@
+name: Aesthetics and IV procedure documentation
+on:
+  pull_request:
+    paths:
+      - 'dist/aesthetic-record.cjs'
+      - 'dist/iv-record.cjs'
+      - 'dist/edge-aesthetics.js'
+      - 'dist/edge-iv.js'
+      - 'dist/edge-procedure-notes.css'
+      - 'dist/workspace.html'
+      - 'dist/edge-app.js'
+      - 'lib/procedure-*.mjs'
+      - 'lib/api.mjs'
+      - 'server.mjs'
+      - 'tests/procedure-*'
+      - '.github/workflows/procedure-notes-tests.yml'
+permissions:
+  contents: read
+jobs:
+  procedure-notes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate schema, signatures and clinical workspace integration
+        run: node --test tests/procedure-records.test.mjs tests/procedure-api.test.mjs
+      - name: Install test browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Exercise local clinical chart and IV co-sign flow
+        run: node tests/procedure-notes-browser.cjs
