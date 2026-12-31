@@ -18,6 +18,7 @@ body{margin:0;background:#eef3f6}
 .signin-side .signin-safe{font-size:14px;color:#a9c4d5}
 .signin-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px}
 .signin-card{width:100%;max-width:460px;background:#fff;border:1px solid #d5e1e8;border-radius:16px;padding:30px 34px 28px}
+.signin-clinic-name{margin:0 0 10px;color:#075b91;font-size:20px;font-weight:750;line-height:1.25;overflow-wrap:anywhere}.signin-clinic-status{margin:0 0 14px;color:#5f7380;font-size:14px;line-height:1.4}.signin-side h2{overflow-wrap:anywhere}
 .signin-form h1{font-size:28px;line-height:1.2;margin:0 0 6px;color:#0e3a5b;letter-spacing:-.01em}.signin-sub{margin:0 0 20px;color:#5f7380;font-size:16px}
 .signin-form label{display:block;font-weight:650;font-size:15px;color:#324d5d;margin:0 0 6px}
 .signin-form input[type=email],.signin-form input[type=password]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 13px;min-height:48px;border:1px solid #b9cad4;border-radius:9px;margin:0 0 18px;color:#0e3a5b;background:#fff}
@@ -41,7 +42,7 @@ body{margin:0;background:#eef3f6}
 <main class="signin-main" id="main">
 <div class="signin-card">
 <section class="signin-form" data-mode="staff" hidden aria-labelledby="staff-login-title">
-<h1 id="staff-login-title">Clinic sign in</h1><p class="signin-sub">Sign in to your practice workspace.</p>
+<h1 id="staff-login-title">Clinic sign in</h1><p id="staff-clinic-name" class="signin-clinic-name" hidden aria-live="polite"></p><p id="staff-login-subtitle" class="signin-sub">Sign in to your practice workspace.</p><p id="staff-clinic-status" class="signin-clinic-status" role="status" hidden></p>
 <form id="staff-login-form" novalidate>
 <label for="staff-email">Work email</label><input id="staff-email" type="email" name="email" autocomplete="username" required>
 <label for="staff-password">Password</label><input id="staff-password" type="password" name="password" autocomplete="current-password" required>
