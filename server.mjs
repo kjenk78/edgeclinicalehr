@@ -20,6 +20,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { publicLimit, telehealthLink, checkVisitLink, insuranceCardViaVisit, vitalsViaVisit, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { signalwireInbound, signalwireDelivery } from "./lib/sms.mjs";
+import { reviewRequest } from "./lib/trust-request.mjs";
+import { mailConfigured as trustMailConfigured } from "./lib/mailer.mjs";
 import { contact } from "./lib/contact.mjs";
 import { scanApi } from "./lib/scan.mjs";
 import { patientLettersApi } from "./lib/patient-letters.mjs";
@@ -88,11 +90,14 @@ const home = asset("index.html", HTML);
 const assets = new Map([
   ["/", home],
   ["/index.html", home],
-  ["/robots.txt", { body: Buffer.from("User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /terms\nAllow: /pricing\nAllow: /pricing.js\nAllow: /style.css\nDisallow: /app\nDisallow: /api/\nDisallow: /sign\nDisallow: /visit\nDisallow: /pay\nDisallow: /book\nDisallow: /activate\nDisallow: /questionnaires\nDisallow: /login\nDisallow: /portal\nDisallow: /timeclock\nDisallow: /help\n\nSitemap: https://edgeclinicalehr.com/sitemap.xml\n"), contentType: "text/plain; charset=utf-8" }],
-  ["/sitemap.xml", { body: Buffer.from('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>https://edgeclinicalehr.com/</loc></url>\n<url><loc>https://edgeclinicalehr.com/pricing</loc></url>\n<url><loc>https://edgeclinicalehr.com/privacy</loc></url>\n<url><loc>https://edgeclinicalehr.com/terms</loc></url>\n</urlset>\n'), contentType: "application/xml; charset=utf-8" }],
+  ["/robots.txt", { body: Buffer.from("User-agent: *\nAllow: /$\nAllow: /privacy\nAllow: /trust\nAllow: /terms\nAllow: /pricing\nAllow: /pricing.js\nAllow: /style.css\nDisallow: /app\nDisallow: /api/\nDisallow: /sign\nDisallow: /visit\nDisallow: /pay\nDisallow: /book\nDisallow: /activate\nDisallow: /questionnaires\nDisallow: /login\nDisallow: /portal\nDisallow: /timeclock\nDisallow: /help\n\nSitemap: https://edgeclinicalehr.com/sitemap.xml\n"), contentType: "text/plain; charset=utf-8" }],
+  ["/sitemap.xml", { body: Buffer.from('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>https://edgeclinicalehr.com/</loc></url>\n<url><loc>https://edgeclinicalehr.com/pricing</loc></url>\n<url><loc>https://edgeclinicalehr.com/trust</loc></url>\n<url><loc>https://edgeclinicalehr.com/privacy</loc></url>\n<url><loc>https://edgeclinicalehr.com/terms</loc></url>\n</urlset>\n'), contentType: "application/xml; charset=utf-8" }],
   ["/media/visit-demo-2.mp4", { ...asset("media/visit-demo-2.mp4", "video/mp4"), cache: true, ranges: true }],
   ["/media/visit-demo-poster-3.jpg", { ...asset("media/visit-demo-poster-3.jpg", "image/jpeg"), cache: true }],
   ["/pricing", asset("pricing.html", HTML)], ["/pricing/", asset("pricing.html", HTML)], ["/pricing.js", asset("pricing.js", JS)],
+  ["/trust", asset("trust.html", HTML)], ["/trust/", asset("trust.html", HTML)],
+  ["/trust.css", asset("trust.css", "text/css; charset=utf-8")],
+  ["/trust.js", asset("trust.js", JS)],
   ["/privacy", asset("privacy.html", HTML)], ["/privacy/", asset("privacy.html", HTML)],
   ["/terms", asset("terms.html", HTML)], ["/terms/", asset("terms.html", HTML)],
   ["/app", { body: realWorkspace, contentType: HTML, private: true }],
@@ -270,6 +275,12 @@ async function handleApi(req, path) {
     return telehealthApi(v.me, "POST", action, { appointment: v.appointment, ...(action === "join" ? { confirm: body?.confirm === true } : {}) }, { sdkAvailable: videoSdkAvailable && !isMock });
   }
   if (path.startsWith("/api/public-pay/") && req.method === "POST") return publicPayApi(path.slice("/api/public-pay/".length), await readBody(req, 4096), clientIp);
+  if (path === "/api/trust-request" && req.method === "POST") {
+    if (!trustMailConfigured) throw new HttpError(503, "Email unavailable.");
+    const request = reviewRequest(await readBody(req, 4096), trustMailConfigured);
+    if (!request) throw new HttpError(400, "Check the request fields.");
+    return contact(request, clientIp);
+  }
   if (path === "/api/contact" && req.method === "POST") return contact(await readBody(req, 16384), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   // The caller's own public address, as the network check sees it.
   if (path === "/api/my-address" && req.method === "GET") return { address: clientAddress(req) };

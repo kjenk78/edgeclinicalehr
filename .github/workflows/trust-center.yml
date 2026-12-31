@@ -1,0 +1,27 @@
+name: Trust Center
+on:
+  pull_request:
+    paths: ['dist/trust.*','lib/trust-request.mjs','server.mjs','tests/trust-center*','.github/workflows/trust-center.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/trust-center.test.mjs
+      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
+      - name: Check public routes and exercise the form without sending email
+        run: |
+          EDGE_STORE=memory EDGE_AUTH=mock PORT=18834 node server.mjs &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:18834/trust | grep -q 'Trust Center'
+          curl -fsS http://127.0.0.1:18834/trust/ | grep -q 'Trust Center'
+          curl -fsS http://127.0.0.1:18834/sitemap.xml | grep -q 'edgeclinicalehr.com/trust'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:18834/api/trust-request)" = 503
+          node tests/trust-center-browser.cjs
