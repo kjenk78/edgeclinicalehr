@@ -54,10 +54,21 @@ test('five incorrect DOB attempts lock a questionnaire link even if portal is di
 });
 test('all patient-ready instruments render the same validated answer controls; clinician-only tools are absent',async()=>{
  const {createQuestionnaireCatalog}=await import('../lib/screening-questionnaires.mjs');const c=createQuestionnaireCatalog([],'c');
- assert.deepEqual(c.keys,['phq','phq2','gad','cssrs','pcl5','auditc','dast10','asrs','mdq']);
+ assert.deepEqual(c.keys,['phq','phq2','gad','cssrs','aestheticsIntake','pcl5','auditc','dast10','asrs','mdq']);
  for(const k of c.keys)assert.match(c.get(k).html,/<(?:select|input)/);
  assert.equal(c.get('moca'),null);assert.equal(c.get('aims'),null);
  assert.equal(c.score('cssrs',{q0:'No',q1:'No',q5:'No'}).flag,false);
  assert.equal(c.score('cssrs',{q0:'No',q1:'Yes',q2:'Yes',q3:'Yes',q4:'No',q5:'No'}).urgent,true);
  assert.equal(c.score('auditc',{gq0:'0',gq1:'none',gq2:'0',officialFormRead:'on'}).score,0);
+});
+test('aesthetics questionnaire uses generic private delivery and validated immutable patient responses',async()=>{
+ const Q=require('../dist/aesthetics-intake.cjs'),{context,p,a,put,send,sms}=await fixture();a.screeners=[Q.KIND];put('appointments','a',a);
+ const token=await send('sms'),body={token,dob:p.dob};
+ assert.doesNotMatch(sms[0].replace(token,'<token>'),/aesthetic|toxin|filler|Kybella|1980/i);
+ const form=(await context.openQuestionnaireLink(body,'ip')).questionnaires[0];assert.equal(form.kind,Q.KIND);
+ const answers={treatment:Q.treatments[3],...Object.fromEntries(Q.items.map(([k])=>[k,'No'])),...Object.fromEntries(Q.fields.map(([k])=>[k,'None reported'])),swallow:'Yes',coldBlood:'Not sure'};
+ await assert.rejects(context.submitQuestionnaireLink({...body,kind:Q.KIND,version:form.version,answers:{...answers,swallow:""}},'ip'),e=>e.status===400);
+ await context.submitQuestionnaireLink({...body,kind:Q.KIND,version:form.version,answers},'ip');
+ const saved=(await context.readRecord('patients','p')).item.screenings[0];
+ assert.equal(saved.kind,Q.KIND);assert.equal(saved.review,null);assert.equal(saved.aestheticResponses.coldBlood,'Not sure');assert.match(saved.resultDetails,/Kybella/);assert.equal(saved.flag,false);
 });
