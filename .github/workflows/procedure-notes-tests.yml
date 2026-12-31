@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'dist/aesthetic-record.cjs'
+      - 'dist/aesthetics-intake.cjs'
+      - 'tests/aesthetics-intake-*'
+      - 'tests/aesthetics-intake.test.cjs'
+      - 'lib/screening-questionnaires.mjs'
       - 'dist/iv-record.cjs'
       - 'dist/edge-aesthetics.js'
       - 'dist/edge-iv.js'
@@ -29,10 +33,10 @@ jobs:
         with:
           node-version: '24'
       - name: Validate schema, signatures and clinical workspace integration
-        run: node --test tests/procedure-records.test.mjs tests/procedure-api.test.mjs
+        run: node --test tests/procedure-records.test.mjs tests/procedure-api.test.mjs tests/aesthetics-intake.test.cjs tests/aesthetics-intake-api.test.mjs tests/standalone-screening-links.test.cjs
       - name: Install test browser
         run: |
           npm install --no-save --no-package-lock playwright@1.51.1
           npx playwright install --with-deps chromium
       - name: Exercise local clinical chart and IV co-sign flow
-        run: node tests/procedure-notes-browser.cjs && node tests/procedure-templates-browser.cjs
+        run: node tests/procedure-notes-browser.cjs && node tests/procedure-templates-browser.cjs && node tests/aesthetics-intake-browser.cjs

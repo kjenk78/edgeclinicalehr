@@ -73,10 +73,19 @@ function history(n){
  const past=scoped("notes").filter(x=>x.patient===n.patient&&x.id!==n.id&&R.is(x)&&locked(x)&&!x.masked).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,8);
  return past.length?'<div class="aes-history">'+past.map(x=>'<div><strong>'+str(fmtDate(x.date))+'</strong> · '+str(x.signedBody?.aesthetics?.visit||x.aesthetics?.visit||"Aesthetic visit")+'<small>'+str((x.signedBody?.aesthetics?.products||[]).map(p=>[p.name,p.administered,R.unit(p)].join(" ")).join("; "))+'</small>'+btn("Open record","opennote:"+x.id,"file","small")+'</div>').join("")+'</div>':'<p class="muted">No prior signed aesthetics encounters.</p>';
 }
+const Q=window.EdgeAestheticsIntake;
+function linkedIntakes(n){syncEncounterScreenings(n);return (n.screeningSnapshot||[]).filter(r=>r.kind===Q.KIND)}
+function intakePanel(n) {
+ const p=P(n.patient),a=n.appointment?screeningAppointment(n.appointment):null,rows=linkedIntakes(n);
+ const links=a&&pendingScreeners(a).includes(Q.KIND)?(canTextScreeners(a)?btn("Text questionnaire link","screensms:"+a.id,"chat","small",'type="button"'):"")+(canEmailScreeners(a)?btn("Email questionnaire link","screenemail:"+a.id,"mail","small",'type="button"'):""):"";
+ return '<p class="muted">Patient-reported questionnaire answers from this visit automatically appear below and in the encounter record. Review the answers, exact product/device labeling, physical assessment and consent. No answer establishes eligibility or clearance.</p><div class="heading-actions">'+(!rows.length?button("Complete with patient","intake-complete","primary"):"")+(a?btn("Refresh results","screenrefresh","refresh","small",'type="button"'):"")+links+'</div>'+
+ (rows.length?rows.map(r=>'<div class="settings-card" style="margin:12px 0">'+screenResultRow(p,r)+'<p><strong>Clinical review prompts</strong></p><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+str(r.resultDetails)+'</div><details style="margin-top:8px"><summary>All patient-reported history</summary>'+r.answers.map(x=>'<div class="file-row">'+str(x)+'</div>').join("")+'</details></div>').join(""):'<p class="muted">'+(a&&pendingScreeners(a).includes(Q.KIND)?"Assigned questionnaire is outstanding.":"No questionnaire recorded for this encounter. Staff can complete it with the patient, or assign Aesthetics · New patient health history on an upcoming appointment or appointment type before the encounter begins.")+'</p>');
+}
+function intakeText(n){return linkedIntakes(n).map(r=>["Patient-reported aesthetics health history · "+r.source+" · "+(r.date||"Date not recorded"),...r.answers,"Clinical review prompts (not a clearance):",r.resultDetails,r.review?"Clinician review: "+r.review.by+" · "+r.review.at+(r.review.note?" — "+r.review.note:""):"Awaiting clinician review"].join("\n")).join("\n\n")}
 function composer(n){
  const r=n.aesthetics||R.empty();
  return head("Medical aesthetics",name(n.patient)+" · "+fmtDate(n.date),btn("Save draft","savedraft","check",""))+(window.EdgeVisit?.banner(n)||"")+(n.feedback?callout("Supervisor feedback: "+n.feedback,"warn"):"")+'<div class="note-editor note-layout"><div class="panel note-main"><form id="noteForm" data-note-id="'+str(n.id)+'"><div class="composer-sect composer-meta">'+grid(field("Date of service","date","date",n.date,"required")+select("Visit type","visit",R.VISITS,r.visit))+'</div>'+
- sect("S","Consultation and review",grid(area("Patient concerns / goals","concerns",r.concerns)+area("Relevant history and previous treatments","history",r.history)+area("Medication, allergy and contraindication review","review",r.review)+area("Aesthetic examination","exam",r.exam)+area("Clinical assessment","assessment",r.assessment)))+
+ sect("H","New patient aesthetics health history",intakePanel(n))+sect("S","Consultation and review",grid(area("Patient concerns / goals","concerns",r.concerns)+area("Relevant history and previous treatments","history",r.history)+area("Medication, allergy and contraindication review","review",r.review)+area("Aesthetic examination","exam",r.exam)+area("Clinical assessment","assessment",r.assessment)))+
  encounterVitals(n)+sect("C","Consent and preparation",grid(select("Treatment consent status","consent",R.CONSENTS,r.consent)+select("Clinical photo consent","photoConsent",["Confirmed documented","Not obtained / declined"],r.photoConsent)+area("Consent details / signed document reference","consentDetails",r.consentDetails)+area("Preparation / anesthesia","preparation",r.preparation)+area("Technique / procedure details","technique",r.technique))+'<p class="muted">Record whether consent was obtained; this entry does not replace a signed consent form. Use the existing chart documents workflow for signed forms.</p>')+
  sect("T","Products administered",'<div class="aes-row">'+button("Add neurotoxin","product-add:Neurotoxin","primary")+button("Add dermal filler","product-add:Dermal filler","primary")+'</div><p class="muted">Record actual use and waste. Lot references do not deduct stock or create prescriptions or charges.</p>'+(r.products.map((p,i)=>productCard(p,i,r)).join("")||'<p class="muted">No products documented.</p>'))+
  sect("M","Facial injection map",mapPanel(n,r))+
@@ -97,13 +106,14 @@ function capture(f,n){
  }
 }
 function content(n){const r=n.aesthetics||R.empty(),s=R.sections(r);
+ s.SUBJECTIVE=[s.SUBJECTIVE,intakeText(n)].filter(Boolean).join("\n\n");
  s.OBJECTIVE=[noteVitalsText(n),historicalVitalsText(n),n.vitals&&"Recorded vitals: "+n.vitals,s.OBJECTIVE].filter(Boolean).join("\n");
  if(n.dx?.length)s.ASSESSMENT=[s.ASSESSMENT,n.dx.map(d=>d.join(" ")).join("; ")].filter(Boolean).join("\n");
  return Object.entries(s).map(([k,v])=>k+"\n"+(v||"[Not entered]")).join("\n\n");
 }
-function checks(n){let r=n.aesthetics;return [{k:"aesVisit",label:"Visit type",ok:!!r.visit,req:true},{k:"aesConsent",label:"Treatment consent if applicable",ok:!r.products.length||!!r.consent,req:true},{k:"aesProducts",label:"Product and map reconciliation",ok:!R.validate(r,true),req:true},{k:"aesAssessment",label:"Clinical assessment",ok:!!r.assessment.trim(),req:false},{k:"aesAftercare",label:"Outcome and follow-up",ok:!!(r.aftercare||r.followup),req:false}]}
+function checks(n){let r=n.aesthetics,forms=linkedIntakes(n);return [{k:"aesIntake",label:"Aesthetics health history reviewed (when submitted)",ok:forms.every(Q.validReview),req:!!forms.length},{k:"aesVisit",label:"Visit type",ok:!!r.visit,req:true},{k:"aesConsent",label:"Treatment consent if applicable",ok:!r.products.length||!!r.consent,req:true},{k:"aesProducts",label:"Product and map reconciliation",ok:!R.validate(r,true),req:true},{k:"aesAssessment",label:"Clinical assessment",ok:!!r.assessment.trim(),req:false},{k:"aesAftercare",label:"Outcome and follow-up",ok:!!(r.aftercare||r.followup),req:false}]}
 function warnings(n){let r=n.aesthetics,w=[];if(!r.assessment.trim())w.push("No clinical assessment documented");if(r.visit==="Treatment"&&!r.aftercare.trim())w.push("No aftercare instructions documented");if(r.visit==="Treatment"&&!r.response.trim()&&!r.complications.trim())w.push("Immediate response and adverse events not documented");if(n.cpt&&!n.codesConfirmed)w.push("Service code not marked verified");return w}
-function validate(n){if(!n.aesthetics)return "Aesthetics record is missing.";if(n.cpt&&!/^[0-9A-Z]{5}$/.test(n.cpt))return "Enter a valid five-character service code or leave it blank.";return R.validate(n.aesthetics,true)}
+function validate(n){if(!n.aesthetics)return "Aesthetics record is missing.";if(linkedIntakes(n).some(r=>!Q.validReview(r)))return "Review the submitted patient aesthetics health history and document clinical assessment/clarifications before signing."; if(n.cpt&&!/^[0-9A-Z]{5}$/.test(n.cpt))return "Enter a valid five-character service code or leave it blank.";return R.validate(n.aesthetics,true)}
 const title=t=>({SUBJECTIVE:"Consultation and review",OBJECTIVE:"Treatment details and photographs",ASSESSMENT:"Clinical assessment",PLAN:"Aftercare and follow-up"})[t]||t;
 function print(r){
  if(!r)return "";
@@ -179,7 +189,8 @@ document.addEventListener("click",e=>{
  }
  const [cmd,...parts]=b.dataset.aesAction.split(":"),arg=parts.join(":");
  const prod=b.closest("[data-aes-product]")?.dataset.aesProduct,point=b.closest("[data-aes-point]")?.dataset.aesPoint,photo=b.closest("[data-aes-photo]")?.dataset.aesPhoto;
- if(cmd==="product-add"){if(r.products.length>=16)return status("Maximum 16 products per encounter.");if(!R.KINDS.includes(arg))return;r.products.push({id:uid(),kind:arg,name:"",lot:"",expiry:"",reconstitution:"",administered:"",waste:"",inventoryRef:""});s.product=r.products.at(-1).id}
+ if(cmd==="intake-complete"){openScreenClinician(n.patient,Q.KIND);return}
+ else if(cmd==="product-add"){if(r.products.length>=16)return status("Maximum 16 products per encounter.");if(!R.KINDS.includes(arg))return;r.products.push({id:uid(),kind:arg,name:"",lot:"",expiry:"",reconstitution:"",administered:"",waste:"",inventoryRef:""});s.product=r.products.at(-1).id}
  else if(cmd==="product-remove"){if(r.points.some(q=>q.product===prod)&&!confirm("Remove this product and all of its mapped sites?"))return;r.products=r.products.filter(p=>p.id!==prod);r.points=r.points.filter(q=>q.product!==prod);s.move=""}
  else if(cmd==="view"){if(!R.VIEWS.includes(arg))return;s.view=arg;s.move=""}
  else if(cmd==="template-plot"){
