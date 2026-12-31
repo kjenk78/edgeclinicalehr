@@ -51,16 +51,23 @@ function face(view){
 }
 function mapSvg(r,view,edit=false){
   const photo=r.photos[view],bg=photo?'<image href="'+str(photo.data)+'" x="0" y="0" width="280" height="340" preserveAspectRatio="xMidYMid meet"/>':face(view);
-  return '<svg class="aes-map" viewBox="0 0 280 340" '+(edit?'data-aes-map role="img"':'role="img"')+' aria-label="'+str(view+' facial injection map')+'" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:1px solid #cbd5df;border-radius:8px;max-width:100%;height:auto">'+bg+r.points.map((q,i)=>q.view!==view?"":'<g '+(edit?'data-aes-marker="'+str(q.id)+'"':'')+' transform="translate('+q.x*2.8+' '+q.y*3.4+')"><circle r="9" stroke="#fff" stroke-width="1.8" fill="'+(r.products.find(p=>p.id===q.product)?.kind==="Neurotoxin"?"#075b91":"#8f3866")+'"/><text y="3" text-anchor="middle" font-size="9" font-weight="bold" fill="white">'+(i+1)+'</text></g>').join("")+'</svg>';
+  return '<svg class="aes-map" viewBox="0 0 280 340" '+(edit?'data-aes-map role="img"':'role="img"')+' aria-label="'+str(view+' facial injection map')+'" xmlns="http://www.w3.org/2000/svg" style="background:#fff;border:1px solid #cbd5df;border-radius:8px;max-width:100%;height:auto">'+bg+r.points.map((q,i)=>q.view!==view||(!edit&&q.templatePending)?"":'<g '+(edit?'data-aes-marker="'+str(q.id)+'"':'')+' transform="translate('+q.x*2.8+' '+q.y*3.4+')"><circle r="9" stroke="#fff" stroke-width="1.8" fill="'+(q.templatePending?"#687b85":r.products.find(p=>p.id===q.product)?.kind==="Neurotoxin"?"#075b91":"#8f3866")+'"'+(q.templatePending?' stroke-dasharray="3 2"':"")+' /><text y="3" text-anchor="middle" font-size="9" font-weight="bold" fill="white">'+(i+1)+'</text></g>').join("")+'</svg>';
 }
 function photoControl(r,key){
- const photo=r.photos[key];
- return '<div class="aes-photo" data-aes-photo="'+str(key)+'"><strong>'+str(key)+'</strong>'+(photo?'<img alt="'+str(key)+' clinical photograph" src="'+str(photo.data)+'"><label class="field"><span>Caption</span><input data-aes-field="caption" maxlength="200" value="'+str(photo.caption)+'"></label>'+button("Remove photo","photo-remove"):'<small class="muted">No photo attached</small>')+'<label class="field"><span>'+str(photo?"Replace photo":"Attach photo")+'</span><input type="file" accept="image/jpeg,image/png" data-aes-upload="'+str(key)+'" '+(r.photoConsent!=="Confirmed documented"?"disabled":"")+'></label></div>';
+ const photo=r.photos[key], disabled=r.photoConsent!=="Confirmed documented"?" disabled":"";
+ return '<div class="aes-photo" data-aes-photo="'+str(key)+'"><strong>'+str(key)+'</strong>'+(photo?'<img alt="'+str(key)+' clinical photograph" src="'+str(photo.data)+'"><label class="field"><span>Caption</span><input data-aes-field="caption" maxlength="200" value="'+str(photo.caption)+'"></label>'+button("Remove photo","photo-remove"):'<small class="muted">No photo attached</small>')+'<label class="field"><span>'+str(photo?"Replace from file":"Upload photo")+'</span><input type="file" accept="image/jpeg,image/png" data-aes-upload="'+str(key)+'" '+disabled+'></label>'+(!R.VIEWS.includes(key)?'<button type="button" class="btn small soft" data-aes-action="photo-camera" aria-label="Use camera for '+str(key)+' photo"'+disabled+'>Use camera</button>':"")+'</div>';
+}
+function templatePanel(r,p){
+ if(!p)return "";
+ const offers=R.templates(p.kind);
+ if(r.photos.Front)return '<p class="muted">Templates are available only on the standard front diagram, not on a patient photo.</p>';
+ const pending=r.points.filter(q=>q.product===p.id&&q.templatePending).length;
+ return '<div class="aes-template"><label class="field"><span>Documentation template</span><select data-aes-template><option value="">Select a region or pattern…</option>'+offers.map(t=>'<option value="'+str(t.id)+'">'+str(t.label)+'</option>').join("")+'</select></label><p class="muted">'+(p.kind==="Neurotoxin"?"Botox Cosmetic reference regions; check your specific product labeling. The illustrated placeholders are not injection instructions.":"Filler regions are placeholders, not standardized placements or counts.")+' Edit, move, remove or add actual marks. Confirm each actual site and enter its amount before signing.</p><div class="aes-row">'+button("Plot draft sites","template-plot","soft")+(pending?button("Remove unconfirmed ("+pending+")","template-clear"):"")+'</div></div>';
 }
 function mapPanel(n,r){
  const state=mapState(n);if(!r.products.some(p=>p.id===state.product))state.product=r.products[0]?.id||"";
  const p=r.products.find(p=>p.id===state.product);
- return '<div class="aes-mapping"><div><div class="aes-row"><div class="aes-views" role="group" aria-label="Facial view">'+R.VIEWS.map(v=>button(v,"view:"+v,state.view===v?"primary":"")).join("")+'</div></div>'+mapSvg(r,state.view,true)+'<p class="muted">Neurotoxin: blue · filler: rose. Record actual locations; this diagram is not a treatment guide.</p>'+photoControl(r,state.view)+'</div><div><label class="field"><span>Product for new marks</span><select data-aes-active-product><option value="">Select a product</option>'+r.products.map(q=>'<option value="'+str(q.id)+'" '+(state.product===q.id?"selected":"")+'>'+str(q.name||q.kind)+'</option>').join("")+'</select></label><p class="muted">'+(state.move?"Click the map to move the selected mark.":p?"Click the face to add a numbered site, or use Add site.":"Add a treatment product before marking injection sites.")+'</p>'+(p?button("Add site","point-add","soft"):"")+'<div class="aes-sites">'+r.points.map((q,i)=>q.view!==state.view?"":'<div data-aes-point="'+str(q.id)+'" class="aes-site"><div class="aes-row"><strong>Site '+(i+1)+' · '+str(r.products.find(p=>p.id===q.product)?.name||r.products.find(p=>p.id===q.product)?.kind||"Product")+'</strong>'+button("Move","point-move",state.move===q.id?"primary":"")+button("Remove","point-remove")+'</div>'+grid(input("Anatomical site / side","site",q.site,"text",'maxlength="120"')+input("Amount ("+R.unit(r.products.find(p=>p.id===q.product)||{})+")","amount",q.amount,"number",'min="0" step="0.001"')+input("Horizontal position (%)","x",q.x,"number",'min="0" max="100" step="0.1"')+input("Vertical position (%)","y",q.y,"number",'min="0" max="100" step="0.1"'))+'</div>').join("")+'</div></div></div>';
+ return '<div class="aes-mapping"><div><div class="aes-row"><div class="aes-views" role="group" aria-label="Facial view">'+R.VIEWS.map(v=>button(v,"view:"+v,state.view===v?"primary":"")).join("")+'</div></div>'+mapSvg(r,state.view,true)+'<p class="muted">Neurotoxin: blue · filler: rose · unconfirmed template: gray. Record actual locations; this diagram is not a treatment guide. '+(r.photos[state.view]?"Anatomical labels must be entered manually for patient photos.":"Click the diagram to suggest the anatomical site and side. Verify or edit the suggested label.")+'</p>'+photoControl(r,state.view)+'</div><div><label class="field"><span>Product for new marks</span><select data-aes-active-product><option value="">Select a product</option>'+r.products.map(q=>'<option value="'+str(q.id)+'" '+(state.product===q.id?"selected":"")+'>'+str(q.name||q.kind)+'</option>').join("")+'</select></label><p class="muted">'+(state.move?"Click the map to move the selected mark.":p?"Click the face to add a numbered site, or use Add site.":"Add a treatment product before marking injection sites.")+'</p>'+(p?button("Add site","point-add","soft"):"")+templatePanel(r,p)+'<div class="aes-sites">'+r.points.map((q,i)=>q.view!==state.view?"":'<div data-aes-point="'+str(q.id)+'" class="aes-site"><div class="aes-row"><strong>Site '+(i+1)+' · '+str(r.products.find(p=>p.id===q.product)?.name||r.products.find(p=>p.id===q.product)?.kind||"Product")+'</strong>'+button("Move","point-move",state.move===q.id?"primary":"")+button("Remove","point-remove")+'</div>'+(q.templatePending?'<p class="muted aes-template-pending">Draft placeholder · confirm only if this actual site was used.</p>'+button("Confirm actual site","template-confirm","soft"):"")+grid(input("Anatomical site / side","site",q.site,"text",'maxlength="120"')+input("Amount ("+R.unit(r.products.find(p=>p.id===q.product)||{})+")","amount",q.amount,"number",'min="0" step="0.001"')+input("Horizontal position (%)","x",q.x,"number",'min="0" max="100" step="0.1"')+input("Vertical position (%)","y",q.y,"number",'min="0" max="100" step="0.1"'))+'</div>').join("")+'</div></div></div>';
 }
 function history(n){
  const past=scoped("notes").filter(x=>x.patient===n.patient&&x.id!==n.id&&R.is(x)&&locked(x)&&!x.masked).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,8);
@@ -84,7 +91,7 @@ function capture(f,n){
  for(const e of f.querySelectorAll("[data-aes-field]")){
   const k=e.dataset.aesField,v=e.value,prod=e.closest("[data-aes-product]"),point=e.closest("[data-aes-point]"),photo=e.closest("[data-aes-photo]");
   if(prod){const p=r.products.find(p=>p.id===prod.dataset.aesProduct);if(p&&Object.hasOwn(p,k)){if(k==="name"||k==="lot"||k==="expiry")if(p[k]!==v)p.inventoryRef="";p[k]=v}}
-  else if(point){const q=r.points.find(q=>q.id===point.dataset.aesPoint);if(q&&Object.hasOwn(q,k)){if(k==="x"||k==="y"){const num=Number(v);if(v!==""&&Number.isFinite(num))q[k]=Math.max(0,Math.min(100,num))}else q[k]=v}}
+  else if(point){const q=r.points.find(q=>q.id===point.dataset.aesPoint);if(q&&Object.hasOwn(q,k)){if(k==="x"||k==="y"){const num=Number(v);if(v!==""&&Number.isFinite(num)){const pos=Math.max(0,Math.min(100,num));if(pos!==q[k]){q[k]=pos;if(q.siteSource==="diagram"||q.siteSource==="template"){q.siteSource="diagram";q.site=suggestSite(r,q.view,q.x,q.y);const site=point.querySelector('[data-aes-field="site"]');if(site)site.value=q.site}}}}else {if(k==="site"&&q.site!==v)q.siteSource="manual";q[k]=v}}}
   else if(photo){if(r.photos[photo.dataset.aesPhoto]&&k==="caption")r.photos[photo.dataset.aesPhoto].caption=v}
   else if(Object.hasOwn(r,k))r[k]=v;
  }
@@ -100,12 +107,63 @@ function validate(n){if(!n.aesthetics)return "Aesthetics record is missing.";if(
 const title=t=>({SUBJECTIVE:"Consultation and review",OBJECTIVE:"Treatment details and photographs",ASSESSMENT:"Clinical assessment",PLAN:"Aftercare and follow-up"})[t]||t;
 function print(r){
  if(!r)return "";
- const views=R.VIEWS.filter(v=>r.points.some(p=>p.view===v)||r.photos[v]);
+ const views=R.VIEWS.filter(v=>r.points.some(p=>p.view===v&&!p.templatePending)||r.photos[v]);
  return '<div class="aes-print">'+views.map(v=>'<figure style="display:inline-block;width:30%;min-width:130px;vertical-align:top;margin:6px 1%;break-inside:avoid"><figcaption style="font-weight:bold">'+str(v)+'</figcaption>'+mapSvg(r,v)+(r.photos[v]?.caption?'<small>'+str(r.photos[v].caption)+'</small>':"")+'</figure>').join("")+["Before","After"].filter(k=>r.photos[k]).map(k=>'<figure style="display:inline-block;width:45%;vertical-align:top;margin:6px 1%;break-inside:avoid"><figcaption style="font-weight:bold">'+k+'</figcaption><img style="max-width:100%;height:auto" alt="'+k+'" src="'+str(r.photos[k].data)+'"><small>'+str(r.photos[k].caption)+'</small></figure>').join("")+'</div>';
 }
 function refresh(n){const s=mapState(n);render();autosaveNote(true);return s}
-function addPoint(n,x=50,y=50){const r=n.aesthetics,s=mapState(n);if(!r.products.some(p=>p.id===s.product))return toast("Select a product first.");if(r.points.length>=100)return toast("Maximum of 100 mapped sites per encounter.");r.points.push({id:uid(),product:s.product,view:s.view,x,y,site:"",amount:""});refresh(n)}
+const suggestSite=(r,view,x,y)=>r.photos[view]?"":R.siteAt(view,x,y);
+function addPoint(n,x=50,y=50,clicked=false){const r=n.aesthetics,s=mapState(n);if(!r.products.some(p=>p.id===s.product))return toast("Select a product first.");if(r.points.length>=100)return toast("Maximum of 100 mapped sites per encounter.");const site=clicked?suggestSite(r,s.view,x,y):"";r.points.push({id:uid(),product:s.product,view:s.view,x,y,site,siteSource:clicked&&!r.photos[s.view]?"diagram":"manual",amount:""});refresh(n)}
 function status(msg){let e=document.querySelector("[data-aes-status]");if(e)e.textContent=msg;toast(msg)}
+// The upload and camera paths use the same bounded photo format and encounter storage.
+function compressedPhoto(source,w,h){
+ if(!w||!h)throw Error("The camera or image is not ready.");
+ const canvas=document.createElement("canvas"),ratio=Math.min(1,640/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*ratio));canvas.height=Math.max(1,Math.round(h*ratio));const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0,canvas.width,canvas.height);
+ let q=.85,data=canvas.toDataURL("image/jpeg",q);while(data.length>42000&&q>.18){q-=.1;data=canvas.toDataURL("image/jpeg",q)}
+ if(data.length>42000)throw Error("Photo too large after compression. Use a smaller image or chart document.");return data;
+}
+let photoCamera=null;
+const cameraValid=c=>photoCamera===c&&c.dialog.isConnected&&c.form.isConnected&&document.querySelector("#noteForm")===c.form&&current()?.id===c.noteId&&current()?.patient===c.patient&&clinicalSessionKey()===c.scope&&current()?.aesthetics.photoConsent==="Confirmed documented"&&!document.hidden;
+function stopPhotoStream(c){c.request++;c.stream?.getTracks().forEach(t=>t.stop());c.stream=null;c.video.srcObject=null}
+function closePhotoCamera(c=photoCamera){
+ if(!c||photoCamera!==c)return;photoCamera=null;stopPhotoStream(c);c.observer?.disconnect();c.data="";c.image.removeAttribute("src");c.dialog.close();c.dialog.remove();if(c.opener.isConnected)c.opener.focus();
+}
+async function startPhotoCamera(c){
+ stopPhotoStream(c);c.data="";c.image.hidden=true;c.image.removeAttribute("src");c.video.hidden=false;c.capture.disabled=true;c.retake.hidden=true;c.use.hidden=true;c.message.textContent="Allow camera access to open the preview.";
+ const req=++c.request;
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw Error("Camera access is unavailable.");
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+  if(!cameraValid(c)||c.request!==req){stream.getTracks().forEach(t=>t.stop());if(photoCamera===c&&!cameraValid(c))closePhotoCamera(c);return}
+  c.stream=stream;c.video.srcObject=stream;await c.video.play();
+  if(!cameraValid(c)||c.request!==req)return;
+  c.capture.disabled=false;c.message.textContent="Position the patient in the preview and capture the image.";
+ }catch{
+  if(cameraValid(c)&&c.request===req){stopPhotoStream(c);c.video.hidden=true;c.retake.hidden=false;c.message.textContent="The camera could not be opened. Check camera permissions, retry, or use Upload photo."}
+ }
+}
+function openPhotoCamera(n,key,opener){
+ if(!["Before","After"].includes(key)||n.aesthetics.photoConsent!=="Confirmed documented")return status("Document clinical photo consent first.");
+ closePhotoCamera();const dialog=document.createElement("dialog");dialog.className="aes-camera";dialog.setAttribute("aria-label",key+" clinical photo camera");
+ dialog.innerHTML='<h2>'+key+' photo</h2><p role="status" data-camera-message class="muted"></p><video autoplay muted playsinline data-camera-video></video><img data-camera-image hidden alt="Captured '+key+' photo preview"><div class="aes-row"><button type="button" class="btn primary" data-camera-capture disabled>Capture photo</button><button type="button" class="btn" data-camera-retake hidden>Retake / retry</button><button type="button" class="btn primary" data-camera-use hidden>Use photo</button><button type="button" class="btn" data-camera-cancel>Cancel</button></div><p class="muted">Only the image you confirm is attached to this unsigned encounter.</p>';
+ const q=sel=>dialog.querySelector(sel),c={dialog,form:opener.closest("#noteForm"),noteId:n.id,patient:n.patient,scope:clinicalSessionKey(),opener,key,video:q("[data-camera-video]"),image:q("[data-camera-image]"),message:q("[data-camera-message]"),capture:q("[data-camera-capture]"),retake:q("[data-camera-retake]"),use:q("[data-camera-use]"),request:0,stream:null,data:""};
+ photoCamera=c;document.body.append(dialog);dialog.showModal();c.observer=new MutationObserver(()=>{if(!cameraValid(c))closePhotoCamera(c)});c.observer.observe(document.body,{childList:true,subtree:true});
+ dialog.addEventListener("cancel",e=>{e.preventDefault();closePhotoCamera(c)});dialog.addEventListener("close",()=>closePhotoCamera(c));q("[data-camera-cancel]").onclick=()=>closePhotoCamera(c);
+ c.capture.onclick=()=>{
+  if(!cameraValid(c)){closePhotoCamera(c);return}
+  try{c.data=compressedPhoto(c.video,c.video.videoWidth,c.video.videoHeight);stopPhotoStream(c);c.video.hidden=true;c.capture.disabled=true;c.image.src=c.data;c.image.hidden=false;c.retake.hidden=false;c.use.hidden=false;c.message.textContent="Review the image. Use photo to attach it, or retake."}
+  catch(ex){c.message.textContent=ex.message||"The photo could not be captured."}
+ };
+ c.retake.onclick=()=>{if(cameraValid(c))startPhotoCamera(c);else closePhotoCamera(c)};
+ c.use.onclick=()=>{
+  if(!cameraValid(c)||!c.data){closePhotoCamera(c);return}
+  captured();const live=current();if(!live||!cameraValid(c)){closePhotoCamera(c);return}
+  live.aesthetics.photos[key]={data:c.data,caption:""};closePhotoCamera(c);refresh(live);
+ };
+ startPhotoCamera(c);
+}
+window.addEventListener("pagehide",()=>closePhotoCamera());
+document.addEventListener("visibilitychange",()=>{if(document.hidden)closePhotoCamera()});
+
 document.addEventListener("click",e=>{
  const b=e.target.closest?.("[data-aes-action]"),svg=e.target.closest?.("[data-aes-map]");
  if(!b&&!svg)return;if(b?.disabled)return;
@@ -114,24 +172,39 @@ document.addEventListener("click",e=>{
  const n=current();if(!n)return;captured();const r=n.aesthetics,s=mapState(n);
  if(svg){
   const mark=e.target.closest("[data-aes-marker]");if(mark&&!s.move){s.move=mark.dataset.aesMarker;refresh(n);return}
-  const box=svg.getBoundingClientRect(),coord=(v)=>Math.round(Math.max(0,Math.min(100,v))*10)/10,x=coord((e.clientX-box.left)/box.width*100),y=coord((e.clientY-box.top)/box.height*100);
-  if(s.move){const q=r.points.find(q=>q.id===s.move&&q.view===s.view);if(q){q.x=x;q.y=y}s.move="";refresh(n)}else addPoint(n,x,y);return
+  const matrix=svg.getScreenCTM();if(!matrix)return;const pos=svg.createSVGPoint();pos.x=e.clientX;pos.y=e.clientY;const point=pos.matrixTransform(matrix.inverse());
+  if(point.x<0||point.x>280||point.y<0||point.y>340)return;
+  const coord=v=>Math.round(Math.max(0,Math.min(100,v))*10)/10,x=coord(point.x/280*100),y=coord(point.y/340*100);
+  if(s.move){const q=r.points.find(q=>q.id===s.move&&q.view===s.view);if(q){q.x=x;q.y=y;if(q.siteSource==="diagram"||q.siteSource==="template"||!q.site){q.site=suggestSite(r,q.view,x,y);q.siteSource=r.photos[q.view]?"manual":"diagram"}}s.move="";refresh(n)}else addPoint(n,x,y,true);return
  }
  const [cmd,...parts]=b.dataset.aesAction.split(":"),arg=parts.join(":");
  const prod=b.closest("[data-aes-product]")?.dataset.aesProduct,point=b.closest("[data-aes-point]")?.dataset.aesPoint,photo=b.closest("[data-aes-photo]")?.dataset.aesPhoto;
  if(cmd==="product-add"){if(r.products.length>=16)return status("Maximum 16 products per encounter.");if(!R.KINDS.includes(arg))return;r.products.push({id:uid(),kind:arg,name:"",lot:"",expiry:"",reconstitution:"",administered:"",waste:"",inventoryRef:""});s.product=r.products.at(-1).id}
  else if(cmd==="product-remove"){if(r.points.some(q=>q.product===prod)&&!confirm("Remove this product and all of its mapped sites?"))return;r.products=r.products.filter(p=>p.id!==prod);r.points=r.points.filter(q=>q.product!==prod);s.move=""}
  else if(cmd==="view"){if(!R.VIEWS.includes(arg))return;s.view=arg;s.move=""}
+ else if(cmd==="template-plot"){
+  const p=r.products.find(q=>q.id===s.product),key=document.querySelector("[data-aes-template]")?.value,pattern=R.templates(p?.kind).find(t=>t.id===key);
+  if(!pattern)return status("Choose a documentation template first.");
+  if(r.photos.Front)return status("Use the standard diagram for templates; label photos manually.");
+  const used=new Set(r.points.filter(q=>q.product===p.id).map(q=>q.templateKey)),fresh=pattern.marks.filter(q=>!used.has(q.key));
+  if(!fresh.length)return status("Those template markers have already been plotted for this product.");
+  if(r.points.length+fresh.length>100)return status("Maximum of 100 mapped sites per encounter.");
+  for(const q of fresh)r.points.push({id:uid(),product:p.id,view:q.view,x:q.x,y:q.y,site:q.site,siteSource:"template",templateKey:q.key,templatePending:true,amount:""});
+  s.view="Front";s.move="";
+ }
+ else if(cmd==="template-clear"){r.points=r.points.filter(q=>q.product!==s.product||!q.templatePending);s.move=""}
+ else if(cmd==="template-confirm"){const q=r.points.find(x=>x.id===point&&x.templatePending);if(!q)return;if(!q.site.trim()||!(R.quantity(q.amount)>0))return status("Enter the actual anatomical site and amount before confirming the marker.");q.templatePending=false}
  else if(cmd==="point-add"){addPoint(n);return}
  else if(cmd==="point-move"){s.move=s.move===point?"":point}
  else if(cmd==="point-remove"){r.points=r.points.filter(q=>q.id!==point);s.move=""}
+ else if(cmd==="photo-camera"){openPhotoCamera(n,photo,b);return}
  else if(cmd==="photo-remove"){if(R.VIEWS.includes(photo)&&r.points.some(q=>q.view===photo)&&!confirm("Remove this photo and its mapped sites? Other views are unchanged."))return;delete r.photos[photo];if(R.VIEWS.includes(photo))r.points=r.points.filter(q=>q.view!==photo)}
  else return;
  refresh(n);
 });
 document.addEventListener("change",async e=>{
  const el=e.target,n=current();if(!n||!el.closest?.("#noteForm"))return;const r=n.aesthetics,s=mapState(n);
- if(el.matches("[data-aes-active-product]")){s.product=el.value;return}
+ if(el.matches("[data-aes-active-product]")){captured();s.product=el.value;refresh(n);return}
  if(el.matches("[data-aes-lot]")){captured();const p=r.products.find(q=>q.id===el.closest("[data-aes-product]")?.dataset.aesProduct),l=stockLot(el.value),item=l&&stockItem(l.item);if(p){if(l&&item&&stockAvailable(l)){p.name=item.name;p.lot=l.number;p.expiry=l.expiry;p.inventoryRef=l.id}else p.inventoryRef="";refresh(n)}return}
  if(el.matches("[data-aes-upload]")){
   const key=el.dataset.aesUpload,file=el.files[0],noteId=n.id;if(!file)return;captured();
@@ -139,9 +212,7 @@ document.addEventListener("change",async e=>{
   if(!["image/jpeg","image/png"].includes(file.type)||file.size>15*1024*1024)return status("Choose a JPEG or PNG under 15 MB.");
   if(R.VIEWS.includes(key)&&r.points.some(q=>q.view===key)&&!confirm("Changing this background removes sites mapped on this view. Continue?"))return;
   try{
-   const bitmap=await createImageBitmap(file);const canvas=document.createElement("canvas"),ratio=Math.min(1,640/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
-   let q=.85,data=canvas.toDataURL("image/jpeg",q);while(data.length>42000&&q>.18){q-=.1;data=canvas.toDataURL("image/jpeg",q)}
-   if(data.length>42000)throw Error("Photo too large after compression. Use a smaller image or chart document.");
+   const bitmap=await createImageBitmap(file);let data;try{data=compressedPhoto(bitmap,bitmap.width,bitmap.height)}finally{bitmap.close()}
    if(current()?.id!==noteId||current()?.aesthetics.photoConsent!=="Confirmed documented")return;
    captured();const live=current();live.aesthetics.photos[key]={data,caption:""};if(R.VIEWS.includes(key))live.aesthetics.points=live.aesthetics.points.filter(p=>p.view!==key);refresh(live);
   }catch(ex){status(ex.message||"Photo could not be opened.")}
