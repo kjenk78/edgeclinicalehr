@@ -4,9 +4,10 @@ import {readFileSync} from "node:fs";
 process.env.EDGE_STORE="memory";process.env.EDGE_AUTH="mock";
 const {store}=await import("../lib/store.mjs"),{licenseOf,licenseChanges,billingSettings,saveBillingSettings,usageReport}=await import("../lib/billing.mjs");
 const s=(id,role,x={})=>({id,clinic:"c1",name:id,role,access:{status:"Active"},...x}),rec=i=>({coll:"records",id:"staff__"+i.id,fields:{coll:"staff",rid:i.id,clinic:"c1",data:JSON.stringify(i)}});
-test("EHR prices match the advertised pricing page",async()=>{
- const page=readFileSync(new URL("../dist/pricing.html",import.meta.url),"utf8"),shown=[...page.matchAll(/<strong>\$(\d+\.\d\d)<\/strong>/g)].map(m=>Number(m[1]));
- const b=await billingSettings();assert.deepEqual([b.rate,b.erxRate],shown);assert.deepEqual(shown,[49,31]);
+// The site advertises $39 from this release. The amount clinics are billed is the owner's setting (Usage & billing); its starting value is left at $49 until he changes it.
+test("advertised prices are on the pricing page, and the billing default is unchanged until the owner sets it",async()=>{
+ const page=readFileSync(new URL("../dist/pricing.html",import.meta.url),"utf8"),shown=[/<h1[^>]*>\$(\d+) per provider, per month/,/EPCS, \$(\d+) per prescriber, per month/].map(r=>Number(page.match(r)[1]));
+ const b=await billingSettings();assert.deepEqual(shown,[39,31]);assert.equal(b.erxRate,shown[1]);assert.equal(b.rate,49);
 });
 test("only clinicians are billed; support, clerical and non-provider subadministrators are free",()=>{
  for(const r of ["Nurse","Front desk","Billing","General supervisor","Subadministrator"])assert.equal(licenseOf(s("x",r)),null,r);

@@ -4,105 +4,264 @@
 <meta charset="utf-8">
 <link rel="canonical" href="https://edgeclinicalehr.com/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0e3a5b"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%230E3A5B%22/%3E%3Cpolyline%20points%3D%225%2C18%2010.5%2C18%2013%2C13%2016.5%2C24%2020%2C8%2022.5%2C18%2027%2C18%22%20fill%3D%22none%22%20stroke%3D%22%235FB7E6%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%225%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
-<meta name="description" content="A comprehensive, affordable EHR for solo, small and mid-sized practices: visits, documentation, telehealth video, scheduling, online booking, dispensing and inventory, controlled-substance recordkeeping, e-signature forms, document scanning, billing and a patient portal.">
-<title>EdgeClinical EHR | Comprehensive, affordable EHR for solo to mid-sized practices</title>
-<link rel="stylesheet" href="style.css">
-<script src="edge-auth.js"></script><script src="app.js" defer></script>
+<meta name="theme-color" content="#0b2f4a"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%230E3A5B%22/%3E%3Cpolyline%20points%3D%225%2C18%2010.5%2C18%2013%2C13%2016.5%2C24%2020%2C8%2022.5%2C18%2027%2C18%22%20fill%3D%22none%22%20stroke%3D%22%235FB7E6%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%225%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2218%22%20r%3D%222.7%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
+<meta name="description" content="An EHR with purpose-built tools for psychiatry, weight management, primary care and aesthetics, and the flexibility to run almost any outpatient practice. $39 per provider, per month.">
+<title>EdgeClinical EHR | For psychiatry, weight management, primary care and aesthetics</title>
+<link rel="preload" href="/media/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script src="/app.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
-<header class="site-header"><div class="nav-shell">
-<a href="#home" class="brand" aria-label="EdgeClinical EHR home"><span class="brand-symbol"><svg viewBox="0 0 32 32" aria-hidden="true" class="ec-mark"><polyline points="5,18 10.5,18 13,13 16.5,24 20,8 22.5,18 27,18"/><circle cx="5" cy="18" r="2.7"/><circle cx="27" cy="18" r="2.7"/></svg></span><span class="ec-word"><span><b>Edge</b>Clinical <i>EHR</i></span><small>Health records · Practice management</small></span></a>
-<button class="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="top-navigation"><span></span><span></span><span></span></button>
-<nav id="top-navigation" aria-label="Main navigation"><a href="#platform">Platform</a><a href="#features">Features</a><a href="#inventory">Inventory</a><a href="#specialties">Specialties</a><a href="#patient-access">Patient experience</a><a href="/pricing">Pricing</a><a href="#faq">FAQ</a><a class="mobile-patient" href="/portal">Patient portal</a></nav>
-<div class="header-actions"><a class="quiet-button" href="/portal">Patient portal</a><a class="button primary" href="/login">Clinic sign in</a></div>
+<header class="site-header"><div class="wrap bar">
+<a href="/" class="brand" aria-label="EdgeClinical EHR home"><span class="brand-symbol"><svg viewBox="0 0 32 32" aria-hidden="true"><polyline points="5,18 10.5,18 13,13 16.5,24 20,8 22.5,18 27,18"/><circle cx="5" cy="18" r="2.7"/><circle cx="27" cy="18" r="2.7"/></svg></span><span>EdgeClinical EHR</span></a>
+<button type="button" class="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="top-navigation"><span></span><span></span><span></span></button>
+<nav id="top-navigation" aria-label="Main navigation"><a href="/#specialties">Specialties</a><a href="/#demo">Watch demo</a><a href="/features">All features</a><a href="/pricing">Pricing</a><a href="/#faq">FAQ</a></nav>
+<div class="header-actions"><a href="/portal">Patient portal</a><a href="/login">Clinic sign in</a><a class="demo-link" href="/#contact">Book a demo</a></div>
 </div></header>
 <main id="main">
-<section class="hero" id="home"><div class="container hero-layout">
-<div class="hero-content"><div class="kicker"><span class="kicker-dot"></span> For solo, small and mid-sized practices</div>
-<h1>Care first.<br><span>Work simpler.</span></h1>
-<p class="hero-description">A comprehensive, affordable EHR for solo clinicians and small to mid-sized practices. Charting with AI documentation assist*, scheduling, telehealth, dispensing, billing and a patient portal work together in one system.</p>
-<p class="hero-ai"><b>AI charting assist*</b> An optional AI scribe listens to the visit and drafts the note. You review it, edit it and sign.</p>
-<div class="hero-actions"><a class="button primary large" href="/login">Clinic sign in</a><a href="#demo" class="button secondary large">Watch the demo</a></div>
-<p class="hero-note"><span class="tiny-icon">✓</span> Invite-only access for your practice team and patients.</p>
-<p class="hero-footnote">* Optional and turned on for each clinic. Monthly recording limits apply. The patient’s permission is needed before recording, and the clinician reviews every draft.</p>
+<section id="specialties" style="background: #0b2f4a; color: #fff; padding: 60px 0 80px">
+<div style="max-width: 1200px; margin: 0 auto; padding-inline: 24px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 30px 64px">
+<h1 style="margin: 0; flex: 1.25 1 420px; font-size: clamp(2.7rem, 6vw, 4.9rem); line-height: 1.02; letter-spacing: -0.028em; font-weight: 800">The EHR that fits the way you practice.</h1>
+<div style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 22px">
+<p style="margin: 0; font-size: 19px; line-height: 1.55; color: #cfe0ea">Purpose-built tools for psychiatry, weight management, primary care and aesthetics, with the flexibility to run almost any outpatient practice.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="#contact" style="background: #bfe0f1; color: #0b2f4a; text-decoration: none; font-weight: 700; padding: 15px 24px; border-radius: 10px">Book a demo</a>
+<a href="/features" style="border: 1px solid #6f95ab; color: #fff; text-decoration: none; font-weight: 700; padding: 14px 24px; border-radius: 10px">See all features</a>
 </div>
-<div class="hero-visual" aria-label="Illustration of the EdgeClinical clinical dashboard">
-<div class="workspace-window">
-<div class="browser-strip"><span class="window-dots"><i></i><i></i><i></i></span><span class="workspace-address">EdgeClinical / Practice workspace</span></div>
-<div class="mock-app">
-<aside class="mock-side"><div class="mock-brand"><span class="mock-mark">✚</span> <b>EdgeClinical</b></div><small>WORKSPACE</small><div class="mock-nav active"><span>▦</span> Overview</div><div class="mock-nav"><span>▱</span> Work inbox <i>4</i></div><div class="mock-nav"><span>▣</span> Schedule</div><div class="mock-nav"><span>♧</span> Patients</div><div class="mock-nav"><span>▤</span> Encounters</div><div class="mock-nav"><span>☑</span> Review queue</div><small>PRACTICE</small><div class="mock-nav"><span>◫</span> Billing</div><div class="mock-nav"><span>◷</span> Reports</div></aside>
-<div class="mock-main"><div class="mock-top"><div><small>Current clinic</small><b>Willow Creek Family Medicine</b></div><span class="mock-avatar">DS</span></div>
-<div class="mock-body"><div class="mock-heading"><div><small>YOUR PRACTICE AT A GLANCE</small><h2>Good morning, Dr. Smith</h2><p>Here's what's happening in your practice today.</p></div><span class="mock-cta">+ New appointment</span></div>
-<div class="mock-stats"><div><span>Today's appointments</span><strong>12</strong><small>3 upcoming</small></div><div><span>Awaiting review</span><strong>4</strong><small>Open work items</small></div><div><span>Ready for check-in</span><strong>3</strong><small>Patient arrivals</small></div></div>
-<div class="mock-panel"><div class="mock-panel-head"><b>Today's schedule</b><span>View schedule</span></div><div class="mock-table"><div class="mock-table-head"><span>Time</span><span>Patient / visit</span><span>Status</span></div><div><span>9:00 AM</span><span><b>Alex Morgan</b><small>Follow-up</small></span><span class="pill green">Checked in</span></div><div><span>9:30 AM</span><span><b>Casey Reed</b><small>Telehealth</small></span><span class="pill blue">Scheduled</span></div><div><span>10:00 AM</span><span><b>Jordan Taylor</b><small>Initial evaluation</small></span><span class="pill gold">Upcoming</span></div></div></div>
-<div class="mock-bottom"><span><b>Work inbox</b><small>Medication refill request</small></span><span class="pill green">New</span></div>
-</div></div></div>
+<p style="margin: 0; color: #cfe0ea; font-size: 17px"><strong style="color: #fff">$39 per provider, per month.</strong> Support staff included.</p>
 </div>
-<div class="floating-note"><span class="float-icon">✓</span><div><b>Visit workflow</b><small>Check-in · Encounter · Checkout</small></div></div>
-<div class="visual-caption">Illustrative clinical workspace</div>
-</div></div></section>
-<section class="workflow-strip"><div class="container strip-inner"><p>Designed around the whole visit</p><div><span class="strip-icon">▣</span> Scheduling</div><div><span class="strip-icon">✚</span> Clinical care</div><div><span class="strip-icon">▤</span> Documentation</div><div><span class="strip-icon">⬢</span> Dispensing &amp; inventory</div><div><span class="strip-icon">◫</span> Billing</div><div><span class="strip-icon">♧</span> Patient engagement</div></div></section>
-<section class="section container who-section" id="who-we-serve"><div class="section-heading"><p class="eyebrow">WHO WE'RE FOR</p><h2>Built for independent practices. Flexible enough for almost any.</h2><p>EdgeClinical is built for solo, small and medium-sized practices in primary care, psychiatry and boutique specialties such as medical weight loss. It is also comprehensive enough for virtually all types of practices, because you can build your own note templates, visit types and screening tools to match how you deliver care.</p></div></section>
-<section class="section container demo-section" id="demo"><div class="section-heading"><p class="eyebrow">SEE IT IN ACTION</p><h2>Less typing, from intake to checkout.</h2><p>Watch a new patient’s questionnaire and screening scores fill in the note, then see the AI scribe draft the rest for the clinician to review, sign and check out. The video is just over a minute long.</p></div>
-<div class="demo-frame"><video class="demo-video" controls playsinline preload="none" width="1280" height="720" poster="/media/visit-demo-poster-3.jpg" aria-label="Demo of a patient visit in EdgeClinical EHR" aria-describedby="demo-note"><source src="/media/visit-demo-2.mp4" type="video/mp4"><a href="/media/visit-demo-2.mp4">Watch the demo video</a></video><button type="button" class="demo-play" aria-label="Play the demo video" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg></button></div>
-<p class="demo-note" id="demo-note">Real EdgeClinical screens with a made-up clinic and patient, and a sample AI draft. The recording is shortened. The AI scribe is turned on for each clinic, and the clinician reviews every draft before signing. Music only, with on-screen captions.</p></section>
-<section class="section container" id="platform"><div class="section-heading"><p class="eyebrow">THE PLATFORM</p><h2>A complete EHR, sized for your practice.</h2><p>Run the clinical and business sides of your practice from one system, whether you see patients on your own or lead a growing team.</p></div>
-<div class="product-tabs" role="tablist" aria-label="Platform workflows"><button id="tab-clinical" class="active" role="tab" aria-selected="true" aria-controls="platform-clinical" data-tab="clinical">Clinical workspace</button><button id="tab-practice" role="tab" aria-selected="false" aria-controls="platform-practice" data-tab="practice" tabindex="-1">Practice management</button><button id="tab-patient" role="tab" aria-selected="false" aria-controls="platform-patient" data-tab="patient" tabindex="-1">Patient experience</button></div>
-<div id="platform-clinical" class="product-panel" role="tabpanel" aria-labelledby="tab-clinical">
-<div class="product-copy"><h3>More time for the patient.<br>Less switching between screens.</h3><p>Document visits in a structured encounter composer while keeping the patient's chart, medication history and prior notes close at hand.</p><ul class="check-list"><li>Step-by-step note guides for initial evaluations and follow-ups</li><li>Custom SOAP templates, visit types and scored screening tools</li><li>Built-in ICD-10 code suggestions, including obesity, BMI and risk codes</li><li>Detailed exam pop-ups by body system, a pain body map and a wound map with photos</li><li>A check for contradictions before signing, then a personal signing PIN</li><li>Allergies and primary diagnosis pinned to the top of every chart</li><li>Co-sign routing to a supervising physician, signature locking and note masking</li></ul><a class="text-link" href="/login">Open clinical workspace</a></div>
-<div class="feature-visual note-preview"><div class="preview-header"><span class="preview-icon">▤</span><div><b>Encounter composer</b><small>Casey Reed · Follow-up</small></div><span class="pill blue">Draft</span></div><div class="preview-tabs"><span>Patient chart</span><span class="selected">Encounter</span></div><div class="preview-section"><span class="section-letter">S</span><div><b>Subjective</b><p>Chief concern, history, reported symptoms</p><div class="preview-lines"><i></i><i></i></div></div></div><div class="preview-section"><span class="section-letter">O</span><div><b>Objective</b><p>Exam, vitals, structured screenings</p><span class="preview-chip">PHQ-9</span><span class="preview-chip">GAD-7</span><span class="preview-chip">C-SSRS</span></div></div><div class="preview-section"><span class="section-letter">A</span><div><b>Assessment</b><p>Clinical reasoning and diagnosis selection</p></div></div><div class="preview-section"><span class="section-letter">P</span><div><b>Plan</b><p>Treatment, testing, medications and follow-up</p></div></div><div class="preview-foot"><span>Note layout</span><span class="mock-cta">Sign &amp; lock note</span></div></div>
 </div>
-<div id="platform-practice" class="product-panel" role="tabpanel" aria-labelledby="tab-practice" hidden>
-<div class="product-copy"><h3>Keep your practice moving.</h3><p>Coordinate staff, scheduling and financial workflows in one clinic-specific environment.</p><ul class="check-list"><li>Provider grid or list schedules, telehealth hours and online booking links</li><li>Dispensing, stock receiving and inventory counts with lot tracking</li><li>Charges, copays, invoices, superbills and adjustments</li><li>Off, View only or Full access for each person, plus multi-clinic administration and audit logs</li></ul><a class="text-link" href="/login">Open practice workspace</a></div><div class="feature-visual practice-preview"><div class="preview-header"><span class="preview-icon">▣</span><div><b>Practice operations</b><small>Main clinic · Today</small></div><span class="pill green">Active</span></div><div class="practice-metrics"><div><small>Appointments</small><strong>12</strong></div><div><small>Open inbox</small><strong>4</strong></div><div><small>Checkout</small><strong>2</strong></div></div><div class="operations-row"><span class="operation-icon">▱</span><div><b>Refill request</b><small>Assigned to clinical provider</small></div><span class="pill green">New</span></div><div class="operations-row"><span class="operation-icon">◫</span><div><b>Patient payment account</b><small>Post copay or cash payment</small></div><span class="pill blue">Ready</span></div><div class="operations-row"><span class="operation-icon">☑</span><div><b>Clinical review queue</b><small>Assigned supervising physician</small></div><span class="pill gold">Pending</span></div><div class="preview-foot">Illustrative practice workflows</div></div>
+
+<div role="tablist" aria-label="Choose your practice type" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 48px">
+<button type="button" role="tab" class="spec-tab active" id="tab-psych" aria-controls="panel-psych" aria-selected="true">Psychiatry</button>
+<button type="button" role="tab" class="spec-tab" id="tab-weight" aria-controls="panel-weight" aria-selected="false" tabindex="-1">Weight management</button>
+<button type="button" role="tab" class="spec-tab" id="tab-primary" aria-controls="panel-primary" aria-selected="false" tabindex="-1">Primary care</button>
+<button type="button" role="tab" class="spec-tab" id="tab-aesthetics" aria-controls="panel-aesthetics" aria-selected="false" tabindex="-1">Aesthetics</button>
+<button type="button" role="tab" class="spec-tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1">Other specialties</button>
 </div>
-<div id="platform-patient" class="product-panel" role="tabpanel" aria-labelledby="tab-patient" hidden>
-<div class="product-copy"><h3>A smoother experience before and after the visit.</h3><p>Give patients a convenient way to participate in their care, with clinic-configured portal visibility and pre-visit workflows.</p><ul class="check-list"><li>Online booking with in-person or telehealth visits</li><li>New-patient packet with e-signature forms and health history</li><li>Video visits that open from an email or text link, with no portal login</li><li>Photo ID and insurance card uploads from a phone</li><li>Clinic messages, refill requests and released care summaries</li></ul><a class="text-link" href="/portal">Open patient portal</a></div><div class="feature-visual patient-preview"><div class="preview-header"><span class="preview-icon">♧</span><div><b>Patient portal</b><small>Patient experience</small></div></div><div class="patient-welcome"><span class="mock-avatar">AM</span><div><h3>Welcome, Alex</h3><p>Your care, all in one place.</p></div></div><div class="patient-next"><span>Upcoming appointment</span><h3>Follow-up visit</h3><p>Willow Creek Family Medicine</p><span class="mock-cta">Start pre-visit check-in</span></div><div class="patient-actions"><div>▣<b>Book a visit</b></div><div>▱<b>Message clinic</b></div><div>▤<b>Care summaries</b></div><div>✚<b>Refill request</b></div></div><div class="preview-foot">Illustrative portal; visibility controlled by clinic</div></div>
+
+<div style="background: #fff; color: #16364b; border-radius: 0 0 18px 18px; overflow: hidden">
+
+<div role="tabpanel" id="panel-psych" aria-labelledby="tab-psych"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr))">
+<div style="padding: 44px 42px">
+<h2 style="margin: 0 0 12px; font-size: 34px; line-height: 1.12; letter-spacing: -0.016em">Psychiatry notes that don’t start from a blank page.</h2>
+<p style="margin: 0 0 22px; color: #4a6576">Patients answer before the visit. Their history and scores are waiting in your note when you open it.</p>
+<ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 11px">
+<li><strong>Evaluation, follow-up and therapy notes</strong> with a full mental status exam</li>
+<li><strong>Screening tools:</strong> PHQ-9, GAD-7, C-SSRS, MDQ, PCL-5, ASRS, Vanderbilt, AIMS and more</li>
+<li><strong>Safety follow-through:</strong> a positive suicide answer needs a documented assessment</li>
+<li><strong>Telehealth built in,</strong> joined from a text or email link</li>
+<li><strong>Controlled substance monitoring</strong> inside the note, with EPCS available as an add-on</li>
+</ul>
+</div>
+<div style="background: #e9ebf8; padding: 40px 34px; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+<div style="background: #fff; border-radius: 14px; padding: 20px 22px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 15px"><strong>Follow-up, medication management</strong><span style="color: #3f4c9a; font-weight: 700">Video visit</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px">
+<div style="background: #f3f4fb; border-radius: 10px; padding: 12px"><div style="font-size: 14px; color: #4a5a78">PHQ-9</div><div style="font-size: 26px; font-weight: 800">8<span style="font-size: 15px; font-weight: 600"> / 27</span></div><div style="font-size: 14px; color: #3f4c9a">Was 15</div></div>
+<div style="background: #f3f4fb; border-radius: 10px; padding: 12px"><div style="font-size: 14px; color: #4a5a78">GAD-7</div><div style="font-size: 26px; font-weight: 800">6<span style="font-size: 15px; font-weight: 600"> / 21</span></div><div style="font-size: 14px; color: #3f4c9a">Was 12</div></div>
+<div style="background: #f3f4fb; border-radius: 10px; padding: 12px"><div style="font-size: 14px; color: #4a5a78">C-SSRS</div><div style="font-size: 19px; font-weight: 800; margin-top: 6px">Negative</div><div style="font-size: 14px; color: #3f4c9a">Reviewed</div></div>
+</div>
+</div>
+<div style="background: #fff; border-radius: 14px; padding: 18px 22px; font-size: 15px">
+<strong>Mental status exam</strong>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px"><span style="background: #3f4c9a; color: #fff; border-radius: 20px; padding: 5px 13px">Mood: improved</span><span style="background: #3f4c9a; color: #fff; border-radius: 20px; padding: 5px 13px">Affect: full</span><span style="background: #3f4c9a; color: #fff; border-radius: 20px; padding: 5px 13px">Thought process: linear</span><span style="border: 1px solid #a9b0d6; border-radius: 20px; padding: 4px 13px">Insight</span><span style="border: 1px solid #a9b0d6; border-radius: 20px; padding: 4px 13px">Judgment</span></div>
+</div>
+<div style="font-size: 14px; color: #47547f">Illustration with made-up patient data</div>
+</div>
+</div></div>
+
+<div role="tabpanel" id="panel-weight" aria-labelledby="tab-weight" hidden><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr))">
+<div style="padding: 44px 42px">
+<h2 style="margin: 0 0 12px; font-size: 34px; line-height: 1.12; letter-spacing: -0.016em">From first weigh-in to the vial in hand.</h2>
+<p style="margin: 0 0 22px; color: #4a6576">Dose, dispense and document in one visit, without a separate inventory system or spreadsheet.</p>
+<ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 11px">
+<li><strong>GLP-1 and phentermine dose steps,</strong> standard or your own schedule</li>
+<li><strong>Progress at a glance:</strong> weight trends, BMI, side effects and safety checks</li>
+<li><strong>In-office dispensing</strong> with lot tracking and patient labels, down to the vial</li>
+<li><strong>State controlled substance reporting</strong> in available states</li>
+<li><strong>Memberships</strong> with monthly, quarterly or yearly dues</li>
+</ul>
+</div>
+<div style="background: #e0f0e9; padding: 40px 34px; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+<div style="background: #fff; border-radius: 14px; padding: 20px 22px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><strong style="font-size: 15px">Weight since start</strong><span style="font-size: 24px; font-weight: 800; color: #1a6049">−18 lb</span></div>
+<svg viewBox="0 0 400 110" width="100%" role="img" aria-label="Sample weight trend going down over six visits" style="display: block; margin-top: 10px"><line x1="0" y1="104" x2="400" y2="104" stroke="#cfe0d8" stroke-width="2"></line><polyline points="12,16 87,30 162,42 237,60 312,72 388,88" fill="none" stroke="#1a6049" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></polyline><circle cx="388" cy="88" r="7" fill="#1a6049"></circle></svg>
+</div>
+<div style="background: #fff; border-radius: 14px; padding: 18px 22px; font-size: 15px">
+<strong>GLP-1 dose step</strong>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; text-align: center; font-weight: 700"><span style="background: #edf5f1; border-radius: 9px; padding: 10px 4px">Step 1</span><span style="background: #edf5f1; border-radius: 9px; padding: 10px 4px">Step 2</span><span style="background: #1a6049; color: #fff; border-radius: 9px; padding: 10px 4px">Step 3</span><span style="border: 1px dashed #8db5a4; border-radius: 9px; padding: 9px 4px">Step 4</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #dce9e3"><span>Dispensed today, lot recorded</span><strong style="color: #1a6049">Label printed</strong></div>
+</div>
+<div style="font-size: 14px; color: #355f50">Illustration with made-up patient data</div>
+</div>
+</div></div>
+
+<div role="tabpanel" id="panel-primary" aria-labelledby="tab-primary" hidden><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr))">
+<div style="padding: 44px 42px">
+<h2 style="margin: 0 0 12px; font-size: 34px; line-height: 1.12; letter-spacing: -0.016em">Room for everything primary care sees.</h2>
+<p style="margin: 0 0 22px; color: #4a6576">Chronic care, preventive visits and same-day problems, with the whole team working from one chart.</p>
+<ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 11px">
+<li><strong>Health history intake</strong> that fills in the chart before the patient sits down</li>
+<li><strong>Detailed exams by body system,</strong> plus pain and wound maps with photos</li>
+<li><strong>ICD-10 suggestions</strong> and a check for contradictions before you sign</li>
+<li><strong>Vaccines, injections and test orders</strong> with printable requisitions and result review</li>
+<li><strong>Nurse rooming</strong> with vitals trends and co-signature routing</li>
+</ul>
+</div>
+<div style="background: #e1eff7; padding: 40px 34px; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+<div style="background: #fff; border-radius: 14px; padding: 20px 22px; font-size: 15px">
+<div style="display: flex; justify-content: space-between; gap: 12px"><strong>Chronic care visit</strong><span style="color: #9b2c1f; font-weight: 700">Allergy: penicillin</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px"><div style="background: #f0f6fa; border-radius: 10px; padding: 12px"><div style="font-size: 14px; color: #44606f">BP</div><strong style="font-size: 21px">128/78</strong></div><div style="background: #f0f6fa; border-radius: 10px; padding: 12px"><div style="font-size: 14px; color: #44606f">Pulse</div><strong style="font-size: 21px">72</strong></div><div style="background: #f0f6fa; border-radius: 10px; padding: 12px"><div style="font-size: 14px; color: #44606f">SpO₂</div><strong style="font-size: 21px">98%</strong></div></div>
+</div>
+<div style="background: #fff; border-radius: 14px; padding: 18px 22px; font-size: 15px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; gap: 12px"><span>Cardiovascular exam</span><strong style="color: #085e8f">Complete</strong></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #dce8ef; padding-top: 12px"><span>Suggested code: I10, essential hypertension</span><strong style="color: #085e8f">Add</strong></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #dce8ef; padding-top: 12px"><span>Lipid panel</span><strong style="color: #085e8f">Requisition ready</strong></div>
+</div>
+<div style="font-size: 14px; color: #35596e">Illustration with made-up patient data</div>
+</div>
+</div></div>
+
+<div role="tabpanel" id="panel-aesthetics" aria-labelledby="tab-aesthetics" hidden><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr))">
+<div style="padding: 44px 42px">
+<h2 style="margin: 0 0 12px; font-size: 34px; line-height: 1.12; letter-spacing: -0.016em">Every unit, site and photo on the record.</h2>
+<p style="margin: 0 0 22px; color: #4a6576">Medical-grade documentation for injectables and wellness services, in the same system that books and bills them.</p>
+<ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 11px">
+<li><strong>Facial injection map</strong> with numbered sites, checked against the total given</li>
+<li><strong>Neurotoxin and filler records</strong> with product, lot and expiration</li>
+<li><strong>Before and after photos</strong> with photo consent</li>
+<li><strong>Aesthetics health history and treatment consents,</strong> signed electronically</li>
+<li><strong>IV therapy notes and memberships</strong> for wellness services</li>
+</ul>
+</div>
+<div style="background: #f6e8f0; padding: 40px 34px; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+<div style="background: #fff; border-radius: 14px; padding: 20px 22px; display: flex; flex-wrap: wrap; gap: 22px; align-items: center">
+<svg viewBox="0 0 180 220" width="170" role="img" aria-label="Sample face map with five numbered injection sites" style="flex: none"><path d="M90 12 C140 12 160 52 157 98 C154 150 122 206 90 206 C58 206 26 150 23 98 C20 52 40 12 90 12 Z" fill="#fbf4f8" stroke="#8a3f6b" stroke-width="2.5"></path><path d="M45 88 Q60 79 75 88 M105 88 Q120 79 135 88 M49 101 Q60 95 71 101 M109 101 Q120 95 131 101 M90 98 L84 132 Q90 137 96 132 M68 162 Q90 173 112 162" fill="none" stroke="#8a3f6b" stroke-width="2.2" stroke-linecap="round"></path><g fill="#8a3f6b"><circle cx="56" cy="50" r="10"></circle><circle cx="90" cy="44" r="10"></circle><circle cx="124" cy="50" r="10"></circle><circle cx="78" cy="72" r="10"></circle><circle cx="102" cy="72" r="10"></circle></g><g fill="#fff" font-family="DM Sans, Arial" font-size="12" font-weight="700" text-anchor="middle"><text x="56" y="54">1</text><text x="90" y="48">2</text><text x="124" y="54">3</text><text x="78" y="76">4</text><text x="102" y="76">5</text></g></svg>
+<div style="flex: 1 1 170px; font-size: 15px; display: flex; flex-direction: column; gap: 11px"><strong>Neurotoxin treatment</strong><div>5 sites mapped</div><div style="border-top: 1px solid #ecd8e3; padding-top: 11px">Lot and expiration recorded</div><div style="border-top: 1px solid #ecd8e3; padding-top: 11px; color: #7c3460; font-weight: 700">Total matches the map</div></div>
+</div>
+<div style="background: #fff; border-radius: 14px; padding: 16px 22px; font-size: 15px; display: flex; justify-content: space-between; gap: 12px"><span>Treatment and photo consent</span><strong style="color: #7c3460">Signed</strong></div>
+<div style="font-size: 14px; color: #6d3c57">Illustration with made-up patient data</div>
+</div>
+</div></div>
+
+<div role="tabpanel" id="panel-other" aria-labelledby="tab-other" hidden><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr))">
+<div style="padding: 44px 42px">
+<h2 style="margin: 0 0 12px; font-size: 34px; line-height: 1.12; letter-spacing: -0.016em">Practice something else? Make it yours.</h2>
+<p style="margin: 0 0 22px; color: #4a6576">The core of EdgeClinical works for almost any outpatient practice. You shape the notes, visit types and forms around your care.</p>
+<ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 11px">
+<li><strong>Build your own note templates</strong> and choose which ones each clinic uses</li>
+<li><strong>Set your own visit types,</strong> lengths and prices</li>
+<li><strong>Create scored questionnaires</strong> and send them by email or text</li>
+<li><strong>Upload your forms</strong> for electronic signature</li>
+<li><strong>Turn on only what you need,</strong> clinic by clinic</li>
+</ul>
+</div>
+<div style="background: #e8eef1; padding: 40px 34px; display: flex; flex-direction: column; justify-content: center; gap: 12px">
+<div style="background: #fff; border-radius: 14px; padding: 22px; font-size: 15px">
+<strong>A good fit for</strong>
+<div style="display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px"><span style="background: #eef3f6; border-radius: 20px; padding: 7px 14px">Psychotherapy and counseling</span><span style="background: #eef3f6; border-radius: 20px; padding: 7px 14px">Internal and family medicine</span><span style="background: #eef3f6; border-radius: 20px; padding: 7px 14px">Direct primary care</span><span style="background: #eef3f6; border-radius: 20px; padding: 7px 14px">IV hydration and wellness</span><span style="background: #eef3f6; border-radius: 20px; padding: 7px 14px">Pain management</span><span style="background: #eef3f6; border-radius: 20px; padding: 7px 14px">Wound care</span><span style="background: #eef3f6; border-radius: 20px; padding: 7px 14px">Telehealth-only practices</span><span style="background: #eef3f6; border-radius: 20px; padding: 7px 14px">Multi-specialty groups</span></div>
+</div>
+<p style="margin: 0; font-size: 16px; color: #35505f">Not sure? Tell us how you see patients and we’ll show you how it would look.</p>
+</div>
+</div></div>
+
+</div>
 </div>
 </section>
-<section class="section container" id="practice-size"><div class="section-heading"><p class="eyebrow">MADE FOR YOUR SIZE</p><h2>Comprehensive care tools. A price that fits your practice.</h2><p>EdgeClinical is built for independent practices that need a full EHR without big-system cost or complexity.</p></div><div class="feature-grid"><article><span class="specialty-icon">✚</span><h3>Solo clinicians</h3><p>Chart, schedule, check patients in, dispense and collect payments from one workspace, even without a front office.</p></article><article><span class="specialty-icon">♧</span><h3>Small practices</h3><p>Give nurses, front desk and billing staff the areas they need, and share work through one inbox.</p></article><article><span class="specialty-icon">⚑</span><h3>Mid-sized groups</h3><p>Run several clinics with separate schedules, stock and settings, supervising physician co-signatures and an administrator view across sites.</p></article></div><div class="size-cta"><button class="button primary large" data-contact>Ask about pricing or a demo</button></div></section>
-<section class="specialty-section" id="specialties"><div class="container section"><div class="section-heading left"><p class="eyebrow">FLEXIBLE CLINICAL WORKFLOWS</p><h2>Built to adapt to your specialty.</h2><p>Relevant documentation and assessment support for the different ways clinicians deliver outpatient care.</p></div><div class="specialty-grid">
-<article><span class="specialty-icon">✚</span><h3>Primary care</h3><p>Comprehensive visits, chronic care, preventive services, vaccines and follow-up documentation.</p></article>
-<article><span class="specialty-icon">◉</span><h3>Psychiatry</h3><p>Initial evaluations, medication management, mental status exams and structured screening results.</p></article>
-<article><span class="specialty-icon">▱</span><h3>Psychotherapy</h3><p>Session documentation, interventions, treatment goals, time and follow-up planning.</p></article>
-<article><span class="specialty-icon">◷</span><h3>Weight management</h3><p>Measurements and ADIME estimates, GLP-1 and phentermine dosing tiles, weight-related diagnosis codes and on-site dispensing.</p></article>
-</div></div></section>
-<section class="section container" id="features"><div class="section-heading"><p class="eyebrow">FEATURES</p><h2>Everything the visit needs, in one place.</h2><p>From the first booking to dispensing and checkout, each clinic gets the tools it needs, and administrators keep a clear view across every site.</p></div><div class="feature-grid"><article><span class="specialty-icon">▣</span><h3>Scheduling &amp; online booking</h3><p>Provider grid or list views, visit types and lengths, telehealth hours, blocked time that can repeat weekly, and a public booking link for each clinic.</p></article><article><span class="specialty-icon">◉</span><h3>Telehealth video</h3><p>Built-in video visits for clinics that turn them on. Patients join from a link, share recent weight, blood pressure and pulse, and add a photo of their insurance card first.</p></article><article><span class="specialty-icon">▤</span><h3>Clinical documentation</h3><p>Guided SOAP notes with autosave, detailed exams by body system, pain and wound maps, code suggestions, a check for contradictions, PIN signing, co-sign routing and signed addenda.</p></article><article><span class="specialty-icon">◷</span><h3>Weight management</h3><p>GLP-1 and phentermine dosing tiles with standard and custom schedules that update the medication list and plan when the note is signed.</p></article><article><span class="specialty-icon">⬢</span><h3>Dispensing &amp; inventory</h3><p>Stock catalog, receiving by NDC, lot and expiration tracking, patient labels, counts, locked records and date-filtered reports.</p></article><article><span class="specialty-icon">✱</span><h3>Controlled substances*</h3><p>Schedule classification, prescriber and dispenser attribution, DEA inventory tools, state controlled substance database (PDMP) reporting in available states, and a reporting switch for each clinic.</p></article><article><span class="specialty-icon">✎</span><h3>Forms &amp; e-signature</h3><p>A forms library for each clinic. Patients sign in the portal, at the kiosk or through a secure no-login link, then complete their health history.</p></article><article><span class="specialty-icon">♧</span><h3>Patient portal &amp; check-in</h3><p>Self check-in kiosk, intake that fills the chart, questionnaires sent by email or text, and photo ID uploads with expiration tracking.</p></article><article><span class="specialty-icon">⎙</span><h3>Scanning &amp; documents</h3><p>Scan IDs, both sides of insurance cards and chart documents with a Windows scanner or a camera. Print or save a face sheet, selected notes or a full chart as a PDF.</p></article><article><span class="specialty-icon">◫</span><h3>Billing &amp; checkout</h3><p>Check out and post payments before the note is signed. Includes charges, copays, invoices, superbills, claim worksheets and a guided setup that prepares each clinic for insurance billing.</p></article><article><span class="specialty-icon">⚑</span><h3>Team, roles &amp; multi-clinic</h3><p>Give each person Off, View only or Full access to each area. Front desk staff can be allowed to read signed notes without changing them.</p></article><article><span class="specialty-icon">◷</span><h3>Employee time clock</h3><p>Staff clock in and out in the EHR or on a shared tablet, with an optional photo. Each clinic sets its own overtime, break and pay period rules, and hours reports export for payroll.</p></article><article><span class="specialty-icon">▥</span><h3>Reports &amp; audit</h3><p>Operational, clinical and inventory reports with role-based access, activity logs, and full backups that include scanned documents.</p></article><article><span class="specialty-icon">☑</span><h3>Screening questionnaires</h3><p>Send scored questionnaires by email or text, or complete them at check-in. Results go to the chart for a clinician to review.</p></article><article><span class="specialty-icon">✚</span><h3>Nursing workflow</h3><p>Rooming, vitals with trends, and injection notes that can be routed to a provider to co-sign. Nurses can also update allergies.</p></article><article><span class="specialty-icon">✉</span><h3>Reminders &amp; messaging</h3><p>Appointment and new-patient paperwork reminders by email, and by text for clinics that turn them on. Patients can reply STOP to texts at any time.</p></article></div></section><section class="specialty-section" id="inventory"><div class="container section"><div class="section-heading left"><p class="eyebrow">DISPENSING &amp; INVENTORY</p><h2>In-clinic dispensing, without the paper trail.</h2><p>Track every unit from the shipment you receive to the patient you dispense to, including controlled substances*.</p></div>
-<div class="product-panel inventory-panel"><div class="product-copy"><h3>Receive. Dispense. Count. Report.</h3><ul class="check-list"><li>Receive stock by NDC lookup, with lot numbers and expiration dates</li><li>Dispense to a patient with printable labels and a linked record the clinician signs</li><li>Record the prescriber, the staff member who dispensed and who entered each entry</li><li>Inventory counts, comment-required adjustments and locked posted records</li><li>Date-filtered inventory and dispensing reports with CSV export</li><li>Scan packing slips, invoices and DEA order forms into the clinic's inventory file</li><li>Controlled-substance schedules, DEA inventory tools and state controlled substance database reporting in available states*</li></ul></div>
-<div class="feature-visual practice-preview"><div class="preview-header"><span class="preview-icon">⬢</span><div><b>Medication inventory</b><small>Main clinic · Today</small></div><span class="pill green">Balanced</span></div><div class="practice-metrics"><div><small>Items in stock</small><strong>18</strong></div><div><small>Expiring soon</small><strong>2</strong></div><div><small>Dispensed today</small><strong>5</strong></div></div><div class="operations-row"><span class="operation-icon">⬢</span><div><b>Received by NDC</b><small>Lot 24A117 · expires 08/2027</small></div><span class="pill blue">Posted</span></div><div class="operations-row"><span class="operation-icon">✚</span><div><b>Dispensed to patient</b><small>Label printed · prescriber recorded</small></div><span class="pill green">Signed</span></div><div class="operations-row"><span class="operation-icon">✱</span><div><b>Controlled substance count</b><small>Schedule IV · reviewed</small></div><span class="pill gold">Count due</span></div><div class="operations-row"><span class="operation-icon">⎙</span><div><b>Packing slip scanned</b><small>PO 10482 · inventory documents</small></div><span class="pill green">Filed</span></div><div class="preview-foot">Illustrative inventory workflow</div></div></div>
-<p class="footnote" id="controlled-note">* State controlled substance database reporting depends on the state’s program. Each clinic registers with its state and completes the state’s test file before daily reporting begins. Electronic prescribing of controlled substances (EPCS) is an optional add-on, turned on after each prescriber completes identity verification and enrollment. EdgeClinical does not send reports to the DEA. Each clinic remains responsible for DEA and state requirements, including keeping original records where the law requires them.</p></div></section>
-<section class="section container" id="whats-new"><div class="section-heading"><p class="eyebrow">WHAT’S NEW</p><h2>Recent additions to EdgeClinical.</h2><p>New tools for clinicians, front desk teams and administrators.</p></div><div class="feature-grid"><article><span class="specialty-icon">◷</span><h3>Employee time clock</h3><p>Clock in and out from any computer or tablet, with overtime worked out by your clinic’s own rules.</p></article><article><span class="specialty-icon">⚑</span><h3>View-only access</h3><p>Let a team member read an area, such as signed encounter notes, without being able to change it.</p></article><article><span class="specialty-icon">✚</span><h3>Safer chart banner</h3><p>Color-coded allergy status and the primary diagnosis stay in view while you work in the chart.</p></article><article><span class="specialty-icon">◫</span><h3>Guided billing setup</h3><p>One screen gathers what clearinghouse and payer enrollment need, starting with the details your clinic already entered.</p></article><article><span class="specialty-icon">✉</span><h3>Outbound fax</h3><p>Send notes and records from the chart, with an optional HIPAA cover page, a full preview and delivery status. Administrators turn it on for each clinic.</p></article><article><span class="specialty-icon">◉</span><h3>Login locations</h3><p>Limit staff sign-in to approved networks, for a whole clinic or one person.</p></article><article><span class="specialty-icon">▤</span><h3>Records export</h3><p>Administrators can download a clinic’s records and documents in common formats to help with a move to another system.</p></article></div>
-<div class="product-copy coming-next"><h3>In progress</h3><p>These are being built or tested and are not available for patient care yet.</p><ul class="plain-list"><li>Insurance eligibility checks and electronic claims</li></ul></div></section>
-<section class="section container access-section" id="patient-access"><div class="access-copy"><p class="eyebrow">TWO EXPERIENCES. ONE PRACTICE.</p><h2>The right workspace for everyone.</h2><p>Separate entry points keep staff workflows and patient activities easy to find. Every account is created by invitation and only sees its own clinic or chart.</p></div><div class="access-cards">
-<article class="access-card"><span class="access-symbol">✚</span><div><h3>Practice staff</h3><p>Providers, nurses, administrators and front-office teams.</p></div><a class="button primary" href="/login">Clinic sign in</a></article>
-<article class="access-card"><span class="access-symbol mint">♧</span><div><h3>Patients</h3><p>Access your clinic's portal and manage appointments.</p></div><a class="button secondary" href="/portal">Patient portal</a></article>
-</div></section>
-<section class="section faq-section" id="faq"><div class="container faq-layout"><div class="section-heading left"><p class="eyebrow">COMMON QUESTIONS</p><h2>Before you get started.</h2><p>How EdgeClinical works for your practice.</p></div><div class="faq-list"><details><summary>Is EdgeClinical a fit for a solo or small practice?</summary><p>Yes. It is designed for solo clinicians and small to mid-sized practices, with charting, scheduling, patient portal, dispensing, inventory and billing tools in one system. It is $49 per clinician per month, and support and clerical staff are included at no charge. See <a href="/pricing">pricing</a>.</p></details><details><summary>Can a practice manage more than one clinic?</summary><p>Yes. Each clinic has its own workspace with clinic-specific scheduling, patient records and access settings, and staff only see the clinic they are assigned to.</p></details><details><summary>What can patients do in the portal?</summary><p>Based on clinic-configured visibility, patients can view and book appointments, complete intake forms, message the clinic, request refills and see released care summaries.</p></details><details><summary>Can the EHR be used to prescribe or submit insurance claims?</summary><p>Medication orders, dispensing records and billing worksheets are recorded in the chart today. Electronic prescribing of controlled substances (EPCS) is an <a href="/pricing">optional add-on</a>, turned on after each prescriber completes identity verification and enrollment. Insurance eligibility checks and electronic claims are in progress and not available yet.</p></details><details><summary>Does EdgeClinical handle in-clinic dispensing and controlled substances?</summary><p>Yes. Clinics can receive stock by NDC, track lots and expiration dates, dispense to patients with labels, run counts and reports, and scan shipment paperwork. Controlled-substance tools cover schedules, attribution, DEA inventory tools and, in available states, reporting to the state controlled substance database after the state approves your clinic’s setup. Reports are not sent to the DEA.</p></details><details><summary>Does EdgeClinical include video visits?</summary><p>Yes, for clinics that turn them on. Patients join from an email or text link without signing in to the portal. Before joining, they can share recent weight, blood pressure and pulse and add a photo of their insurance card.</p></details><details><summary>Can I limit what each staff member can see or change?</summary><p>Yes. Access starts with the person’s role. Administrators can then add View only or Full access to other areas, person by person, and each change is recorded with a reason.</p></details><details><summary>Can we go paperless?</summary><p>Mostly. Forms are signed electronically, IDs and insurance cards can be scanned into the chart, and shipment paperwork can be filed in the inventory documents. Some records, such as original DEA order forms, may still need to be kept on paper. Check your state and DEA requirements.</p></details><details><summary>How do staff and patients get access?</summary><p>Accounts are invitation-only. Your administrator adds staff or enables a patient's portal access, and the person receives an email to set up their password. There is no public sign-up.</p></details></div></div></section>
-<section class="final-cta"><div class="container final-cta-inner"><div><h2>A full EHR at a price independent practices can afford.</h2><p>From check-in to checkout, for solo, small and mid-sized practices.</p></div><a class="button light large" href="/login">Clinic sign in</a></div></section>
+
+<section id="demo" style="padding: 92px 0; background: #dfebf2">
+<div style="max-width: 1200px; margin: 0 auto; padding-inline: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 44px 56px">
+<div style="flex: 1 1 300px">
+<h2 style="margin: 0 0 16px; font-size: clamp(2rem, 3.8vw, 2.9rem); line-height: 1.08; letter-spacing: -0.02em; color: #0b2f4a">See a new visit go from intake to checkout.</h2>
+<p style="margin: 0 0 18px">Watch a questionnaire fill in the note, then the AI scribe draft the rest for the clinician to review and sign. Just over a minute.</p>
+<p style="margin: 0; font-size: 15px; color: #3d5a6b">Real EdgeClinical screens with a made-up clinic and patient. The recording is shortened. Music only, with on-screen captions. The AI scribe is optional and the clinician reviews every draft.</p>
+</div>
+<div class="demo-player" style="flex: 2 1 480px; min-width: 0; position: relative"><video class="demo-video" controls playsinline preload="none" poster="/media/visit-demo-poster-3.jpg" aria-label="EdgeClinical visit demo video" style="width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; background: #0b2f4a; display: block"><source src="/media/visit-demo-2.mp4" type="video/mp4"><a href="/media/visit-demo-2.mp4">Watch the demo video</a></video><button type="button" class="demo-play" aria-label="Play the demo video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg></button></div>
+</div>
+</section>
+
+<section id="features" style="padding: 96px 0 88px">
+<div style="max-width: 1200px; margin: 0 auto; padding-inline: 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px 48px; margin-bottom: 44px">
+<h2 style="margin: 0; font-size: clamp(2rem, 3.8vw, 2.9rem); line-height: 1.08; letter-spacing: -0.02em; color: #0b2f4a; max-width: 17ch">Replace the patchwork with one system.</h2>
+<p style="margin: 0; max-width: 500px; color: #4a6576">Your notes, calendar, video visits, stock room and front desk share the same chart, so information carries forward instead of being retyped.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 0 44px">
+<div style="border-top: 3px solid #0b2f4a; padding: 22px 0 36px"><h3 style="margin: 0 0 8px; font-size: 23px; letter-spacing: -0.02em">Chart faster</h3><p style="margin: 0; color: #4a6576">Guided notes with autosave, code suggestions and an optional AI scribe that drafts while you talk with the patient.</p></div>
+<div style="border-top: 3px solid #0b2f4a; padding: 22px 0 36px"><h3 style="margin: 0 0 8px; font-size: 23px; letter-spacing: -0.02em">Fill the schedule</h3><p style="margin: 0; color: #4a6576">Online booking for each clinic, automatic reminders by email or text, and new-patient paperwork finished before arrival.</p></div>
+<div style="border-top: 3px solid #0b2f4a; padding: 22px 0 36px"><h3 style="margin: 0 0 8px; font-size: 23px; letter-spacing: -0.02em">See patients anywhere</h3><p style="margin: 0; color: #4a6576">Video visits open from a link with no app or portal login. Patients share readings and their insurance card first.</p></div>
+<div style="border-top: 3px solid #0b2f4a; padding: 22px 0 36px"><h3 style="margin: 0 0 8px; font-size: 23px; letter-spacing: -0.02em">Dispense with confidence</h3><p style="margin: 0; color: #4a6576">Receive by NDC, track lots and expirations, print labels and keep counts that match what’s on the shelf.</p></div>
+<div style="border-top: 3px solid #0b2f4a; padding: 22px 0 36px"><h3 style="margin: 0 0 8px; font-size: 23px; letter-spacing: -0.02em">Collect what you’re owed</h3><p style="margin: 0; color: #4a6576">Copays, invoices, superbills, memberships and online bill pay through your own payment account.</p></div>
+<div style="border-top: 3px solid #0b2f4a; padding: 22px 0 36px"><h3 style="margin: 0 0 8px; font-size: 23px; letter-spacing: -0.02em">Run the whole team</h3><p style="margin: 0; color: #4a6576">Set access person by person, share one work inbox, track hours with a time clock and manage every location together.</p></div>
+</div>
+<a href="/features" style="display: inline-block; background: #0a6ba3; color: #fff; text-decoration: none; font-weight: 700; padding: 16px 28px; border-radius: 10px">See all features</a>
+</div>
+</section>
+
+<section style="background: #f1f6f8; padding: 84px 0">
+<div style="max-width: 1200px; margin: 0 auto; padding-inline: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 40px 56px">
+<h2 style="margin: 0; font-size: clamp(2rem, 3.4vw, 2.6rem); line-height: 1.1; letter-spacing: -0.02em; color: #0b2f4a">Ready for one provider or a growing group.</h2>
+<div><h3 style="margin: 0 0 8px; font-size: 21px">On your own</h3><p style="margin: 0; color: #4a6576">Chart, schedule, check in, dispense and take payments from one workspace, even without a front office.</p></div>
+<div><h3 style="margin: 0 0 8px; font-size: 21px">With a team or several sites</h3><p style="margin: 0; color: #4a6576">Give each clinic its own schedule, stock and settings, with physician co-signatures and one administrator view across sites.</p></div>
+</div>
+</section>
+
+<section id="pricing" style="padding: 96px 0">
+<div style="max-width: 1200px; margin: 0 auto; padding-inline: 24px">
+<h2 style="margin: 0 0 14px; font-size: clamp(2rem, 3.8vw, 2.9rem); line-height: 1.08; letter-spacing: -0.02em; color: #0b2f4a">A full EHR for $39 per provider.</h2>
+<p style="margin: 0 0 38px; color: #4a6576; max-width: 620px">Every standard feature is included, whatever your specialty. There are no feature tiers to compare.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 24px">
+<div style="background: #0b2f4a; color: #fff; border-radius: 18px; padding: 40px; display: flex; flex-direction: column; gap: 20px">
+<h3 style="margin: 0; font-size: 22px">Per provider</h3>
+<div style="display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px"><span style="font-size: 82px; line-height: 0.95; font-weight: 800; letter-spacing: -0.035em">$39</span><span style="font-size: 18px; color: #cfe0ea">per provider, per month</span></div>
+<ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 9px; color: #e3eef4"><li>All standard features and specialty tools</li><li>Nurses, medical assistants, front desk and billing staff at no charge</li><li>Telehealth, patient portal and online booking</li></ul>
+<a href="#contact" style="align-self: flex-start; margin-top: auto; background: #bfe0f1; color: #0b2f4a; text-decoration: none; font-weight: 700; padding: 15px 26px; border-radius: 10px">Get started</a>
+</div>
+<div style="background: #e1eff7; border-radius: 18px; padding: 40px; display: flex; flex-direction: column; gap: 20px">
+<h3 style="margin: 0; font-size: 22px">Groups and practices</h3>
+<div style="font-size: 40px; line-height: 1.06; font-weight: 800; letter-spacing: -0.022em; color: #0b2f4a">Contact us for group or practice pricing</div>
+<ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 9px"><li>One conversation, priced for several providers or locations</li><li>Everything in the per-provider plan</li><li>One administrator view across your sites</li></ul>
+<a href="#contact" style="align-self: flex-start; margin-top: auto; background: #0b2f4a; color: #fff; text-decoration: none; font-weight: 700; padding: 15px 26px; border-radius: 10px">Contact us</a>
+</div>
+</div>
+<p style="margin: 24px 0 0; font-size: 16px; color: #4a6576"><strong style="color: #16364b">Optional add-ons:</strong> electronic prescribing of controlled substances (EPCS), $31 per prescriber, per month, and the AI scribe. Ask us about AI scribe pricing.</p>
+</div>
+</section>
+
+<section id="faq" style="background: #f1f6f8; padding: 88px 0">
+<div style="max-width: 860px; margin: 0 auto; padding: 0 24px">
+<h2 style="margin: 0 0 28px; font-size: clamp(2rem, 3.4vw, 2.6rem); letter-spacing: -0.02em; color: #0b2f4a">Questions practices ask first</h2>
+<details open="" style="border-top: 1px solid #c4d5de; padding: 18px 0"><summary style="font-weight: 700; font-size: 19px; cursor: pointer">My specialty isn’t one of the four. Will it work for me?</summary><p style="margin: 12px 0 0; color: #4a6576">Most likely. Scheduling, charting, forms, telehealth and payments work the same way for any outpatient practice, and you can build your own templates, visit types and questionnaires.</p></details>
+<details style="border-top: 1px solid #c4d5de; padding: 18px 0"><summary style="font-weight: 700; font-size: 19px; cursor: pointer">Does EdgeClinical work with clearinghouses for insurance claims?</summary><p style="margin: 12px 0 0; color: #4a6576">Yes. EdgeClinical integrates with a variety of clearinghouse vendors, and each clinic connects its own account. Sending electronic claims from the EHR is in final development and not available yet. Until then, you can create superbills and claim worksheets.</p></details>
+<details style="border-top: 1px solid #c4d5de; padding: 18px 0"><summary style="font-weight: 700; font-size: 19px; cursor: pointer">Do I pay for nurses and front desk staff?</summary><p style="margin: 12px 0 0; color: #4a6576">No. You pay for providers. Support and clerical staff are included at no charge.</p></details>
+<details style="border-top: 1px solid #c4d5de; border-bottom: 1px solid #c4d5de; padding: 18px 0"><summary style="font-weight: 700; font-size: 19px; cursor: pointer">How is patient information protected?</summary><p style="margin: 12px 0 0; color: #4a6576">Accounts are by invitation, with two-step sign-in, access set for each person, login location limits and activity logs. Our <a href="/trust">Trust Center</a> explains the safeguards.</p></details>
+</div>
+</section>
+
+<section id="contact" style="background: #0b2f4a; color: #fff; padding: 88px 0">
+<div style="max-width: 1200px; margin: 0 auto; padding-inline: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 48px 72px; align-items: center">
+<div><h2 style="margin: 0 0 18px; font-size: clamp(2.3rem, 4.6vw, 3.6rem); line-height: 1.04; letter-spacing: -0.022em">See it set up for your practice.</h2><p style="margin: 0; font-size: 19px; color: #cfe0ea; max-width: 470px">Tell us your specialty and team size. We’ll walk you through the parts you’d use every day. We usually reply within one business day.</p></div>
+<form id="contact-form" novalidate style="background: #fff; color: #16364b; border-radius: 18px; padding: 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 18px">
+<label class="field">Name<input id="contact-name" name="name" autocomplete="name" maxlength="120" required></label>
+<label class="field">Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+<label class="field wide">Practice name (optional)<input name="organization" autocomplete="organization" maxlength="160"></label>
+<label class="field">Practice type<select name="practice"><option value="">Choose one</option><option>Psychiatry</option><option>Weight management</option><option>Primary care</option><option>Aesthetics</option><option>Another specialty</option></select></label>
+<label class="field">Number of providers<select name="providers"><option value="">Choose one</option><option>Just me</option><option>2 to 5</option><option>6 or more</option></select></label>
+<label class="field wide">How can we help? (optional)<textarea name="message" rows="3" maxlength="3500" placeholder="Ask for a demo, pricing or help with your account"></textarea></label>
+<label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<button class="wide" id="contact-send" style="min-height: 52px; border: 0; border-radius: 10px; background: #0a6ba3; color: #fff; font-weight: 700">Send request</button>
+<p class="wide" id="contact-status" role="status" hidden style="margin: 0; font-size: 16px; font-weight: 600"></p>
+<p class="wide" style="margin: 0; font-size: 14px; color: #4a6576">Please don’t include patient health information.</p>
+</form>
+</div>
+</section>
 </main>
-<footer><div class="container footer-top"><a href="#home" class="brand"><span class="brand-symbol"><svg viewBox="0 0 32 32" aria-hidden="true" class="ec-mark"><polyline points="5,18 10.5,18 13,13 16.5,24 20,8 22.5,18 27,18"/><circle cx="5" cy="18" r="2.7"/><circle cx="27" cy="18" r="2.7"/></svg></span><span class="ec-word"><span><b>Edge</b>Clinical <i>EHR</i></span><small>Health records · Practice management</small></span></a><p>Comprehensive, affordable EHR for solo to mid-sized practices.</p><nav aria-label="Footer"><a href="#platform">Platform</a><a href="#whats-new">What’s new</a><a href="#specialties">Specialties</a><a href="/pricing">Pricing</a><a href="/login">Clinic access</a><a href="/portal">Patient access</a><a href="/login#admin">Administrator login</a><button data-contact>Contact us</button></nav></div><div class="container footer-trust"><a class="trust-badge" href="/trust"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.6v5.6c0 5-3.3 8.6-8 10.3-4.7-1.7-8-5.3-8-10.3V5.6z"/><path d="m8.4 12 2.5 2.5 4.8-5"/></svg><span><strong>Designed to support HIPAA safeguards</strong></span></a><a class="trust-badge" href="/trust#soc2"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 12h8M8 16h5"/></svg><span><strong>SOC 2 Readiness Initiative</strong></span></a></div><div class="container footer-bottom"><span>© 2026 APRN Edge Inc. EdgeClinical EHR is a product of APRN Edge Inc.&emsp;<a href="/privacy">Privacy&nbsp;Policy</a>&emsp;<a href="/terms">Terms</a>&emsp;<a href="/trust">Trust Center</a></span><span>Questions? <button type="button" class="footer-contact" data-contact>Contact us</button> or email <a href="mailto:support@edgeclinicalehr.com">support@edgeclinicalehr.com</a></span></div></footer>
-<dialog id="contact-dialog" class="login-dialog" aria-labelledby="contact-title">
-  <div class="login-header"><span class="brand" style="font-size:20px"><span class="ec-word"><span><b>Edge</b>Clinical <i>EHR</i></span><small>Health records · Practice management</small></span></span><button type="button" class="close-button" data-close-contact aria-label="Close contact form">×</button></div>
-  <div class="login-content">
-    <h2 id="contact-title">Contact us</h2>
-    <p>Questions about EdgeClinical, a demo for your practice, or help with your account. We usually reply within one business day.</p>
-    <form id="contact-form" class="login-form contact-form" novalidate>
-    <div class="contact-grid">
-    <div><label for="contact-name" class="login-label">Name</label><input id="contact-name" name="name" autocomplete="name" maxlength="120" required></div>
-    <div><label for="contact-email" class="login-label">Email</label><input id="contact-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
-    <div><label for="contact-org" class="login-label">Practice or organization <span class="optional">(optional)</span></label><input id="contact-org" name="organization" autocomplete="organization" maxlength="160"></div>
-    <div><label for="contact-phone" class="login-label">Phone <span class="optional">(optional)</span></label><input id="contact-phone" name="phone" type="tel" autocomplete="tel" maxlength="40"></div>
-    </div>
-    <label for="contact-topic" class="login-label">Topic</label>
-    <select id="contact-topic" name="topic"><option>General question</option><option>Schedule a demo</option><option>Pricing</option><option>Account or sign-in help</option><option>Technical support</option></select>
-    <label for="contact-message" class="login-label">Message</label>
-    <textarea id="contact-message" name="message" rows="5" maxlength="4000" required></textarea>
-    <p class="contact-note">Please don't include patient health information in this form.</p>
-    <div class="contact-hp" aria-hidden="true"><label for="contact-website">Website</label><input id="contact-website" name="website" tabindex="-1" autocomplete="off"></div>
-    <button type="submit" class="button primary large full" id="contact-send">Send message</button>
-    <p class="login-account-status" id="contact-status" role="status" hidden></p>
-    </form>
-  </div>
-</dialog>
+<footer><div class="wrap">
+<div class="container footer-trust"><a class="trust-badge hipaa" href="/trust"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.6v5.6c0 5-3.3 8.6-8 10.3-4.7-1.7-8-5.3-8-10.3V5.6z"/><path d="m8.4 12 2.5 2.5 4.8-5"/></svg><span><b>HIPAA</b><strong>Designed to support HIPAA safeguards</strong></span></a><a class="trust-badge" href="/trust#soc2"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 12h8M8 16h5"/></svg><span><strong>SOC 2 Readiness Initiative</strong></span></a></div>
+<div class="footer-row"><div>© 2026 APRN Edge Inc. EdgeClinical EHR is a product of APRN Edge Inc.<br>Questions? <a href="/#contact">Contact us</a> or email <a href="mailto:support@edgeclinicalehr.com">support@edgeclinicalehr.com</a></div>
+<nav class="footer-links" aria-label="Footer"><a href="/features">All features</a><a href="/pricing">Pricing</a><a href="/trust">Trust Center</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a><a href="/login">Clinic sign in</a><a href="/portal">Patient portal</a><a href="/login#admin">Administrator login</a></nav></div>
+</div></footer>
 </body></html>
