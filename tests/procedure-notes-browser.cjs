@@ -112,7 +112,16 @@ const base="http://127.0.0.1:18992";
   await nurse.locator("[data-iv-attest]").check();await nurse.locator('[data-iv-action="sign"]').click();await flush(nurse);
   let iv=JSON.parse((await store.query("records",[["coll","nurseNotes"]]))[0].data);assert.equal(iv.ivTherapy.additives[0].name,"NAD+");assert.equal(iv.cosign.status,"Pending");assert.equal(iv.nurseName,"Fictional Nurse");
   await doc.evaluate(()=>EdgeSync.refresh(["nurseNotes"]).then(()=>render()));await doc.evaluate(id=>nurseNoteView(id),iv.id);await doc.locator('[data-iv-action^="cosign:"]').click();await flush(doc);
-  iv=JSON.parse((await store.query("records",[["coll","nurseNotes"]]))[0].data);assert.equal(iv.cosign.status,"Co-signed");assert.equal(iv.cosign.byName,"Fictional Provider");assert.ok(!errors.length,errors.join("\n"));
+  iv=JSON.parse((await store.query("records",[["coll","nurseNotes"]]))[0].data);assert.equal(iv.cosign.status,"Co-signed");assert.equal(iv.cosign.byName,"Fictional Provider");
+  // The organization administrator: not offered until a clinician record is marked "This clinician is me".
+  const own=await as("procedure-owner");assert.equal(await own.locator('[data-iv-action="new"]').count(),0);
+  await own.evaluate(()=>{db.staff.find(u=>u.id==="provider").adminLink="procedure-owner@example.invalid";save();render()});await flush(own);await own.locator('[data-iv-action="new"]').click();
+  const g=(k,v)=>own.locator('[data-iv-root] [data-iv-field="'+k+'"]').first(),t=async o=>{for(const [k,v] of Object.entries(o))await g(k).fill(v)},c=async o=>{for(const [k,v] of Object.entries(o))await g(k).selectOption(v)};
+  assert.equal(await g("provider").inputValue(),"provider","listed as the ordering provider");await c({type:"IV hydration",consent:"Confirmed documented",outcome:"Completed"});
+  await t({orderRef:"Existing synthetic order",indication:"Synthetic indication",fluid:"Recorded fluid",orderedVolume:"Order volume",orderedRate:"Order rate",actualVolume:"Recorded volume",actualRate:"Recorded rate",access:"Peripheral",site:"Recorded site",preAssessment:"Recorded",postAssessment:"Recorded",startDate:"2026-12-30",endDate:"2026-12-30",start:"12:00",end:"13:00"});
+  if(process.env.SHOTS)await own.screenshot({path:process.env.SHOTS+"/iv-admin.png"});await own.locator("[data-iv-attest]").check();await own.locator('[data-iv-action="sign"]').click();await flush(own);
+  const mine=(await store.query("records",[["coll","nurseNotes"]])).map(r=>JSON.parse(r.data)).find(n=>n.time==="12:00");assert.deepEqual([mine.nurseId,mine.nurseName,mine.cosign.status],["provider","Fictional Provider","Not requested"]);
+  assert.ok(!errors.length,errors.join("\n"));
   console.log("Procedure browser tests passed: dual aesthetic products, map persistence, PIN signature, IV RN → provider co-sign, access and no dispensing.");
  }finally{await browser.close();}
 })().then(()=>process.exit(0)).catch(e=>{console.error(e);process.exit(1)});
