@@ -9,6 +9,26 @@ const record=(kind="Neurotoxin")=>({id:"p",kind,name:"Synthetic product",lot:"L1
 const map=(product="p")=>({id:"mark1",product,view:"Front",x:40,y:45,site:"Recorded location",amount:"3.5"});
 const aes=()=>({...A.empty(),visit:"Treatment",consent:"Confirmed documented",products:[record()],points:[map()]});
 const note=r=>({type:A.TYPE,brief:true,clinic:"c",patient:"patient",aesthetics:r,status:"Draft"});
+test("stock diagram suggests anatomical region and patient side, not treatment guidance",()=>{
+ const loc=(view,x,y)=>A.siteAt(view,x/2.8,y/3.4);
+ assert.equal(loc("Front",100,60),"Right forehead");
+ assert.equal(loc("Front",180,60),"Left forehead");
+ assert.equal(loc("Front",140,102),"Glabella");
+ assert.equal(loc("Front",140,160),"Nose");
+ assert.equal(loc("Front",96,167),"Right cheek");
+ assert.equal(loc("Front",185,167),"Left cheek");
+ assert.equal(loc("Front",140,242),"Chin");
+ assert.equal(loc("Front",52,142),"Right ear");
+ assert.equal(loc("Front",228,142),"Left ear");
+ assert.equal(loc("Front",15,15),"");
+ assert.equal(loc("Patient right",172,158),"Right cheek");
+ assert.equal(loc("Patient left",108,158),"Left cheek");
+ assert.equal(loc("Patient left",8,8),"");
+ assert.equal(A.siteAt("Front",101,50),"");assert.equal(A.siteAt("Front",NaN,50),"");
+ assert.equal(A.siteAt("Unknown",40,40),"");
+ const r=aes();r.points[0].siteSource="diagram";assert.equal(A.validate(r,true),"");
+ r.points[0].siteSource="unknown";assert.match(A.validate(r,false),/injection site/);
+});
 test("Aesthetics supports mixed treatments and validates quantities separately",()=>{
  const r=aes();r.products.push({...record("Dermal filler"),id:"f",administered:"0.4"});r.points.push({...map("f"),id:"mark2",amount:"0.4"});
  assert.equal(A.validate(r,true),"");assert.equal(A.totals(r,"p"),3.5);assert.equal(A.totals(r,"f"),.4);assert.match(A.sections(r).OBJECTIVE,/3.5 units/);assert.match(A.sections(r).OBJECTIVE,/0.4 mL/);

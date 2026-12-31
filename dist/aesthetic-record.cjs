@@ -17,6 +17,43 @@
   const validDate=v=>v===""||(/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v);
   const id=v=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,80}$/.test(v);
   const totals=(record,productId)=>sum(record.points.filter(p=>p.product===productId).map(p=>quantity(p.amount)||0));
+  // Coarse anatomical labels for the exact stock 280 × 340 face diagrams only.
+  // Coordinates describe a clinician's documented mark, not treatment sites, doses or safety advice.
+  const inside=(x,y,poly)=>{let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[c,d]=poly[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)yes=!yes}return yes};
+  const FRONT_OUTLINE=[[140,24],[106,30],[81,49],[65,80],[62,110],[67,186],[79,226],[102,258],[140,276],[178,258],[201,226],[213,186],[218,110],[215,80],[199,49],[174,30]];
+  const PROFILE_OUTLINE=[[132,27],[95,34],[70,49],[55,89],[54,181],[66,225],[91,256],[124,269],[153,255],[185,226],[203,205],[214,195],[205,184],[208,165],[230,154],[208,125],[211,95],[193,54],[169,34]];
+  function siteAt(view,x,y){
+    if(!VIEWS.includes(view)||![x,y].every(v=>Number.isFinite(v)&&v>=0&&v<=100))return "";
+    let X=x*2.8,Y=y*3.4;
+    if(view==="Front"){
+      const side=X<129?"Right":X>151?"Left":"",label=region=>side?side+" "+region.toLowerCase():region;
+      if(Y>=111&&Y<=164&&(X>=46&&X<65||X>215&&X<=234))return label("Ear");
+      if(inside(X,Y,[[97,268],[140,278],[183,268],[190,295],[209,315],[71,315],[90,295]]))return label("Anterior neck");
+      if(!inside(X,Y,FRONT_OUTLINE))return "";
+      if(Y<91)return Y>69&&(X<83||X>197)?label("Temple"):label("Forehead");
+      if(Y<115){if(X>=126&&X<=154)return "Glabella";return X<77||X>203?label("Temple"):label("Brow");}
+      if(Y<139){if(X>=124&&X<=156)return "Nasal bridge";return X<77||X>203?label("Temple"):label("Periocular region")}
+      if(Y<183){if(X>=124&&X<=156)return "Nose";return label("Cheek")}
+      if(Y<194)return Math.abs(X-140)<22?"Upper perioral region":label("Cheek");
+      if(Y<=223){if(X>=111&&X<=169)return label("Perioral region");return label("Lower cheek")}
+      if(Y<254)return Math.abs(X-140)<30?"Chin":label("Jawline");
+      return Math.abs(X-140)<20?"Chin":label("Jawline");
+    }
+    // The left profile is the mirror of the right profile in face().
+    const side=view==="Patient left"?"Left":"Right",label=region=>side+" "+region.toLowerCase();
+    if(view==="Patient left")X=280-X;
+    if(inside(X,Y,[[104,253],[153,251],[173,283],[214,314],[73,314],[98,287]]))return label("Neck");
+    if(!inside(X,Y,PROFILE_OUTLINE))return "";
+    if(Y<102)return X<145&&Y>64?label("Temple"):label("Forehead");
+    if(X>=202&&Y>=125&&Y<=176)return label("Nose");
+    if(X>=160&&Y<139)return label(Y<116?"Brow":"Periocular region");
+    if(X>=76&&X<=112&&Y>=129&&Y<=189)return label("Ear");
+    if(Y<129)return label("Temple");
+    if(Y<=186)return label("Cheek");
+    if(X>=190&&Y<=213)return label("Perioral region");
+    if(Y<223)return label("Lower cheek");
+    return X>=167?label("Chin"):label("Jawline");
+  }
   function validate(r,signing=false){
     if(!r||r.version!==1||!Array.isArray(r.products)||r.products.length>16||!Array.isArray(r.points)||r.points.length>100||!r.photos||typeof r.photos!=="object"||Array.isArray(r.photos))return "Invalid aesthetics record.";
     if(!["",...VISITS].includes(r.visit)||!["",...CONSENTS].includes(r.consent)||!["","Confirmed documented","Not obtained / declined"].includes(r.photoConsent))return "Invalid aesthetics visit or consent status.";
@@ -27,7 +64,7 @@
       products.add(p.id);
     }
     for(const p of r.points){
-      if(!p||!id(p.id)||points.has(p.id)||!products.has(p.product)||!VIEWS.includes(p.view)||!Number.isFinite(p.x)||p.x<0||p.x>100||!Number.isFinite(p.y)||p.y<0||p.y>100||!str(p.site,120)||!str(p.amount,16)||Number.isNaN(quantity(p.amount)))return "Check injection site entries and their linked products.";
+      if(!p||!id(p.id)||points.has(p.id)||!products.has(p.product)||!VIEWS.includes(p.view)||!Number.isFinite(p.x)||p.x<0||p.x>100||!Number.isFinite(p.y)||p.y<0||p.y>100||!str(p.site,120)||(p.siteSource!==undefined&&!["diagram","manual"].includes(p.siteSource))||!str(p.amount,16)||Number.isNaN(quantity(p.amount)))return "Check injection site entries and their linked products.";
       points.add(p.id);
     }
     for(const [k,v] of Object.entries(r.photos))if(!PHOTO_KEYS.includes(k)||!v||!str(v.data,42000)||!JPEG.test(v.data)||!str(v.caption,200))return "Invalid or oversized clinical photograph.";
@@ -62,5 +99,5 @@
       PLAN:[line("Aftercare / instructions",r.aftercare),line("Follow-up plan",r.followup)].filter(Boolean).join("\n")
     };
   }
-  return {TYPE,VIEWS,KINDS,VISITS,CONSENTS,PHOTO_KEYS,TEXT_FIELDS,empty,is,quantity,unit,totals,validate,sections};
+  return {TYPE,VIEWS,KINDS,VISITS,CONSENTS,PHOTO_KEYS,TEXT_FIELDS,empty,is,quantity,unit,totals,siteAt,validate,sections};
 });
