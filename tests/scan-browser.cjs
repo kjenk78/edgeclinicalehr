@@ -11,7 +11,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
  assert.ok(seed.ok,await seed.text());
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
  try{
-  const page=await browser.newPage({viewport:{width:1280,height:950}});page.on("pageerror",e=>console.error("PAGE",e.message));
+  const page=await browser.newPage({viewport:{width:1280,height:950}}),errors=[];page.on("pageerror",e=>{errors.push(e.message);console.error("PAGE",e.message)});
   await page.addInitScript(()=>window===window.top&&sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:scan-test@example.invalid",refreshToken:"",exp:Date.now()+3600000})));
   // Emulate only the local directory/protocol boundary with synthetic JPEGs;
   // the real EHR browser, document preview and API remain under test.
@@ -178,6 +178,75 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   await page.waitForFunction(()=>!document.getElementById("edge-scan-modal"));
   assert.equal((await docs()).filter(d=>d.source==="Camera capture"&&d.category==="Identification").length,1);
 
+  // Two simulated camera inputs at the hardware boundary; real capture, review
+  // and local-browser persistence remain under test.
+  await page.evaluate(()=>{
+    const md=navigator.mediaDevices,real=md.getUserMedia.bind(md);
+    window.cameraFixture={devices:[{kind:"videoinput",deviceId:"built-in",label:"Built-in Webcam"},{kind:"videoinput",deviceId:"doc-cam",label:"USB Document Camera"}],calls:[],streams:[],labels:false,blocked:false,delay:false,resolve:null};
+    md.enumerateDevices=async()=>window.cameraFixture.labels?window.cameraFixture.devices:[{kind:"videoinput",deviceId:"",label:""}];
+    md.getUserMedia=async options=>{
+      const f=window.cameraFixture,id=options.video.deviceId?.exact;f.calls.push({id:id||"",audio:options.audio});
+      if(f.blocked)throw new DOMException("Camera blocked","NotAllowedError");
+      if(id&&!f.devices.some(d=>d.deviceId===id))throw new DOMException("Missing camera","NotFoundError");
+      const stream=await real({video:true,audio:false}),track=stream.getVideoTracks()[0],settings=track.getSettings.bind(track);
+      track.getSettings=()=>({...settings(),deviceId:id||"built-in"});f.streams.push(stream);f.labels=true;
+      if(f.delay)await new Promise(resolve=>f.resolve=resolve);
+      return stream;
+    };
+  });
+  const openCard=async type=>{await page.locator('[data-action="'+type+':scan-patient"]').click();await page.locator("#edge-scan-camera").click()};
+  const picker=page.locator("#edge-scan-camera-picker"),device=page.locator("#edge-scan-camera-device"),remember=page.locator("#edge-scan-camera-remember"),video=page.locator("#edge-scan-video");
+  const allStopped=()=>page.evaluate(()=>window.cameraFixture.streams.every(s=>s.getTracks().every(t=>t.readyState==="ended")));
+  await openCard("scanid");
+  await picker.waitFor();await page.waitForFunction(()=>!document.getElementById("edge-scan-camera-device").disabled);
+  assert.deepEqual(await device.locator("option").allTextContents(),["Select a camera","Built-in Webcam","USB Document Camera"]);
+  assert.equal(await device.inputValue(),"");assert.ok(!(await video.isVisible()));assert.ok(await allStopped(),"permission-only webcam stream stops without capture");
+  await device.selectOption("doc-cam");await remember.check();await page.locator("#edge-scan-camera-open").click();
+  await page.waitForFunction(()=>document.getElementById("edge-scan-video").videoWidth>0);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("edgeclinical.staffDocumentCamera")),"doc-cam");
+  assert.deepEqual(await page.evaluate(()=>cameraFixture.calls.at(-1)),{id:"doc-cam",audio:false});
+  if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+"/document-camera-selected.png"});
+  await page.locator("#edge-scan-snap").click();await page.getByText("Front of ID",{exact:true}).waitFor();
+  await page.locator("#edge-scan-snap").click();await page.getByText("Back of ID",{exact:true}).waitFor();
+  assert.ok(await allStopped());await page.evaluate(()=>close());
+  await openCard("scaninsurance");await page.waitForFunction(()=>document.getElementById("edge-scan-video").videoWidth>0);
+  assert.equal(await device.inputValue(),"doc-cam");assert.ok(await remember.isChecked());
+  assert.deepEqual(await page.evaluate(()=>cameraFixture.calls.at(-1)),{id:"doc-cam",audio:false});
+  // Switching to another input must stop the old stream before showing another feed.
+  await device.selectOption("built-in");assert.ok(await allStopped());assert.ok(!(await video.isVisible()));
+  await page.locator("#edge-scan-camera-open").click();await page.waitForFunction(()=>document.getElementById("edge-scan-video").videoWidth>0);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("edgeclinical.staffDocumentCamera")),"doc-cam","temporary switch doesn't overwrite workstation preference");
+  await page.evaluate(()=>close());assert.ok(await allStopped());
+  await page.evaluate(()=>{cameraFixture.devices=cameraFixture.devices.filter(d=>d.deviceId!=="doc-cam")});
+  await openCard("scanid");await page.getByText("The selected camera could not be opened.",{exact:false}).waitFor();
+  assert.ok(!(await video.isVisible()));assert.equal(await device.inputValue(),"");assert.ok(await allStopped());
+  assert.deepEqual(await page.evaluate(()=>cameraFixture.calls.at(-1)),{id:"doc-cam",audio:false},"missing camera never silently switches to built-in");
+  assert.ok(await page.locator("#edge-scan-pick").isEnabled());
+  // Reconnect, refresh the device list and explicitly choose the preferred camera.
+  await page.evaluate(()=>cameraFixture.devices.push({kind:"videoinput",deviceId:"doc-cam",label:"USB Document Camera"}));
+  await page.locator("#edge-scan-camera-retry").click();await device.locator('option[value="doc-cam"]').waitFor({state:"attached"});
+  await device.selectOption("doc-cam");assert.ok(await remember.isChecked());await page.locator("#edge-scan-camera-open").click();
+  await page.waitForFunction(()=>document.getElementById("edge-scan-video").videoWidth>0);
+  await remember.uncheck();assert.equal(await page.evaluate(()=>localStorage.getItem("edgeclinical.staffDocumentCamera")),null);
+  await page.evaluate(()=>close());assert.ok(await allStopped());
+  // With labels available, the first-run choice appears without turning on video.
+  await openCard("scanid");await picker.waitFor();await page.waitForFunction(()=>!document.getElementById("edge-scan-camera-device").disabled);
+  assert.ok(!(await video.isVisible()));await device.selectOption("doc-cam");
+  await page.evaluate(()=>cameraFixture.blocked=true);await page.locator("#edge-scan-camera-open").click();
+  await page.getByText(/Camera access was blocked/).waitFor();assert.ok(await allStopped());assert.ok(await page.locator("#edge-scan-pick").isEnabled());
+  await page.evaluate(()=>{cameraFixture.blocked=false;cameraFixture.delay=true});
+  await device.selectOption("doc-cam");await page.locator("#edge-scan-camera-open").click();await page.waitForFunction(()=>!!cameraFixture.resolve);
+  await page.evaluate(()=>close());await page.evaluate(()=>cameraFixture.resolve());
+  await page.waitForFunction(()=>cameraFixture.streams.every(s=>s.getTracks().every(t=>t.readyState==="ended")));
+  // A separate document category has no card-specific camera picker.
+  await page.getByRole("button",{name:"Scan document",exact:true}).click();await page.locator("#edge-scan-category").selectOption("Referral Document");
+  await page.waitForFunction(()=>!document.getElementById("edge-scan-camera").disabled);
+  await page.evaluate(()=>cameraFixture.delay=false);
+  await page.locator("#edge-scan-camera").click();await page.waitForFunction(()=>document.getElementById("edge-scan-video").videoWidth>0);
+  assert.ok(!(await picker.isVisible()));assert.deepEqual(await page.evaluate(()=>cameraFixture.calls.at(-1)),{id:"",audio:false});
+  await page.evaluate(()=>close());assert.ok(await allStopped());
+  assert.equal((await docs()).length,4,"discarded camera tests never save a chart record");
+
   // Existing single-file ID PDFs remain valid (including old front-only scans).
   await page.locator('[data-action="scanid:scan-patient"]').click();
   await page.waitForFunction(()=>!document.getElementById("edge-scan-pick").disabled);
@@ -254,6 +323,8 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAD0lEQVR4n
   await page.locator("#edge-scan-ambir").click();await page.getByText(/Scanning locally/).waitFor();
   await page.evaluate(()=>close());
   assert.equal((await docs()).length,6);
+  assert.deepEqual(errors,[]);
+  console.log("PASS: two-camera picker, preference, temporary switch, device disconnect, permission denial and late-stream cleanup.");
   console.log("PASS: clinic-specific scanner settings, Ambir direct capture, two-side confirmation, malformed result rejection and cancellation.");
   console.log("PASS: labels, file upload, v2 request-bound two-page capture, final image confirmation, chart save, cancellation, incomplete-batch rollback and local cleanup. Hardware was simulated.");
  }finally{await browser.close()}
