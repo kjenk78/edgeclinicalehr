@@ -1,0 +1,29 @@
+name: Aesthetics informed consent
+on:
+  pull_request:
+    paths:
+      - 'lib/aesthetic-consent*.mjs'
+      - 'lib/api.mjs'
+      - 'server.mjs'
+      - 'dist/workspace.html'
+      - 'dist/sign.html'
+      - 'tests/aesthetic-consents*'
+      - '.github/workflows/aesthetic-consents-tests.yml'
+permissions:
+  contents: read
+jobs:
+  consents:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/aesthetic-consents.test.mjs
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - run: node tests/aesthetic-consents-browser.cjs
