@@ -98,3 +98,38 @@ test("policy is re-read after SFTP key scan and before starting upload; aborted 
   try{await assert.rejects(send(C,"live"),/turned off/i);}finally{store.get=originalGet}
   assert.equal(n(scan),1);assert.equal(n(uploads),0);assert.equal((await logs(C)).length,0);
 });
+
+test("future cutover skips daily live zeros, manual and preview; no history is advanced",async()=>{
+  await seed(C,true);
+  process.env.CSMD_REPORT_START="2099-01-01";
+  assert.match((await runCsmdDaily())[C],/skipped: reporting starts/);
+  for(const action of ["send","preview"]){
+    await assert.rejects(post(C,action,{mode:"live",to:"2020-01-03"}),/Reporting starts/);
+    await assert.rejects(post(C,action,{mode:"live",to:"2020-02-31"}),/valid reporting end/);
+  }
+  assert.equal((await status(C)).canSendLive,false);
+  assert.equal(n(uploads),0);
+  assert.equal((await logs(C)).length,0);
+});
+test("December 31 reversed historical range cannot shift cutover; first eligible date works",async()=>{
+  await seed(C,true);
+  process.env.CSMD_REPORT_START="2020-01-01";
+  await store.commit([{coll:"csmdSubmissions",id:"legacy",fields:{clinic:C,mode:"live",status:"Sent",from:"2020-01-01",to:"2019-12-30",items:"[]",at:"2019-12-31"}}]);
+  const p=await post(C,"preview",{mode:"live",to:"2020-01-01"});
+  assert.equal(p.from,"2020-01-01");assert.equal(p.to,p.from);
+  assert.equal(n(uploads),0);
+});
+test("state verification requires matching production upload, administrator and unique reference",async()=>{
+  await seed(C,true);
+  await store.commit(["live","test"].map(mode=>({coll:"csmdSubmissions",id:mode,fields:{clinic:C,mode,status:"Sent",filename:mode+".dat",from:"2020-01-01",to:"2020-01-01",items:"[]",at:"2020-01-02"}})));
+  const b={id:"live",filename:"live.dat",reference:"123456",confirm:true};
+  const live=async()=> (await status(C)).logs.find(x=>x.mode==="live");
+  assert.equal((await live()).receipt,null);
+  await assert.rejects(post(C,"receipt",{...b,id:"test",filename:"test.dat"}),{status:409});
+  await assert.rejects(post(C,"receipt",{...b,filename:"wrong.dat"}),{status:409});
+  await assert.rejects(csmdReportApi({kind:"staff",role:"Subadministrator",clinic:C,uid:"sub"},"POST","receipt",{clinic:C,...b}),{status:403});
+  await post(C,"receipt",b);
+  assert.equal((await live()).receipt.reference,b.reference);
+  await assert.rejects(post(C,"receipt",b),{status:409});
+  assert.equal(n(uploads),0);
+});
