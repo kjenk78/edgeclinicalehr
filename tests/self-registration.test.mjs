@@ -17,7 +17,7 @@ const info=await publicBookInfo({slug:good.slug},ip());
 function slot(){const now=BC.clinicNow("America/Chicago").date;for(let i=1;i<30;i++){const date=BC.dateShift(now,i),s=BC.slots(info.scheduling,[],date,"t1","",undefined,"In person");if(s.length>4)return {date,times:s.map(x=>x.time)}}throw new Error("no slots: "+JSON.stringify(info.scheduling.hours[0]))}
 test("the link must be turned on, and incomplete or automated submissions are refused",async()=>{
  await assert.rejects(publicRegister({...good,slug:"off-clinic-abcd"},ip()),{status:404});
- for(const bad of [{first:""},{dob:"2999-01-01"},{dob:"1990-02-30"},{sexAtBirth:"x"},{phone:"12"},{email:"nope"},{addr1:""},{state:"ZZ"},{zip:"12"},{attest:false},{pcpStatus:"Yes"},{website:"spam"}])await assert.rejects(publicRegister({...good,...bad},ip()),{status:400},JSON.stringify(bad));
+ for(const bad of [{first:""},{dob:"2999-01-01"},{dob:"1990-02-30"},{sexAtBirth:"x"},{phone:"12"},{email:"nope"},{addr1:""},{state:"ZZ"},{zip:"12"},{attest:false},{pcpStatus:"Yes"},{emergencyName:"Test Contact"},{emergencyName:"Test Contact",emergencyRelationship:"Friend",emergencyPhone:"123"},{emergencyPhone:{number:"6155550101"}},{website:"spam"}])await assert.rejects(publicRegister({...good,...bad},ip()),{status:400},JSON.stringify(bad));
  assert.equal((await all("patients")).length,1);assert.equal((await all("tasks")).length,0);
 });
 test("a minor needs a parent or guardian",async()=>{
@@ -27,10 +27,11 @@ test("a minor needs a parent or guardian",async()=>{
  assert.deepEqual((await all("patients")).find(p=>p.name==="Sam Newperson").registeredBy,{name:"Pat Newperson",relationship:"Mother"});
 });
 test("registering creates one patient and a front desk task, then books once with the token",async()=>{
- const r=await publicRegister({...good,clinic:"c2",portalAccess:{status:"Active"},id:"evil"},ip());assert.deepEqual(Object.keys(r).sort(),["registered","token"]);
+ const emergency={name:"Morgan Example",relationship:"Friend",phone:"615-555-0134"};
+ const r=await publicRegister({...good,emergencyName:emergency.name,emergencyRelationship:emergency.relationship,emergencyPhone:emergency.phone,clinic:"c2",portalAccess:{status:"Active"},id:"evil"},ip());assert.deepEqual(Object.keys(r).sort(),["registered","token"]);
  const p=(await all("patients")).find(x=>x.name==="Casey Newperson");
- assert.equal(p.clinic,"c1");assert.notEqual(p.id,"evil");assert.equal(p.portalAccess.status,"No access");assert.equal(p.address,"1 Test Street, Nashville, TN 37201");assert.equal(p.smsConsent,"Yes");
- let t=(await all("tasks")).find(x=>x.patient===p.id);assert.equal(t.team,"Front desk");assert.match(t.details,/none booked yet/);
+ assert.equal(p.clinic,"c1");assert.notEqual(p.id,"evil");assert.equal(p.portalAccess.status,"No access");assert.equal(p.address,"1 Test Street, Nashville, TN 37201");assert.equal(p.smsConsent,"Yes");assert.deepEqual(p.registration.emergency,emergency);assert.equal(p.registration.history[0].by,"Online registration");assert.equal(p.registration.primary.status,"Not verified");
+ let t=(await all("tasks")).find(x=>x.patient===p.id);assert.equal(t.team,"Front desk");assert.match(t.details,/none booked yet/);assert.match(t.details,/Emergency contact: Morgan Example · Friend · 615-555-0134/);
  const {date,times}=slot(),b={slug:good.slug,registration:r.token,typeId:"t1",mode:"In person",date,time:times[0],name:"Robin Example",dob:"1980-05-05"};
  await assert.rejects(publicBook({...b,registration:"wrong"},ip()),{status:410});
  const booked=await publicBook(b,ip());assert.equal(booked.booked,true);
@@ -42,19 +43,19 @@ test("registering creates one patient and a front desk task, then books once wit
 });
 test("an existing patient's chart is never changed or revealed",async()=>{
  const before=JSON.stringify((await all("patients")).find(p=>p.id==="p1"));
- const r=await publicRegister({...good,first:"robin",last:"EXAMPLE",dob:"1980-05-05",email:"other@example.invalid"},ip());
+ const r=await publicRegister({...good,first:"robin",last:"EXAMPLE",dob:"1980-05-05",email:"other@example.invalid",emergencyName:"Submitted Contact",emergencyRelationship:"Sibling",emergencyPhone:"6155550121"},ip());
  assert.deepEqual(Object.keys(r).sort(),["registered","token"]);
  const {date,times}=slot(),b=await publicBook({slug:good.slug,registration:r.token,typeId:"t1",mode:"In person",date,time:times[3]},ip());
  assert.equal(b.formsSent,false);assert.equal(b.formsToken,"");assert.equal(b.photoToken,"");assert.equal(b.photoId,null);
  assert.equal(JSON.stringify((await all("patients")).find(p=>p.id==="p1")),before);
  assert.equal((await all("patients")).filter(p=>/robin example/i.test(p.name)).length,1);
- const t=(await all("tasks")).find(x=>x.patient==="p1");assert.equal(t.priority,"High");assert.match(t.details,/NOT changed/);assert.match(t.details,/other@example\.invalid/);
+ const t=(await all("tasks")).find(x=>x.patient==="p1");assert.equal(t.priority,"High");assert.match(t.details,/NOT changed/);assert.match(t.details,/other@example\.invalid/);assert.match(t.details,/Emergency contact: Submitted Contact · Sibling · 6155550121/);
 });
 test("the regular registration details are kept, and choosing insurance never records a plan",async()=>{
  await publicRegister({...good,first:"Full",marital:"Married",phone2:"615-555-0111",phone2Type:"Work",pcpStatus:"Yes",pcpName:"Dr Primary",pcpPractice:"Test Practice",payment:"Self pay"},ip());
  let p=(await all("patients")).find(x=>x.name==="Full Newperson");assert.equal(p.marital,"Married");assert.equal(p.phone2,"615-555-0111");assert.equal(p.phone2Type,"Work");assert.equal(p.pcp.name,"Dr Primary");assert.equal(p.ins,"Self pay");
  await publicRegister({...good,first:"Insured",payment:"Insurance",marital:"<b>"},ip());
- p=(await all("patients")).find(x=>x.name==="Insured Newperson");assert.equal(p.ins,"Not documented");assert.equal(p.marital,"");
+ p=(await all("patients")).find(x=>x.name==="Insured Newperson");assert.equal(p.ins,"Not documented");assert.equal(p.marital,"");assert.equal(p.registration,undefined,"no contact submitted is accepted, without inventing a record");
  assert.match((await all("tasks")).find(x=>x.patient===p.id).details,/collect the insurance details/);
 });
 test("people who register without booking are sent their forms once; matches and booked visits are not",async()=>{
