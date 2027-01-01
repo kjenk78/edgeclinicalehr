@@ -23,7 +23,7 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
   await order("hx1","bupropion");
   await box.getByText(/Contraindicated · bupropion with seizures or epilepsy/).waitFor();
   const t=await box.innerText();
-  assert.match(t,/Contraindicated · bupropion with an eating disorder/);assert.match(t,/Seizures \/ epilepsy.*patient's history form/);assert.match(t,/F50\.2 Bulimia nervosa \(diagnosis\)/);
+  assert.match(t,/Contraindicated · bupropion with bulimia or anorexia nervosa/);assert.match(t,/Seizures \/ epilepsy.*patient's history form/);assert.match(t,/F50\.2 Bulimia nervosa \(diagnosis\)/);
   assert.match(t,/Monitor · bupropion with high blood pressure/);assert.match(t,/peanuts/);assert.match(t,/not yet reviewed by a pharmacist/);assert.doesNotMatch(t,/asthma/i);
   assert.match(await box.locator(".edge-med-label").getAttribute("href"),/^https:\/\/dailymed\.nlm\.nih\.gov\/dailymed\/search\.cfm\?labeltype=human&query=bupropion$/);
   await shot("bupropion");

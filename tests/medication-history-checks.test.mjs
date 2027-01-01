@@ -28,6 +28,13 @@ test("diagnoses are matched by code, and unrelated diagnoses stay quiet",()=>{
   assert.deepEqual(sev("bupropion",{dx:[["J06.9","Cold"],["Z00.00","Exam"]]}),[]);
   assert.deepEqual(sev("sertraline",{dx:[["F33.1","Depression"]]}),[]);
 });
+test("bupropion: bulimia and anorexia are contraindicated, other eating disorders ask which kind",()=>{
+  for(const code of ["F50.00","F50.019","F50.20","F50.23","F50.2"])assert.deepEqual(sev("bupropion",{dx:[[code,"x"]]}),["history:contraindicated"],code);
+  assert.deepEqual(sev("bupropion",{dx:[["F50.20","Bulimia nervosa","resolved"]]}),["history:contraindicated"]);
+  for(const p of [{dx:[["F50.819","Binge eating disorder"]]},{dx:[["F50.9","Eating disorder"]]},{history:["Eating disorder"]}]){const a=run("bupropion",p).alerts;assert.deepEqual(a.map(x=>x.severity),["major"]);assert.match(a[0].review,/ever had bulimia or anorexia/)}
+  assert.deepEqual(sev("bupropion",{dx:[["F50.20","Bulimia nervosa"]],history:["Eating disorder"]}),["history:contraindicated"]);
+  assert.deepEqual(sev("Contrave",{history:["Other: bulimia in college"]}),["history:contraindicated"]);
+});
 test("resolved and inactive diagnoses still count, except conditions that are simply over",()=>{
   assert.match(run("bupropion",{dx:[["G40.909","Epilepsy","resolved"]]}).alerts[0].evidence[0],/resolved diagnosis/);
   assert.deepEqual(sev("lisinopril",{sex:"Female",age:60,dx:[["Z33.1","Pregnant","resolved"]]}),[]);
