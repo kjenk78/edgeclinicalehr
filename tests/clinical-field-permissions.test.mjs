@@ -34,3 +34,9 @@ test("the server applies the rule when records are saved",async()=>{
   await saveRecords(staff("Front desk"),{upserts:[{coll:"patients",item:{...change(),allergies:"None"}}]});r=await saved();assert.equal(r.allergies,"Latex");assert.deepEqual(r.dx,prior.dx);
   await saveRecords(staff("Clinician"),{upserts:[{coll:"patients",item:change()}]});assert.equal((await saved()).primaryDx,"Z00.00");
 });
+
+test("resolved and inactive diagnoses follow the same rule as active ones",()=>{
+  const was={...structuredClone(prior),dxPast:[{id:"a",code:"J06.9",label:"Cold",status:"Resolved",date:"2026-01-01"}]},next={...structuredClone(was),dxPast:[]};
+  const out=me=>{const r=structuredClone(next);guard(r,was,me,"patients");return r.dxPast.length};
+  assert.equal(out(staff("Clinician")),0);for(const role of ["Nurse","Supervisor","Front desk","Billing"])assert.equal(out(staff(role)),1,role);
+});
