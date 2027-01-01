@@ -33,6 +33,11 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
   await order("hx2","Fictional compound X");await box.getByText(/was NOT checked/).waitFor();
   // Reviewing the whole list checks each current medication.
   await page.evaluate(()=>{close();medReviewForm("hx1")});await box.getByText(/matched RxNorm/).waitFor();
+  // Each medication order shows its order date, or the day it was entered when none was saved.
+  await page.evaluate(()=>{close();const base={clinic:clinicId,patient:"hx1",name:"metformin",strength:"500 mg",dose:"500 mg",route:"by mouth",frequency:"daily",quantity:"30",refills:0,status:"Draft",events:[]};
+    db.rxOrders.push({...base,id:"o1",date:"2026-12-30"},{...base,id:"o2",date:"",createdAt:"2026-12-16T02:00:00Z"});document.body.insertAdjacentHTML("beforeend",'<div id="rxt" style="position:fixed;inset:0;z-index:999;background:#fff;padding:20px">'+rxTable(rxFor("hx1"))+"</div>")});
+  assert.deepEqual(await page.locator("#rxt .rx-date").allInnerTexts(),["Dec 30, 2026","Dec 15, 2026"]);assert.match(await page.locator("#rxt th").nth(1).innerText(),/order date/i);
+  if(process.env.SHOTS)await page.locator("#rxt").screenshot({path:process.env.SHOTS+"/orders.png"});
   // The checks never carry the patient's name, date of birth or record number.
   assert.ok(sent.length>5&&sent.every(x=>!/Casey|Jordan|1990-05-05|hx1|hx2/.test(x)));
   assert.deepEqual(errors,[]);
