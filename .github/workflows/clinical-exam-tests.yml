@@ -61,6 +61,7 @@ jobs:
       - run: node tests/workforce-mfa-browser.cjs
       - run: node tests/clinical-exam-browser.cjs
       - run: node tests/chart-permissions-browser.cjs
+      - run: node tests/diagnosis-list-browser.cjs
       - run: node tests/view-only-browser.cjs
       - run: node tests/migration-export-browser.cjs
       - run: node tests/clinic-network-browser.cjs

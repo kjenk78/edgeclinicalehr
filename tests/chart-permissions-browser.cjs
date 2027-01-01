@@ -64,6 +64,8 @@ const dist=path.join(__dirname,"../dist"),base="http://localhost:18888";
       // Calling the actions directly must not get around the hidden controls.
       await page.evaluate(()=>{primaryDxForm("fp1")});assert.equal(await page.locator('input[name="dx"]').count()>0,canDx,label+" form");
       await page.evaluate(()=>{close();savePrimaryDx({pid:"fp1",dx:"I10"})});assert.equal(await page.evaluate(()=>P("fp1").primaryDx||""),canDx?"I10":"",label+" primary");
+      await page.evaluate(()=>{close();dxStatusForm("fp1","E11.9")});assert.equal(await page.locator('#modal-root input[name="status"]').count()>0,canDx,label+" status form");
+      if(!canDx){await page.evaluate(()=>saveDxStatus({pid:"fp1",code:"E11.9",status:"Remove"}));assert.equal(await page.evaluate(()=>P("fp1").dx.length),2,label+" status")}
       await page.evaluate(()=>{close();allergyQuickForm("fp1")});assert.equal(await page.locator("#allergyQuick").count(),canAllergy?1:0,label+" allergy form");
       if(canAllergy){await page.locator('#allergyQuick [name="alg_other"]').fill("Fictional adhesive");await page.getByRole("button",{name:"Save allergies"}).click();await page.waitForFunction(()=>/Fictional adhesive/.test(P("fp1").allergies))}
       else await page.evaluate(()=>{const p=P("fp1");p.allergies="Tampered";p.dx=[];p.phone="555-0199";save()});

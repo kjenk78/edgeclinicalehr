@@ -36,6 +36,7 @@
       if(yes(s.withdrawal))add("Withdrawal symptoms from alcohol or a substance");
     }
     const dx=[...(p.dx||[]),...(noteDraft&&noteDraft.patient===p.id&&Array.isArray(noteDraft.dx)?noteDraft.dx:[])].filter(Array.isArray).map(d=>[String(d[0]||""),String(d[1]||"")]);
+    for(const d of pastDx(p))if(!dx.some(x=>x[0]===d.code))dx.push([String(d.code),String(d.label||""),d.status==="Resolved"?"resolved":"inactive"]);
     const born=/^\d{4}-\d{2}-\d{2}$/.test(p.dob||"")?Math.floor((Date.now()-Date.parse(p.dob))/31557600000):null;
     return {allergies:String(p.allergies||"").slice(0,4000),sex:String(p.sex||""),age:born,dx:dx.filter((d,i)=>dx.findIndex(x=>x[0]===d[0]&&x[1]===d[1])===i).slice(0,200),history:[...new Set(out.map(x=>x.slice(0,300)))].slice(0,200)};
   }

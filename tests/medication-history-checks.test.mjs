@@ -28,6 +28,10 @@ test("diagnoses are matched by code, and unrelated diagnoses stay quiet",()=>{
   assert.deepEqual(sev("bupropion",{dx:[["J06.9","Cold"],["Z00.00","Exam"]]}),[]);
   assert.deepEqual(sev("sertraline",{dx:[["F33.1","Depression"]]}),[]);
 });
+test("resolved and inactive diagnoses still count, except conditions that are simply over",()=>{
+  assert.match(run("bupropion",{dx:[["G40.909","Epilepsy","resolved"]]}).alerts[0].evidence[0],/resolved diagnosis/);
+  assert.deepEqual(sev("lisinopril",{sex:"Female",age:60,dx:[["Z33.1","Pregnant","resolved"]]}),[]);
+});
 test("history-form answers are matched, broad answers say so, relatives are ignored",()=>{
   const a=run("bupropion",{history:["Seizures / epilepsy"]}).alerts[0];assert.equal(a.severity,"contraindicated");assert.match(a.evidence[0],/history form/);
   assert.match(run("phentermine",{history:["Heart disease"]}).alerts[0].review,/isn't specific/);
