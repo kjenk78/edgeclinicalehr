@@ -26,8 +26,10 @@ Object.assign(process.env,{EDGE_STORE:"memory",EDGE_AUTH:"mock",OWNER_EMAIL:"o@e
  const o=await open("o");await go(o,"settings");await o.waitForTimeout(900);assert.deepEqual(await order(o),["Color theme","Activity log"],"just above the activity log for the administrator too");assert.equal(await theme(o),"evergreen");await o.evaluate(()=>{C().phone="(615) 555-0188";persistDb()});await o.waitForTimeout(1300);const kept=JSON.parse((await store.get("records","clinics__"+main)).data);assert.equal(kept.phone,"(615) 555-0188");assert.equal(kept.colorTheme,"evergreen");
  // ---- Allergy red stays red in every theme; printing goes back to the standard colors ----
  await chart(a);const red=()=>a.evaluate(()=>getComputedStyle(document.querySelector(".chart-pin .safety-allergy")).color);
- for(const id of ["blue","teal","evergreen","indigo","plum","graphite","sandstone"]){await a.evaluate(t=>{C().colorTheme=t;render()},id);await a.waitForTimeout(150);assert.equal(await red(),"rgb(180, 35, 24)",id);await shot(a,"chart-"+id)}
+ for(const id of ["blue","teal","evergreen","indigo","plum","graphite","sandstone","ocean","olive","rosewood","midnight","contrast"]){await a.evaluate(t=>{C().colorTheme=t;render()},id);await a.waitForTimeout(150);assert.equal(await red(),"rgb(180, 35, 24)",id);await shot(a,"chart-"+id)}
  await a.emulateMedia({media:"print"});assert.equal(await a.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--dark").trim()),"#0e3a5b");await a.emulateMedia({media:"screen"});
+ // ---- Tiles never touch on the rooming screen ----
+ await go(o,"rooming");const gap=await o.evaluate(()=>{const [x,y]=[...document.querySelectorAll(".content>.panel")].map(e=>e.getBoundingClientRect());return y.top-x.bottom});assert.ok(gap>=14,"space between tiles: "+gap);
  // ---- Keyboard, phone ----
  await go(s,"settings");await s.locator('[name="clinicTheme"]:checked').focus();await s.keyboard.press("ArrowRight");assert.equal(await theme(s),"indigo");await s.locator(".theme-grid").scrollIntoViewIfNeeded();await shot(s,"picker");
  await s.setViewportSize({width:390,height:844});await s.waitForTimeout(300);assert.ok(await s.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,"fits a phone");await s.locator(".theme-grid").scrollIntoViewIfNeeded();await shot(s,"picker-phone");

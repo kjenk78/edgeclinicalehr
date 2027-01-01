@@ -40,11 +40,13 @@ test("the picker and the server list the same themes, and every theme is readabl
     const ok = (a, b, what) => assert.ok(ratio(a, b) >= 4.5, id + " " + what + " " + ratio(a, b).toFixed(2));
     ok("#ffffff", t.primary, "button text"); ok("#ffffff", t.dark, "top bar text");
     for (const k of ["bg", "tint", "pale"]) { ok(t.primary, t[k], "link on " + k); ok("#18252e", t[k], "text on " + k); ok("#536470", t[k], "muted text on " + k); ok("#b42318", t[k], "allergy text on " + k); }
+    // Tile outlines need 3 to 1 against both the white tile and the page behind it.
+    for (const k of ["#ffffff", t.bg, t.tint2]) assert.ok(ratio(t.tile, k) >= 3, id + " tile outline " + ratio(t.tile, k).toFixed(2));
     if (id === "blue") continue;
     ok(t.barMuted, t.dark, "top bar label"); ok("#ffffff", t.barAvatar, "initials"); ok("#ffffff", t.barHover, "top bar hover"); ok(t.dark, t.pale, "chart banner label");
   }
 });
 test("themes never reach printed pages, and Classic Blue has no rules of its own", () => {
-  const rules = css.split(':root[data-clinic-theme="').length - 1; assert.equal(rules, Object.keys(THEMES).length - 1); assert.ok(css.includes("<style id=\"edge-themes\">@media screen{:root[data-clinic-theme=")); assert.doesNotMatch(css, /data-clinic-theme="blue"/);
+  const rules = css.split('"]{--dark:').length - 1; assert.equal(rules, Object.keys(THEMES).length - 1); assert.ok(css.includes("<style id=\"edge-themes\">@media screen{:root{--tile:")); assert.doesNotMatch(css, /data-clinic-theme="blue"/);
   const page = readFileSync(new URL("../dist/workspace.html", import.meta.url), "utf8"); for (const m of page.matchAll(/var\(--t-[a-z-]+([,)])/g)) assert.equal(m[1], ",", "every theme color needs its standard fallback");
 });
