@@ -15,6 +15,7 @@ import { publicTimeClock, timeClinics, timeClockApi, timeClockTidy } from "./lib
 import {pharmacyPreferenceApi, readRecord} from "./lib/api.mjs";
 import { medicationIntelligenceApi, MedicationRequestError } from "./lib/medication-intelligence.mjs";
 import { mockNdcFetch } from "./lib/rx-ndc.mjs";
+import { mockClassFetch } from "./lib/medication-history-checks.mjs";
 import { enavviApi, receiveWebhook } from "./lib/enavvi.mjs";
 import { payApi, publicPayApi, receiveStripe, visitPayment, assertVisitPaid, payClinics, runPayReminders } from "./lib/patient-payments.mjs";
 import { readFileSync, existsSync } from "node:fs";
@@ -309,7 +310,7 @@ async function handleApi(req, path) {
     try{return action==="search"?await pharmacyDirectory.search(me,body):await pharmacyPreferenceApi(me,action,body)}catch(e){if(e instanceof PharmacyDirectoryError)throw new HttpError(e.status,e.message);throw e}
   }
   if (path.startsWith("/api/medication-intelligence/")) {
-    try { return await medicationIntelligenceApi(me, req.method, path.slice("/api/medication-intelligence/".length), req.method === "POST" ? await readBody(req, 65536) : null, {pilot: isMock || process.env.EDGE_MEDICATION_SAFETY_PILOT === "true", ...(isMock ? {fetchImpl: mockNdcFetch} : {})}); }
+    try { return await medicationIntelligenceApi(me, req.method, path.slice("/api/medication-intelligence/".length), req.method === "POST" ? await readBody(req, 65536) : null, {pilot: isMock || process.env.EDGE_MEDICATION_SAFETY_PILOT === "true", ...(isMock ? {fetchImpl: mockNdcFetch, classFetch: mockClassFetch} : {})}); }
     catch (e) { if (e instanceof MedicationRequestError) throw new HttpError(e.status,e.message); throw e; }
   }
   if (path === "/api/admin/clinic-status" && req.method === "POST") { const b = await readBody(req, 8192), out = await setClinicStatus(me, b); await quiet(noteActivity(me, b?.clinic, b?.status === "Suspended" ? "Clinic suspended" : "Clinic restored", address)); return out; }

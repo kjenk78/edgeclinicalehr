@@ -9,6 +9,11 @@
 .edge-med-review>p{margin:8px 0;clear:both}
 .edge-med-alert{border-left:3px solid #b47716;padding:8px 10px;margin:8px 0;background:#fff;border-radius:4px}
 .edge-med-alert[data-severity=major],.edge-med-alert[data-severity=contraindicated]{border-left-color:#a52a27}
+.edge-med-alert[data-kind=allergy]{border-left-width:6px}
+.edge-med-evidence{font-weight:600}
+.edge-med-federal details{margin:8px 0;font-size:13px}
+.edge-med-federal summary{cursor:pointer;color:#17566b}
+.edge-med-nlm{display:block;margin-top:6px}
 .edge-med-alert p{margin:4px 0;font-size:13px}
 .edge-med-unmapped{color:#82550c}
 @media print{.edge-med-review,.edge-med-suggestions,.edge-med-search-status{display:none!important}}
