@@ -1,0 +1,33 @@
+name: Preventive care regression
+on:
+  pull_request:
+    paths:
+      - 'dist/preventive-care.cjs'
+      - 'dist/workspace.html'
+      - 'dist/edge-app.js'
+      - 'lib/preventive-care.mjs'
+      - 'lib/api.mjs'
+      - 'server.mjs'
+      - 'tests/preventive-care*'
+      - '.github/workflows/preventive-care-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preventive-care:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      EDGE_STORE: memory
+      EDGE_AUTH: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/preventive-care.test.cjs tests/preventive-care-api.test.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/preventive-care-browser.cjs
