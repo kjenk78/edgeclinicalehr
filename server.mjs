@@ -1,3 +1,4 @@
+import { telnyxWorkspace } from "./lib/telnyx-workspace.mjs";
 import { aestheticConsentWorkspace } from "./lib/aesthetic-consent-workspace.mjs";
 import { procedureWorkspace } from "./lib/procedure-workspace.mjs";
 import { labcorpSetupApi } from "./lib/labcorp-setup.mjs";
@@ -19,7 +20,7 @@ import { payApi, publicPayApi, receiveStripe, visitPayment, assertVisitPaid, pay
 import { readFileSync, existsSync } from "node:fs";
 import { publicLimit, telehealthLink, checkVisitLink, insuranceCardViaVisit, vitalsViaVisit, session, loadDb, saveRecords, setDefaultClinic, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
-import { signalwireInbound, signalwireDelivery } from "./lib/sms.mjs";
+import { telnyxCallback, signalwireInbound, signalwireDelivery } from "./lib/sms.mjs";
 import { reviewRequest } from "./lib/trust-request.mjs";
 import { mailConfigured as trustMailConfigured } from "./lib/mailer.mjs";
 import { contact } from "./lib/contact.mjs";
@@ -75,7 +76,7 @@ const scanScript = Buffer.concat([Buffer.from("window.EDGE_SCAN_INSTALLER_READY=
 
 // The real workspace is the same app as the demo, but its main script only runs
 // after edge-app.js has loaded the signed-in person's records from the server.
-const workspaceSource = file("workspace.html").toString("utf8");
+const workspaceSource = telnyxWorkspace(file("workspace.html").toString("utf8"));
 const mainStart = workspaceSource.lastIndexOf("<script>");
 if (mainStart < 0) throw new Error("workspace.html has no inline script");
 // Extend the existing billing page without changing its ledger or claim worksheet handlers.
@@ -435,6 +436,21 @@ const server = http.createServer(async (request, response) => {
   const screen = SIGN_IN_LINKS[path.replace(/\/+$/, "").toLowerCase()];
   if (screen) return send(302, Buffer.from("Opening sign in\n"), undefined, { "Location": screen });
 
+  if(path==="/api/sms/telnyx/webhook") {
+    if(request.method!=="POST")return send(405,Buffer.from("Method not allowed"));
+    if(request.url!==path || !/^application\/json(?:;|$)/i.test(request.headers["content-type"]||""))return send(400,Buffer.from("Invalid callback"));
+    try {
+      const chunks=[];
+      let size=0;
+      for await(const chunk of request) {
+        size+=chunk.length;
+        if(size>65536)return send(413,Buffer.from("Request too large"));
+        chunks.push(chunk);
+      }
+      await telnyxCallback(request.headers,Buffer.concat(chunks));
+      return send(200,Buffer.from("OK"));
+    } catch(e) {return send(e.status===403?403:503,Buffer.from("Callback not accepted"));}
+  }
   // No EHR sign-in for provider callbacks: authenticate the exact signed form instead.
   if (["/api/sms/signalwire/inbound","/api/sms/signalwire/delivery","/api/fax/signalwire/status"].includes(path)) {
     if (request.method !== "POST") return send(405,Buffer.from("Method not allowed"));
