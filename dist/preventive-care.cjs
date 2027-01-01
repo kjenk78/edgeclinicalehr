@@ -62,7 +62,7 @@ function conditionMatch(r,p,bmi){const dx=(p.dx||[]).map(x=>String(x?.[0]||"").t
  if(r.condition==="valproate"&&!/\b(valproate|valproic|divalproex|depakote)\b/.test(meds))return null;
  if(r.condition==="antipsychotic"&&!/\b(aripiprazole|olanzapine|quetiapine|risperidone|clozapine|haloperidol|ziprasidone|paliperidone|lurasidone|brexpiprazole|cariprazine|asenapine|chlorpromazine|iloperidone|lumateperone)\b/.test(meds))return null;
  return true;}
-function rows(cfg,p,asof,{bmi=null,orders=[],vaccines=[],signedActions=[]}={}){cfg=settings(cfg);if(!cfg.enabled||!p||!date(asof))return [];const a=age(p.dob,asof),history=p.preventiveCareHistory||{},list=[];
+function rows(cfg,p,asof,{bmi=null,orders=[],vaccines=[],signedActions=[]}={}){cfg=settings(cfg);if(!cfg.enabled||!p||!date(asof))return [];const a=age(p.dob,asof),history=p.preventiveCareHistory||{},list=[],reports=new Map(reportedHistory(p,asof).map(r=>[r.id,r]));
  for(const r of RULES){if(!cfg.categories[r.cat])continue;const entry=normalizeEntry(r.id,history[r.id],asof),match=conditionMatch(r,p,bmi),ageMatch=a!==null&&a>=r.min&&a<=r.max;
   // Outside ordinary age criteria, retain clinician-confirmed exceptions only.
   if(r.id==="flu"&&date(p.dob)&&addMonths(p.dob,6)>asof)continue;if(!ageMatch&&a!==null&&!entry)continue;if(match===false&&!entry)continue;if(r.condition&&match===null&&!entry)continue;
@@ -81,9 +81,81 @@ function rows(cfg,p,asof,{bmi=null,orders=[],vaccines=[],signedActions=[]}={}){c
   }else if(completed){reason="Prior result / administration documented; confirm eligibility and interval"}
   if(lastAction&&["Deferred","Patient declined","Contraindication / precaution","Not indicated"].includes(lastAction.action)&&(!entry||lastAction.reviewedOn>entry.reviewedOn||lastAction.reviewedOn===entry.reviewedOn&&String(lastAction.recordedAt||"")>=String(history[r.id]?.reviewedAt||""))){status=lastAction.action==="Contraindication / precaution"?"Precaution":lastAction.action;reason=lastAction.details}
   if(entry?.eligibility==="Eligible"&&!ageMatch&&status==="Verify history")reason="Outside routine age criteria; clinician-specific review required. "+r.guidance;
-  list.push({...r,status,reason,completed,next,history:entry,lastAction});
+  list.push({...r,status,reason,completed,next,history:entry,reviewedAt:history[r.id]?.reviewedAt||"",lastAction,reported:reports.get(r.id)||null});
  }
  return list;}
 function noteText(v,asof){const actions=actionMap(v||{},asof);if(!actions)return "";const arr=Object.values(actions);return arr.length?"Preventive care & health maintenance:\n"+arr.map(x=>"- "+x.name+": "+x.action+(x.completedOn?" ("+x.completedOn+")":"")+". "+x.details).join("\n"):""}
-return {VERSION,A,V,CATEGORIES,RULES,BY,ELIG,HIST,ACTIONS,settings,validSettings,normalizeEntry,entryMap,normalizeAction,actionMap,age,addMonths,date,rows,noteText};
+// Structured intake answers are provisional facts, not completed services.
+// Old grouped questions are retained as one ambiguous report, never copied to
+// two unrelated services. A newer explicit individual answer is authoritative
+// only as patient report; verified clinician history remains separate.
+const SCREEN_REPORTS={
+ "Mammogram":["breast",0],"Pap / HPV test":["cervical",1],"Colonoscopy / stool test":["crc",2],"Lung cancer screening":["lung",3],"Prostate screening":["reported_prostate",4],"Bone density test":["bone",5],"HbA1c / blood sugar test":["a1c",6],"Lipid / cholesterol panel":["lipids",7],"HIV screening":["hiv",8],"Hepatitis C screening":["hcv",9],"Hepatitis B screening":["hbv",10],"Dental examination":["reported_dental",13],"Eye examination":["reported_vision",14],"Cholesterol / diabetes testing":["legacy_metabolic",null],"HIV / hepatitis testing":["legacy_infections",null]};
+const VAX_REPORTS={Influenza:["flu",0],"COVID-19":["reported_covid",1],"Tetanus/Tdap":["tdap",2],Pneumococcal:["pcv",3],Shingles:["rzv",4],"Hepatitis A":["reported_hepa",5],"Hepatitis B":["hbv_vax",6],HPV:["hpv",7],RSV:["rsv",8],MMR:["reported_mmr",9],Varicella:["reported_var",10],Unsure:["reported_vax_unsure",null]};
+const HH_VAX={"Influenza (flu)":"Influenza","COVID-19":"COVID-19","Tetanus (Td / Tdap)":"Tetanus/Tdap","Hepatitis B":"Hepatitis B","Pneumococcal (pneumonia)":"Pneumococcal","Shingles (zoster)":"Shingles","HPV":"HPV"};
+const displayStatus=s=>({Completed:"Reports completed",Never:"Reports never completed",Unsure:"Not sure","N/A":"Reports not applicable"}[s]||"Reports history");
+function reportedHistory(p,asof){
+ const out=new Map(),intakes=(Array.isArray(p?.intakes)?p.intakes:[]).filter(i=>i&&typeof i.at==="string"&&Number.isFinite(Date.parse(i.at))&&i.at.slice(0,10)<=asof).sort((a,b)=>a.at.localeCompare(b.at));
+ const add=(i,source,label,map,cat,status,when,details)=>{if(!map||(!status&&!when&&!details))return;const [id,row]=map;
+   const text=[status,when,details].map(x=>str(x,200)).filter(Boolean).join(" · ");if(!text)return;
+   const prior=out.get(id),previous=prior&&prior.text!==text?{text:prior.text.slice(0,350),source:prior.source,reportedAt:prior.reportedAt}:null;
+   out.set(id,{id,row,name:label,cat:BY[id]?.cat||cat,status:str(status,80),dateText:str(when,80),details:str(details,200),source,reportedAt:i.at,intakeId:str(i.id,120),text,...(previous?{previous}:{})});
+ };
+ for(const i of intakes){
+  if(i.pc){
+   for(const [label,v] of Object.entries(i.pc.preventive||{}))if(v&&own(SCREEN_REPORTS,label)&&(v.status||v.date||v.last))add(i,"Primary care intake",label,SCREEN_REPORTS[label],label.startsWith("legacy")||["Cholesterol / diabetes testing","HIV / hepatitis testing"].includes(label)?"lab":"adult",displayStatus(v.status),v.date,v.last);
+   for(const label of (Array.isArray(i.pc.vaccines)?i.pc.vaccines:[])){const v=i.pc.vaccineEntries?.[label]||{};if(own(VAX_REPORTS,label))add(i,"Primary care intake",label,VAX_REPORTS[label],"vaccine",label==="Unsure"?"Not sure":"Reports received",v.date,v.details)}
+   if(i.pc.vaccineDetails)add(i,"Primary care intake","Vaccine dates / reactions (unassigned)",["reported_vax_notes",null],"vaccine","Patient-reported details","",i.pc.vaccineDetails);
+  }
+  if(i.hh){
+   for(const label of (Array.isArray(i.hh.vaccines)?i.hh.vaccines:[])){let normalized=HH_VAX[label];if(!normalized)continue;let dt=normalized==="Influenza"?i.hh.vaccineYears?.flu:normalized==="COVID-19"?i.hh.vaccineYears?.covid:"";add(i,"Weight management intake",normalized,VAX_REPORTS[normalized],"vaccine","Reports received",dt,"")}
+   if(i.hh.vaccineNotes)add(i,"Weight management intake","Vaccine dates / reactions (unassigned)",["reported_vax_notes",null],"vaccine","Patient-reported details","",i.hh.vaccineNotes);
+  }
+ }
+ return [...out.values()];
+}
+function reportedText(r){return ("Patient reported — awaiting verification: "+r.text+" ("+r.source+", "+r.reportedAt.slice(0,10)+")"+(r.previous?"; earlier report: "+r.previous.text+" ("+r.previous.reportedAt.slice(0,10)+")":"")).slice(0,500)}
+function reportedGrids(reports){
+ const prevT={},immT={},other=[],vaxOther=[];
+ for(const r of Array.isArray(reports)?reports:[]){
+  if(r.row!==null&&Number.isInteger(r.row)){let grid=r.cat==="vaccine"?immT:prevT;grid[r.row+"_2"]=reportedText(r)}
+  else (r.cat==="vaccine"?vaxOther:other).push(r.name+": "+reportedText(r));
+ }
+ return {prevT,immT,prevHistory:other.join("\n"),immD:vaxOther.join("\n")};
+}
+function ageRiskApplicable(r,p,asof,ctx){
+ const a=age(p.dob,asof),h=r.history,reported=r.reported,dx=(p.dx||[]).map(x=>String(x?.[0]||"").toUpperCase());
+ // Clinical exceptions require a positive clinician eligibility decision; an
+ // unverified report of completion alone does not establish a current indication.
+ if(h?.eligibility==="Not indicated"||a===null||a<r.min||a>r.max)return false;
+ if(reported?.status==="Reports not applicable"&&h?.eligibility!=="Eligible")return false;
+ const pc=(Array.isArray(p.intakes)?p.intakes:[]).filter(i=>i?.pc&&typeof i.at==="string"&&i.at.slice(0,10)<=asof).sort((x,y)=>x.at.localeCompare(y.at)).at(-1)?.pc||{},medical=new Set(pc.medical||[]),family=new Set(pc.family||[]),tob=new Set(pc.tobacco||[]),preg=new Set(pc.pregnancy||[]);
+ const female=p.sexAtBirth==="Female",male=p.sexAtBirth==="Male",former=tob.has("Former smoker")&&!tob.has("Never smoked")&&!tob.has("Current smoker"),current=tob.has("Current smoker")&&!tob.has("Never smoked")&&!tob.has("Former smoker"),ever=former||current;
+ const num=x=>typeof x==="string"&&/^\d+(?:\.\d+)?$/.test(x.trim())?Number(x):null,pack=num(pc.packsDay),years=num(pc.yearsSmoked),packYears=pack!==null&&years!==null?pack*years:null;
+ const quitYear=/^\d{4}$/.test(pc.quitDate||"")?Number(pc.quitDate):date(pc.quitDate)?Number(pc.quitDate.slice(0,4)):null;
+ // Conservative boundary: year-only at the 15-year threshold is uncertain.
+ const recentQuit=former&&quitYear!==null&&quitYear<=+asof.slice(0,4)&&(date(pc.quitDate)?addMonths(pc.quitDate,180)>=asof:+asof.slice(0,4)-quitYear<15);
+ if(r.id==="a1c"&&(conditionMatch(r,p,ctx.bmi)===false||medical.has("Type 1 diabetes")||medical.has("Type 2 diabetes")||preg.has("Pregnant")||preg.has("Possibly pregnant")||pc.symptoms?.other?.includes("Excessive thirst")))return false;
+ if(r.id==="crc"&&pc.symptoms?.gi?.includes("Blood in stool"))return false;
+ if(h?.eligibility==="Eligible"||h?.eligibility==="Contraindication / precaution")return true;
+ if(r.id==="a1c")return conditionMatch(r,p,ctx.bmi)===true||medical.has("Obesity");
+ if(["breast","cervical","bone"].includes(r.id))return female;
+ if(r.id==="lung")return packYears!==null&&packYears>=20&&(current||recentQuit);
+ if(r.id==="aaa")return male&&ever;
+ if(r.id==="sti")return pc.sti==="History of sexually transmitted infection";
+ if(r.id==="lipids")return a>=40||ever||dx.some(x=>/^I1[0-5]|^E66|^E7[8-9]|^E0[89]|^E1[013]|^N18/.test(x))||["High blood pressure","High cholesterol","Obesity","Type 1 diabetes","Type 2 diabetes","Heart disease"].some(x=>medical.has(x))||family.has("Early heart disease");
+ if(r.id==="bp")return !medical.has("High blood pressure");
+ if(r.id==="depression")return !medical.has("Depression")&&!dx.some(x=>/^F3[23]/.test(x));
+ if(r.id==="anxiety")return !medical.has("Anxiety")&&!dx.some(x=>/^F4[01]/.test(x));
+ if(r.id==="rsv")return a>=75||["COPD","Heart failure","Kidney disease"].some(x=>medical.has(x))||dx.some(x=>/^J44|^I50|^N18[456]/.test(x));
+ if(r.id==="hpv")return a<=26;
+ if(r.id==="other_vax")return false;
+ if(r.condition)return conditionMatch(r,p,ctx.bmi)===true;
+ return true;
+}
+function encounterRows(cfg,p,asof,ctx={}){
+ return rows(cfg,p,asof,ctx).filter(r=>ageRiskApplicable(r,p,asof,ctx));
+}
+
+return {VERSION,A,V,CATEGORIES,RULES,BY,ELIG,HIST,ACTIONS,settings,validSettings,normalizeEntry,entryMap,normalizeAction,actionMap,age,addMonths,date,rows,encounterRows,ageRiskApplicable,reportedHistory,reportedText,reportedGrids,noteText};
 });

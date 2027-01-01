@@ -30,8 +30,10 @@
       ["neuro", "Neurologic", ["Headache", "Dizziness", "Fainting", "Weakness", "Numbness", "Memory concerns"]],
       ["other", "Other", ["Excessive thirst", "Heat/cold intolerance", "Easy bruising", "Depression", "Anxiety", "Sleep problems", "Thoughts of self-harm"]]
     ],
-    preventive: ["Mammogram", "Pap / HPV test", "Colonoscopy / stool test", "Lung cancer screening", "Prostate screening", "Bone density test", "Cholesterol / diabetes testing", "HIV / hepatitis testing", "Dental examination", "Eye examination"],
-    preventiveCols: ["", "Never", "Unsure", "N/A"],
+    preventive: ["Mammogram", "Pap / HPV test", "Colonoscopy / stool test", "Lung cancer screening", "Prostate screening", "Bone density test", "Dental examination", "Eye examination"],
+    preventiveLabs: ["Lipid / cholesterol panel", "HbA1c / blood sugar test", "HIV screening", "Hepatitis B screening", "Hepatitis C screening"],
+    preventiveLegacy: ["Cholesterol / diabetes testing", "HIV / hepatitis testing"],
+    preventiveCols: ["", "Completed", "Never", "Unsure", "N/A"],
     vaccines: ["Influenza", "COVID-19", "Tetanus/Tdap", "Pneumococcal", "Shingles", "Hepatitis A", "Hepatitis B", "HPV", "RSV", "MMR", "Varicella", "Unsure"]
   };
   var MED_ROWS = 8, SURG_ROWS = 4, ALLERGY_ROWS = 4, MAXLEN = 2000;
@@ -55,11 +57,21 @@
 
   function render(prev) {
     var a = (prev && prev.pc) || {}, sx = a.symptoms || {}, pv = a.preventive || {}, i, r;
-    var meds = "", surg = "", alg = "", prevRows = "";
+    var meds = "", surg = "", alg = "", prevRows = "", labRows = "";
     for (i = 0; i < MED_ROWS; i++) { r = (a.meds || [])[i] || {}; meds += '<tr>' + cell("med_name_" + i, r.name, "Medication " + (i + 1)) + cell("med_dose_" + i, r.dose, "Dose " + (i + 1), 80) + cell("med_freq_" + i, r.frequency, "How often " + (i + 1), 80) + cell("med_reason_" + i, r.reason, "Reason " + (i + 1)) + '</tr>'; }
     for (i = 0; i < SURG_ROWS; i++) { r = (a.surgeries || [])[i] || {}; surg += '<tr>' + cell("surg_what_" + i, r.what, "Surgery or hospital stay " + (i + 1), 160) + cell("surg_date_" + i, r.date, "Approximate date " + (i + 1), 40) + cell("surg_reason_" + i, r.reason, "Reason " + (i + 1), 160) + '</tr>'; }
     for (i = 0; i < ALLERGY_ROWS; i++) { r = (a.allergyRows || [])[i] || {}; alg += '<tr>' + cell("alg_sub_" + i, r.substance, "Allergy " + (i + 1)) + cell("alg_rx_" + i, r.reaction, "Reaction " + (i + 1), 160) + '</tr>'; }
-    S.preventive.forEach(function (p) { var v = pv[p] || {}; prevRows += '<tr><td>' + esc(p) + '</td>' + cell("prev__" + slug(p), v.last, p + " last date or result", 80) + '<td><select name="pc_prevx__' + slug(p) + '" aria-label="' + esc(p) + ' never, unsure or not applicable">' + S.preventiveCols.map(function (o) { return '<option' + (v.status === o ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("") + '</select></td></tr>'; });
+    function statusRow(p) {
+      var v=pv[p]||{},key=slug(p),status=v.status||"";
+      return '<tr><td>'+esc(p)+'</td><td><select name="pc_prevx__'+key+'" aria-label="'+esc(p)+' history">'+S.preventiveCols.map(function(o){return '<option value="'+esc(o)+'"'+(status===o?" selected":"")+'>'+esc(o==="Unsure"?"Not sure":o==="N/A"?"Not applicable":o||"Choose")+'</option>';}).join("")+'</select></td>'+cell("prevdate__"+key,v.date||"",p+" approximate date",40)+cell("prev__"+key,v.last||"",p+" result or type",80)+'</tr>';
+    }
+    prevRows=S.preventive.map(statusRow).join("");labRows=S.preventiveLabs.map(statusRow).join("");
+    var legacy=S.preventiveLegacy.map(function(k){var v=pv[k];return v&&(v.last||v.status)?'<p class="hh-note">'+esc(k)+': '+esc([v.status,v.last].filter(Boolean).join(" · "))+' (previous combined response; clarify individual tests below if known).</p>':"";}).join("");
+    var vx=a.vaccineEntries||{}, vaccineRows=S.vaccines.map(function(v){
+      var k=slug(v),checked=(a.vaccines||[]).indexOf(v)>=0,r=vx[v]||{};
+      return '<div class="pc-vaccine-item"><label class="hh-opt"><input type="checkbox" name="pc_vaccines__'+k+'"'+(checked?" checked":"")+'> <span>'+esc(v)+'</span></label>'+(v==="Unsure"?"":'<div class="pc-vaccine-details">'+row2(text("vxdate__"+k,"Last dose (month / year)",r.date),text("vxdetail__"+k,"Doses / product (if known)",r.details))+'</div>')+'</div>';
+    }).join("");
+
     return '<div class="hh-form pc-form">' +
       '<p class="hh-note">Please complete before your first visit. Mark all that apply. If unsure, write \u201cunknown.\u201d You may discuss sensitive questions privately.</p>' +
       sec(1, "Patient information", '<p class="hh-note" style="margin:0 0 8px">Your legal name, date of birth, address, phone, email and insurance come from your patient record. Tell the front desk if anything has changed.</p>' +
@@ -79,12 +91,12 @@
         row2(text("lmp", "Last menstrual period", a.lmp), text("contraception", "Contraception", a.contraception)) + row2(text("pregnancies", "Prior pregnancies / births", a.pregnancies), text("menstrual", "Menstrual concerns", a.menstrual)) +
         q("Sexually transmitted infections", radios("sti", S.sti, a.sti)) + text("reproOther", "Other sexual or reproductive health concerns", a.reproOther)) +
       sec(9, "Current symptoms", S.symptoms.map(function (g) { return '<h4 class="pi-h4">' + esc(g[1]) + '</h4>' + checks("sx_" + g[0], g[2], sx[g[0]]); }).join("") + checks("noSymptoms", ["No current symptoms"], a.noSymptoms ? ["No current symptoms"] : []) + area("symptomDetails", "Additional symptoms / details", a.symptomDetails) + '<div class="pi-crisis" role="note"><strong>Important:</strong> ' + esc(CRISIS) + '</div>', "Check symptoms you are currently experiencing.") +
-      sec(10, "Preventive care and immunizations", '<p class="hh-note">Enter the approximate date of your last screening if known. Your provider will determine which screenings are appropriate for you.</p>' + table(["Screening", "Last date / result", "Never / unsure / N/A"], prevRows) + q("Vaccines received (check if known)", checks("vaccines", S.vaccines, a.vaccines)) + text("vaccineDetails", "Dates / vaccine reactions", a.vaccineDetails)) +
+      sec(10, "Preventive care and immunizations", '<p class="hh-note">Tell us which screenings and vaccinations you have received. Approximate month or year is fine. Answer only what you know. Your care team will verify the information and determine what is appropriate for you.</p><h4 class="pi-h4">Previous screenings</h4>' + table(["Screening", "History", "Approximate date", "Result / type (if known)"], prevRows) + '<h4 class="pi-h4">Previous laboratory screening</h4>' + legacy + table(["Test", "History", "Approximate date", "Result (if known)"], labRows) + q("Vaccines received (check if known)", '<div class="pc-vaccine-grid">'+vaccineRows+'</div>') + text("vaccineDetails", "Prior vaccine reactions or additional vaccination details", a.vaccineDetails)) +
       sec(11, "Additional information", text("specialists", "Specialists currently involved in your care", a.specialists) + text("equipment", "Medical equipment / assistance needs", a.equipment) + area("otherInfo", "Anything else you want your provider to know", a.otherInfo)) +
       sec(12, "Patient acknowledgment", '<p class="hh-note">I certify that the information provided is accurate to the best of my knowledge. I understand that it will be used to assist my healthcare provider in evaluating my health and planning care. This questionnaire is not a diagnosis or a substitute for a clinical evaluation, and does not replace separate treatment consent.</p>' + row2(text("signerName", "Printed name of patient or legal guardian *", a.signerName), text("signerRelationship", "Relationship to patient (if not the patient)", a.signerRelationship))) +
       '</div>';
   }
-  var CSS = '.pi-crisis{border:1px solid #f3b8b2;background:#fdf1ef;color:#7a1f14;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin:10px 0 0}.pi-h4{margin:12px 0 6px;font-size:14px}.pi-gridwrap{overflow-x:auto}.pc-form select{width:100%;min-height:34px}.hh-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(max-width:560px){.hh-row3{grid-template-columns:1fr}}';
+  var CSS = '.pi-crisis{border:1px solid #f3b8b2;background:#fdf1ef;color:#7a1f14;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin:10px 0 0}.pi-h4{margin:12px 0 6px;font-size:14px}.pi-gridwrap{overflow-x:auto}.pc-form select{width:100%;min-height:34px}.pc-vaccine-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px 12px}.pc-vaccine-item:has(input[type=checkbox]:checked){grid-column:1/-1}.pc-vaccine-details{display:none;padding-left:20px}.pc-vaccine-item:has(input[type=checkbox]:checked) .pc-vaccine-details{display:block}.hh-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(max-width:560px){.hh-row3{grid-template-columns:1fr}}';
   function injectCss(doc) {
     doc = doc || (typeof document !== "undefined" ? document : null); if (!doc) return;
     if (root.HH && root.HH.injectCss) root.HH.injectCss(doc);
@@ -110,14 +122,15 @@
       relationship: pickRadio(d, "relationship", S.relationship), employment: pickRadio(d, "employment", S.employment), occupation: T("occupation", 300), sdoh: pickChecks(d, "sdoh", S.sdoh),
       sexual: pickRadio(d, "sexual", S.sexual), pregnancy: pickChecks(d, "pregnancy", S.pregnancy), lmp: T("lmp", 40), contraception: T("contraception", 120), pregnancies: T("pregnancies", 80), menstrual: T("menstrual", 200), sti: pickRadio(d, "sti", S.sti), reproOther: T("reproOther", 500),
       symptoms: sx, noSymptoms: !!d["pc_noSymptoms__no_current_symptoms"], symptomDetails: T("symptomDetails"),
-      preventive: {}, vaccines: pickChecks(d, "vaccines", S.vaccines), vaccineDetails: T("vaccineDetails", 500),
+      preventive: {}, vaccines: pickChecks(d, "vaccines", S.vaccines), vaccineEntries:{}, vaccineDetails: T("vaccineDetails", 500),
       specialists: T("specialists", 500), equipment: T("equipment", 300), otherInfo: T("otherInfo"), signerName: T("signerName", 160), signerRelationship: T("signerRelationship", 120)
     };
     var i;
     for (i = 0; i < MED_ROWS; i++) { var n = T("med_name_" + i, 120), ds = T("med_dose_" + i, 80), f = T("med_freq_" + i, 80), rs = T("med_reason_" + i, 120); if (!n && (ds || f || rs)) return { error: "Enter the medication name for each medication row you filled in." }; if (n) a.meds.push({ name: n, dose: ds, frequency: f, reason: rs }); }
     for (i = 0; i < SURG_ROWS; i++) { var w = T("surg_what_" + i, 160), dt = T("surg_date_" + i, 40), rr = T("surg_reason_" + i, 160); if (!w && (dt || rr)) return { error: "Describe the surgery or hospital stay for each row you filled in." }; if (w) a.surgeries.push({ what: w, date: dt, reason: rr }); }
     for (i = 0; i < ALLERGY_ROWS; i++) { var s = T("alg_sub_" + i, 120), x = T("alg_rx_" + i, 160); if (!s && x) return { error: "Enter the allergy for each allergy row you filled in." }; if (s) a.allergyRows.push({ substance: s, reaction: x }); }
-    S.preventive.forEach(function (p) { var last = T("prev__" + slug(p), 80), st = str(d["pc_prevx__" + slug(p)], 10); if (S.preventiveCols.indexOf(st) < 0) st = ""; if (last || st) a.preventive[p] = { last: last, status: st }; });
+    S.preventive.concat(S.preventiveLabs,S.preventiveLegacy).forEach(function(p){var k=slug(p),last=T("prev__"+k,80),dt=T("prevdate__"+k,40),st=str(d["pc_prevx__"+k],15);if(S.preventiveCols.indexOf(st)<0)st="";if(last||dt||st)a.preventive[p]={last:last,status:st,...(dt?{date:dt}:{})};});
+    a.vaccines.filter(function(v){return v!=="Unsure";}).forEach(function(v){var k=slug(v),dt=T("vxdate__"+k,40),details=T("vxdetail__"+k,100);if(dt||details)a.vaccineEntries[v]={date:dt,details:details};});
     if (!a.concerns && !a.reasons.length) return { error: "Tell us the reason for your visit (section 2)." };
     var noMeds = a.medFlags.indexOf("No current medications") >= 0;
     if (!noMeds && !a.meds.length) return { error: "List your medications, or check \u201cNo current medications\u201d (section 5)." };
@@ -143,7 +156,7 @@
   function join(parts) { return parts.filter(function (x) { return x && String(x).trim(); }).join("\n"); }
   function summary(a) {
     var sx = S.symptoms.map(function (g) { var v = (a.symptoms || {})[g[0]] || []; return v.length ? g[1] + ": " + list(v) : ""; });
-    var prev = Object.keys(a.preventive || {}).map(function (p) { var v = a.preventive[p]; return p + ": " + [v.last, v.status].filter(Boolean).join(" \u00b7 "); });
+    var prev = Object.keys(a.preventive || {}).map(function (p) { var v = a.preventive[p]; return p + ": " + [v.status,v.date,v.last].filter(Boolean).join(" \u00b7 "); });
     var allergies = (a.allergyFlags || []).indexOf("No known allergies") >= 0 ? "NKA (no known allergies)" : (a.allergyRows || []).map(function (r) { return r.substance + (r.reaction ? " (" + r.reaction + ")" : ""); }).join("; ");
     var smoke = [a.packsDay && a.packsDay + " packs/day", a.yearsSmoked && a.yearsSmoked + " years", a.quitDate && "quit " + a.quitDate].filter(Boolean).join(", ");
     return {
@@ -157,7 +170,7 @@
         a.drugs ? "Recreational drugs: " + a.drugs + (a.drugDetails ? " (" + a.drugDetails + ")" : "") : "", a.activity ? "Activity: " + a.activity + (a.exerciseDays ? ", " + a.exerciseDays + " days/week" : "") : "", a.sleepHours ? "Sleep: " + a.sleepHours + " hours/night" : "", a.diet ? "Diet: " + a.diet : "",
         a.relationship ? "Relationship: " + a.relationship : "", a.employment ? "Employment: " + a.employment : "", a.occupation ? "Occupation / living: " + a.occupation : "", a.sdoh.length ? "Social needs: " + list(a.sdoh) : "", a.language ? "Language / interpreter: " + a.language : ""]),
       weight: "",
-      vaccines: join([a.vaccines.length ? "Vaccines received (patient reported): " + list(a.vaccines) : "", a.vaccineDetails, prev.length ? "Preventive screenings (patient reported):\n" + prev.join("\n") : ""]),
+      vaccines: join([a.vaccines.length ? "Vaccines received (patient reported): " + a.vaccines.map(function(v){var r=(a.vaccineEntries||{})[v]||{};return [v,r.date,r.details].filter(Boolean).join(" · ");}).join("; ") : "", a.vaccineDetails, prev.length ? "Preventive screenings (patient reported):\n" + prev.join("\n") : ""]),
       other: join([a.medDetails ? "Medication details: " + a.medDetails : "", a.medFlags.filter(function (f) { return f !== "No current medications"; }).length ? "Medication issues: " + list(a.medFlags.filter(function (f) { return f !== "No current medications"; })) : "",
         a.pharmacy ? "Preferred pharmacy: " + a.pharmacy : "", a.prevPcp ? "Previous PCP: " + a.prevPcp : "", a.emergency ? "Emergency contact: " + a.emergency : "", a.prefName ? "Preferred name: " + a.prefName : "", a.pronouns ? "Pronouns: " + a.pronouns : "",
         a.equipment ? "Equipment / assistance needs: " + a.equipment : "", a.otherInfo, a.signerName ? "Completed by: " + a.signerName + (a.signerRelationship ? " (" + a.signerRelationship + ")" : "") : ""]),

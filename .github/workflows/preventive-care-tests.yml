@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'dist/preventive-care.cjs'
+      - 'dist/pc-intake.js'
+      - 'dist/psych-note.js'
       - 'dist/workspace.html'
       - 'dist/edge-app.js'
       - 'lib/preventive-care.mjs'
@@ -27,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/preventive-care.test.cjs tests/preventive-care-api.test.mjs
+      - run: node --test tests/preventive-care.test.cjs tests/preventive-care-api.test.mjs tests/preventive-care-intake.test.cjs
       - run: npm install --no-save --ignore-scripts playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/preventive-care-browser.cjs
