@@ -61,7 +61,7 @@ test("every draft rule and class maps to the catalog, cites DailyMed and fires i
 });
 test("behavioral health and weight-management rules match brands and salts without unrelated alerts",()=>{
   const ids=(...names)=>engine.screen(names.map(n=>med(n))).alerts.map(a=>a.id);
-  for(const [a,b,id] of [["Zoloft","Nardil","ddi-maoi-ssri"],["Effexor","linezolid","ddi-maoi-snri"],["Adderall","Parnate","ddi-maoi-amphetamine"],["Xanax","Percocet","ddi-benzodiazepine-opioid"],["Lithobid","hydrochlorothiazide","ddi-lithium-diuretic"],["lithium carbonate","lisinopril","ddi-lithium-raas"],["lithium carbonate 300 MG Oral Capsule","ibuprofen","ddi-lithium-nsaid"],["Lamictal","Depakote","ddi-lamotrigine-valproate"],["Contrave","Suboxone","ddi-naltrexone-opioid"],["Wegovy","glipizide","ddi-glp1-insulin-secretagogue"]])
+  for(const [a,b,id] of [["Zoloft","Nardil","ddi-maoi-ssri"],["Effexor","linezolid","ddi-maoi-snri"],["Adderall","Parnate","ddi-maoi-amphetamine"],["Xanax","Percocet","ddi-benzodiazepine-opioid"],["Lithobid","hydrochlorothiazide","ddi-lithium-diuretic"],["lithium carbonate","lisinopril","ddi-lithium-raas"],["lithium carbonate 300 MG Oral Capsule","ibuprofen","ddi-lithium-nsaid"],["Lamictal","Depakote","ddi-lamotrigine-valproate"],["Contrave","Suboxone","ddi-naltrexone-opioid"],["Wegovy","glipizide","ddi-glp1-insulin-secretagogue"],["Cymbalta","fluvoxamine","ddi-duloxetine-cyp1a2"],["duloxetine","amitriptyline","ddi-duloxetine-tca"],["Zoloft","Advil","ddi-serotonergic-bleeding"]])
     assert.ok(ids(a,b).includes(id),a+" + "+b+" => "+ids(a,b));
   assert.deepEqual(ids("sertraline","escitalopram"),["class-ssri-snri"]);
   assert.deepEqual(ids("Zoloft","sertraline"),["ingredient-overlap"]);
