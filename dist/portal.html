@@ -20,7 +20,7 @@ body{margin:0;background:#eef3f6}
 .signin-card{width:100%;max-width:460px;background:#fff;border:1px solid #d5e1e8;border-radius:16px;padding:30px 34px 28px}
 .signin-form h1{font-size:28px;line-height:1.2;margin:0 0 6px;color:#0e3a5b;letter-spacing:-.01em}.signin-sub{margin:0 0 20px;color:#5f7380;font-size:16px}
 .signin-form label{display:block;font-weight:650;font-size:15px;color:#324d5d;margin:0 0 6px}
-.signin-form input[type=email],.signin-form input[type=password]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 13px;min-height:48px;border:1px solid #b9cad4;border-radius:9px;margin:0 0 18px;color:#0e3a5b;background:#fff}
+.signin-form input[type=email],.signin-form input[type=password]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 13px;min-height:48px;border:1px solid #7b8b95;border-radius:9px;margin:0 0 18px;color:#0e3a5b;background:#fff}
 .signin-form input:focus-visible,.signin a:focus-visible,.signin button:focus-visible{outline:3px solid #5fb7e6;outline-offset:2px}
 .signin-form .button{width:100%;margin-top:4px}
 .signin-status{margin:14px 0 0;color:#8f3b1f;font-size:15px;text-align:center}.signin-status.info{color:#1c394e}
@@ -33,10 +33,11 @@ body{margin:0;background:#eef3f6}
 @media(max-width:820px){.signin-side .signin-safe{display:block;font-size:13px}.signin-side{gap:12px}}
 </style>
 <script src="/edge-auth.js"></script><script src="/login.js" defer></script>
+<script src="/clinic-colors.js"></script>
 </head>
 <body>
 <div class="signin">
-<aside class="signin-side">
+<aside class="signin-side" data-light>
 <a href="/" class="signin-brand" aria-label="EdgeClinical EHR home"><span class="brand-symbol"><svg viewBox="0 0 32 32" aria-hidden="true" class="ec-mark"><polyline points="5,18 10.5,18 13,13 16.5,24 20,8 22.5,18 27,18"/><circle cx="5" cy="18" r="2.7"/><circle cx="27" cy="18" r="2.7"/></svg></span><span class="ec-word"><span><b>Edge</b>Clinical <i>EHR</i></span><small>Health records · Practice management</small></span></a>
 <div><h2 id="signin-place">Your care, in one place.</h2><p id="signin-line">Appointments, forms, results and messages with your clinic.</p></div>
 <p class="signin-safe">For a medical emergency, call 911. Portal messages aren’t watched around the clock.</p>

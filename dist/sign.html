@@ -16,7 +16,7 @@ main{max-width:760px;margin:0 auto;padding:22px 16px 60px}
 h1{font-size:24px;margin:0 0 8px}h2{font-size:20px;margin:0 0 6px}
 p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}
 label{display:block;font-weight:650;font-size:14px;margin:12px 0 6px}
-input,select{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #ced8dd;border-radius:9px;background:#f7f9fa;color:var(--ink)}
+input,select{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #7b8b95;border-radius:9px;background:#f7f9fa;color:var(--ink)}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:16px 0}.check input{width:22px;height:22px;flex:none;margin-top:2px}
 button{font:inherit;font-weight:700;border-radius:10px;padding:13px 20px;border:1px solid var(--teal);background:var(--teal);color:#fff;cursor:pointer;min-height:48px}
 button.secondary{background:#fff;color:var(--teal)}button:disabled{opacity:.6;cursor:wait}
@@ -29,6 +29,7 @@ canvas{width:100%;height:170px;border:1.5px dashed #9cb8c8;border-radius:10px;ba
 .pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:#fff1d6;color:#8a4a00}.pill.done{background:#e2edf3;color:#05476f}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<script src="/clinic-colors.js"></script>
 </head>
 <body>
 <header>EdgeClinical EHR <small>· Secure form signing</small></header>
@@ -63,7 +64,7 @@ $("dobForm").addEventListener("submit", async e => {
   dob = $("dob").value;
   if (!dob) { err.textContent = "Enter your date of birth."; err.hidden = false; return; }
   $("dobBtn").disabled = true;
-  try { data = await post("/api/public-sign/open", { token, dob }); idx = 0; show(); }
+  try { data = await post("/api/public-sign/open", { token, dob }); window.ClinicColors?.use(data.clinic.colors); idx = 0; show(); }
   catch (x) { err.textContent = x.message; err.hidden = false; }
   finally { const b = $("dobBtn"); if (b) b.disabled = false; }
 });

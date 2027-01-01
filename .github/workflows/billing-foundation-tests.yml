@@ -63,6 +63,7 @@ jobs:
       - run: node tests/clearinghouse-keys-browser.cjs
       - run: node tests/clinic-invoices-browser.cjs
       - run: node tests/public-site-browser.cjs
+      - run: node tests/clinic-colors-browser.cjs
   clearinghouse-workspace-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
