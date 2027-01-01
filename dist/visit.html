@@ -15,7 +15,7 @@ h1{font-size:21px;margin:0 0 4px}
 p{line-height:1.5}
 .muted{color:var(--muted)}
 label.field{display:grid;gap:6px;font-weight:600;margin:16px 0 10px}
-input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;max-width:240px}
+input[type=date]{font:inherit;padding:10px;border:1px solid #7b8b95;border-radius:8px;max-width:240px}
 .btn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 14px;cursor:pointer}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
 .btn.small{padding:6px 10px;font-size:14px}
@@ -51,12 +51,13 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
 .vit-card h2{font-size:17px;margin:0 0 4px}.vit-card p{margin:4px 0}
 .vit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
 .vit-grid label{display:grid;gap:5px;font-weight:600;font-size:14px}
-.vit-grid input,.vit-grid select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff}
+.vit-grid input,.vit-grid select{font:inherit;padding:10px;border:1px solid #7b8b95;border-radius:8px;width:100%;background:#fff}
 .vit-bp{display:flex;align-items:center;gap:6px}.vit-bp input{min-width:0}
 .vit-grid .wide{grid-column:1/-1}
 .vit-done{border-color:#bfe0cc;background:#f1faf4}
 @media(max-width:480px){.vit-grid{grid-template-columns:1fr}}
 </style>
+<script src="/clinic-colors.js"></script>
 </head>
 <body>
 <main>
@@ -186,7 +187,7 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
   $("dobForm").addEventListener("submit",async e=>{
     e.preventDefault();$("err").textContent="";$("go").disabled=true;dob=$("dob").value;
     try{
-      const info=await post("open");
+      const info=await post("open");window.ClinicColors?.use(info.colors);
       $("title").textContent="Video visit with "+info.clinic;
       $("sub").textContent="Hi "+(info.firstName||"there")+".";
       $("visitLine").textContent="Your visit: "+info.when+".";

@@ -53,7 +53,7 @@ async function clinicInfo(){
     if(r.status===404){await new Promise(resolve=>setTimeout(resolve,1000));r=await fetchInfo();}
     const info=r.ok?await r.json():null;
     if(typeof info?.name!=="string"||!info.name.trim()||info.slug!==slug)throw Error("Unverified clinic link");
-    clinic=info.name;
+    clinic=info.name; window.ClinicColors?.use(info.colors);
     $("signin-place").textContent=clinic; $("signin-line").textContent=MODES[0]==="patient"?"Your appointments, forms, results and messages.":"Staff workspace";
     if(MODES[0]==="staff"){
       const label=$("staff-clinic-name");label.textContent=clinic;label.hidden=false;

@@ -13,7 +13,7 @@ main{max-width:560px;margin:0 auto;padding:18px 14px 40px}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 6px 24px #0e3a5614}
 h1{font-size:22px;margin:0 0 4px}p{line-height:1.5;margin:8px 0}.muted{color:var(--muted)}
 label.field{display:grid;gap:6px;font-weight:600;margin:16px 0 10px}
-input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;max-width:240px}
+input[type=date]{font:inherit;padding:10px;border:1px solid #7b8b95;border-radius:8px;max-width:240px}
 .btn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:11px 16px;cursor:pointer}
 .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}.btn.wide{width:100%;font-size:17px;padding:13px}
 .btn:disabled{opacity:.6;cursor:default}.error{color:#a3261b;min-height:1.4em}
@@ -24,6 +24,7 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
 .done{border:1px solid #bfe0cc;background:#f1faf4;border-radius:12px;padding:12px 14px;margin:12px 0}
 .wait{border:1px solid #ecd9a6;background:#fffaf0;border-radius:12px;padding:12px 14px;margin:12px 0}
 </style>
+<script src="/clinic-colors.js"></script>
 </head>
 <body>
 <main><div class="card">
@@ -59,7 +60,7 @@ input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-r
   function sum(){const t=picked().reduce((a,l)=>a+l.amount,0);$("total").textContent=usd(t);$("pay").textContent="Pay "+usd(t);$("pay").disabled=!t;return t}
   function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
   function show(b){
-    bill=b;$("dobForm").hidden=true;$("bill").hidden=false;$("title").textContent=b.clinic;$("sub").textContent="Hi "+(b.firstName||"there")+". "+(b.when?"This bill is for your visit on "+b.when+".":"This is your account balance.");$("who").textContent=[b.address,b.phone].filter(Boolean).join(" · ");$("number").textContent=b.number;
+    bill=b;window.ClinicColors?.use(b.colors);$("dobForm").hidden=true;$("bill").hidden=false;$("title").textContent=b.clinic;$("sub").textContent="Hi "+(b.firstName||"there")+". "+(b.when?"This bill is for your visit on "+b.when+".":"This is your account balance.");$("who").textContent=[b.address,b.phone].filter(Boolean).join(" · ");$("number").textContent=b.number;
     const n=$("notice");n.replaceChildren();if(b.lastPaid)n.append(el("p",(b.lastPaid.test?"✓ Test payment received: "+usd(b.lastPaid.amount)+". No money moved, so the bill below is unchanged.":"✓ Payment received: "+usd(b.lastPaid.amount)+" on "+new Date(b.lastPaid.at).toLocaleDateString()+". Thank you."),"done"));
     if(b.test)n.append(el("p","Test mode. Real cards are not charged here.","wait"));const waiting=returned&&!b.lastPaid||b.processing;if(waiting)n.append(el("p","Your payment is being confirmed. This page updates by itself.","wait"));
     if(b.lastPaid&&!b.total&&b.video)n.append(el("p","Go back to your video visit page and choose Check again to join."));

@@ -27,7 +27,7 @@ test('email and consented SMS work without any portal access and require DOB bef
  assert.ok(![...records.keys()].some(k=>k.includes(token)));
  await assert.rejects(context.openQuestionnaireLink({token,dob:'1981-01-01'},'ip'),e=>e.status===403);
  const open=await context.openQuestionnaireLink({token,dob:p.dob},'ip');
- assert.deepEqual(Array.from(open.questionnaires,x=>x.kind),['phq','gad','cssrs']);assert.equal(Object.keys(open).length,1);
+ assert.deepEqual(Array.from(open.questionnaires,x=>x.kind),['phq','gad','cssrs']);assert.deepEqual(Object.keys(open).sort(),["colors","questionnaires"]);assert.equal(open.colors,"");
  assert.ok(open.questionnaires.every(x=>x.html&&x.version&&!x.patient&&!x.appointment));
 });
 test('link scope, scoring, duplicates, expiration, appointment cancellation and assigned tool removal',async()=>{

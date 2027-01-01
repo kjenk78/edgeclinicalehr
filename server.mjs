@@ -114,7 +114,7 @@ const assets = new Map([
   ["/book", { ...asset("book.html", HTML), private: true }],
   ["/style.css", asset("style.css", "text/css; charset=utf-8")],
   ["/app.js", asset("app.js", JS)],
-  ["/login", asset("login.html", HTML)], ["/login/", asset("login.html", HTML)], ["/portal", asset("portal.html", HTML)], ["/portal/", asset("portal.html", HTML)], ["/login.js", asset("login.js", JS)],
+  ["/login", asset("login.html", HTML)], ["/login/", asset("login.html", HTML)], ["/portal", asset("portal.html", HTML)], ["/portal/", asset("portal.html", HTML)], ["/clinic-colors.js", asset("clinic-colors.js", JS)], ["/login.js", asset("login.js", JS)],
   ["/edge-auth.js", asset("edge-auth.js", JS)],
   ["/edge-rx-defaults.js", asset("edge-rx-defaults.js", JS)],
   ["/edge-rx-defaults.css", asset("edge-rx-defaults.css", "text/css; charset=utf-8")],
