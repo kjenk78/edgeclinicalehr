@@ -755,6 +755,7 @@
       var chooser = quick ? '<label class="psy-line"><span>Add test</span><select data-rm-lab-choose aria-label="Add laboratory or diagnostic test"><option value="">Choose test…</option>' + rows.map(function(r,i){return '<option value="'+i+'">'+esc(r)+'</option>';}).join("") + '</select></label>' : "";
       return '<div class="psy-grid-wrap"><span class="psy-lab">' + esc(label) + '</span>'+chooser+'<table class="psy-grid"><thead><tr>' + cols.map(function (c, j) { return '<th>' + esc(extraAction && c === "Action / dose / frequency" ? "Dose / frequency / details" : extraAction && c === "Action / indication" ? "Indication / details" : c) + '</th>' + (extraAction && j === 0 ? '<th>Action</th>' : ''); }).join("") + '</tr></thead><tbody>' + rows.map(function (r, i) {
         var populated=cols.some(function(c,j){return j>0&&Boolean(g[i+"_"+j]);});
+        if(opts.gridRows&&Array.isArray(opts.gridRows[k])&&!opts.gridRows[k].includes(i)&&!populated)return "";
         return '<tr'+(quick?' data-rm-lab-row="'+i+'"'+(populated?"":" hidden"):"")+'>' + cols.map(function (c, j) {
           var key = i + "_" + j, cell = g[key] != null ? g[key] : (j === 0 && r ? r : "");
           if (med && c === "Action") return medActionSelect(g, i, cols);
@@ -786,7 +787,7 @@
         if(rx&&it[1]==="action"){
           var legacy=itemText(it,v);return legacy?'<p class="psy-hint">Previously documented section-wide action (not assigned to individual medications): '+esc(legacy)+'</p>':"";
         }
-        return itemHtml(it,v);
+        return itemHtml(it,v,opts);
       }).join("");
       var review=rx?tpl.sections.filter(isMedicationReview).flatMap(function(s){return s.items;}).filter(function(it){return it[0]!=="n"&&(it[1]!=="meds"||Object.values(v.meds||{}).some(Boolean));}).map(function(it){return itemHtml(it,v);}).join(""):"";
       return '<details class="psy-sec" data-psy-sec="' + sec.id + '"' + (open && open[sec.id] ? " open" : "") + '><summary>' + esc(rx?"Medication management & reconciliation":sec.h) + '<span class="muted"> ' + (c ? c + " documented" : "") + '</span></summary><div class="psy-body">' + pre + items + (review?'<details class="med-review-details"><summary>Additional medication response, adherence and history</summary><div class="psy-body">'+review+'</div></details>':"") + '</div></details>';
@@ -1181,6 +1182,7 @@
     { id: "scr", part: "O", h: "Screening assessments", items: [["sc", "screens", "Screening assessments"], ["t", "scrD", "Interpretation and actions"]] },
     { id: "prev", part: "O", h: "Preventive care", items: [
       ["g", "prevT", "Preventive screening status", ["Screening", "Status", "Last date / result"], ["Breast cancer", "Cervical cancer", "Colorectal cancer", "Lung cancer", "Prostate cancer discussion", "Osteoporosis", "Diabetes", "Lipids", "HIV", "Hepatitis C", "Hepatitis B", "AAA", "Depression", "Dental", "Vision"], ["", "Current", "Due", "N/A", "Unknown"]],
+      ["a", "prevHistory", "Other patient-reported preventive history (clarify test/date)"],
       ["n", "Eligibility depends on age, risk, history and applicable guidelines."]] },
     { id: "imm", part: "O", h: "Immunization review", items: [
       ["g", "immT", "Immunizations", ["Vaccine", "Status", "Date / notes"], ["Influenza", "COVID-19", "Tdap/Td", "Pneumococcal", "Zoster", "Hepatitis A", "Hepatitis B", "HPV", "RSV", "MMR", "Varicella"], ["", "Current", "Due", "Declined", "N/A"]],
@@ -1389,14 +1391,16 @@
     var all = [], other = [];
     Object.keys(a.symptoms || {}).forEach(function (g) { (a.symptoms[g] || []).forEach(function (x) { all.push(x); var m = R[x]; if (m) add(v, m[0], [m[1]]); else other.push(x); }); });
     var rd2 = [all.length && "Patient reported on intake: " + all.join(", ").toLowerCase(), other.length && "clarify: " + other.join(", ").toLowerCase(), a.symptomDetails].filter(Boolean); if (rd2.length) v.rosD = rd2.join("; ");
-    // Preventive screenings and vaccines the patient reported.
-    var P = { "Mammogram": [0], "Pap / HPV test": [1], "Colonoscopy / stool test": [2], "Lung cancer screening": [3], "Prostate screening": [4], "Bone density test": [5], "Cholesterol / diabetes testing": [6, 7], "HIV / hepatitis testing": [8, 9], "Dental examination": [13], "Eye examination": [14] }, pg = {};
-    Object.keys(a.preventive || {}).forEach(function (k) { var x = a.preventive[k], t = [x.last, x.status && (x.status === "N/A" ? "N/A" : x.status.toLowerCase())].filter(Boolean).join(" \u00b7 "); (P[k] || []).forEach(function (r) { if (t) pg[r + "_2"] = "Patient: " + t; }); });
-    if (Object.keys(pg).length) v.prevT = pg;
-    var VX = { "Influenza": 0, "COVID-19": 1, "Tetanus/Tdap": 2, "Pneumococcal": 3, "Shingles": 4, "Hepatitis A": 5, "Hepatitis B": 6, "HPV": 7, "RSV": 8, "MMR": 9, "Varicella": 10 }, ig = {};
-    (a.vaccines || []).forEach(function (x) { if (VX[x] != null) ig[VX[x] + "_2"] = "Received per patient"; });
-    if (Object.keys(ig).length) v.immT = ig;
-    if (a.vaccineDetails) v.immD = a.vaccineDetails;
+    // With health maintenance enabled, the shared reconciliation imports the
+    // single canonical source of patient reports. No second automatic grid fill.
+    if(!chart.preventiveMaintenance){
+      var P={"Mammogram":0,"Pap / HPV test":1,"Colonoscopy / stool test":2,"Lung cancer screening":3,"Prostate screening":4,"Bone density test":5,"HbA1c / blood sugar test":6,"Lipid / cholesterol panel":7,"HIV screening":8,"Hepatitis C screening":9,"Hepatitis B screening":10,"Dental examination":13,"Eye examination":14},pg={},ambiguous=[];
+      Object.keys(a.preventive||{}).forEach(function(k){var x=a.preventive[k],t=[x.status,x.date,x.last].filter(Boolean).join(" · ");if(!t)return;if(Object.hasOwn(P,k))pg[P[k]+"_2"]="Patient reported — awaiting verification: "+t;else if(["Cholesterol / diabetes testing","HIV / hepatitis testing"].includes(k))ambiguous.push(k+": "+t+" (patient reported; clarify individual tests)");});
+      if(Object.keys(pg).length)v.prevT=pg;if(ambiguous.length)v.prevHistory=ambiguous.join("\n");
+      var VX={"Influenza":0,"COVID-19":1,"Tetanus/Tdap":2,"Pneumococcal":3,"Shingles":4,"Hepatitis A":5,"Hepatitis B":6,"HPV":7,"RSV":8,"MMR":9,"Varicella":10},ig={};
+      (a.vaccines||[]).forEach(function(x){if(Object.hasOwn(VX,x)){var r=a.vaccineEntries?.[x]||{};ig[VX[x]+"_2"]="Patient reported — awaiting verification: "+["Received",r.date,r.details].filter(Boolean).join(" · ");}});
+      if(Object.keys(ig).length)v.immT=ig;if(a.vaccineDetails)v.immD="Patient reported: "+a.vaccineDetails;
+    }
     if (a.goals) v.lifeD = "Patient goals: " + a.goals;
     filled.push("primary care intake");
   }

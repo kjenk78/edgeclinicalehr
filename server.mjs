@@ -136,6 +136,7 @@ const assets = new Map([
   ["/edge-brief-notes.js", {...asset("edge-brief-notes.js",JS),private:true}],
   ["/aesthetic-record.js", {...asset("aesthetic-record.cjs",JS),private:true}],
   ["/aesthetics-intake.js", {...asset("aesthetics-intake.cjs",JS),private:true}],
+  ["/preventive-care.js", {...asset("preventive-care.cjs",JS),private:true}],
   ["/edge-aesthetics.js", {...asset("edge-aesthetics.js",JS),private:true}],
   ["/iv-record.js", {...asset("iv-record.cjs",JS),private:true}],
   ["/edge-iv.js", {...asset("edge-iv.js",JS),private:true}],
