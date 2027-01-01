@@ -28,7 +28,7 @@ const api=async(path,body,token=auth)=>{
   await name.fill("tramadol");await page.locator(".edge-med-option").first().waitFor();
   await name.press("ArrowDown");await name.press("Enter");assert.equal((await name.inputValue()).toLowerCase(),"tramadol");
   await page.getByText("Potentially life-threatening serotonin syndrome.",{exact:true}).waitFor();
-  assert.match(await page.locator(".edge-med-review").innerText(),/Pilot only/);
+  assert.match(await page.locator(".edge-med-review").innerText(),/Limited check/);
   // Rapid query changes must not display stale results; manually entered drugs are accepted.
   await name.fill("metformin");await name.fill("Fictional compound X");
   await page.getByText("No catalog match. Manual medication entry is available.",{exact:true}).waitFor();

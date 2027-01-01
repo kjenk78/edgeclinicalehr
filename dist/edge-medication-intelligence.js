@@ -15,6 +15,30 @@
   const statusText=s=>({IN:"Generic ingredient",BN:"Brand name",PIN:"Precise ingredient",MIN:"Combination",SCD:"Generic product",SBD:"Brand product",GPCK:"Generic pack",BPCK:"Brand pack"}[s]||"Medication");
   const current=m=>["Active","On hold"].includes(m.status);
   function activeList(p,exclude=""){return (p?.medications||[]).filter(m=>current(m)&&m.id!==exclude&&m.name).map(m=>({name:m.name,strength:m.strength||"",status:m.status}))}
+  // Chart facts the checks compare against: allergies, diagnosis codes, age, sex and history-form answers. No name or date of birth.
+  function chartFacts(p){
+    const out=[],add=(...a)=>out.push(...a.flat().filter(x=>typeof x==="string"&&x&&!/^(none|no |unsure|other$|other |not applicable|n\/a)/i.test(x))),other=v=>{if(v)out.push("Other: "+v)};
+    const last={};for(const i of p.intakes||[])last[i.kind||""]=i;
+    for(const i of Object.values(last)){
+      const h=i.hh||{},c=i.pc||{},s=i.pi||{},yes=v=>v==="Yes";
+      add(h.heart||[],h.medical||[],h.mental||[],c.medical||[],s.medical||[],s.priorDx||[]);
+      [h.heartOther,h.medicalOther,c.medicalOther,s.medicalOther,s.priorDxOther].forEach(other);
+      if(yes(h.eatingDisorder))add("Eating disorder");
+      if(yes(h.thyCancer))add("Thyroid cancer");
+      if(yes(h.mtc))add("Medullary thyroid cancer, personal or family history");
+      if(yes(h.men2))add("Multiple endocrine neoplasia type 2, personal or family history");
+      if(yes(h.pregnancy))add("Yes to: pregnant, breastfeeding or planning pregnancy");
+      if(yes(h.drugs)||/^(past|current) use/i.test(c.drugs||""))add("Nonprescribed or recreational drug use");
+      if(h.tobacco==="Current"||[].concat(c.tobacco||[]).includes("Current smoker")||(s.nicotine||[]).includes("Current cigarettes"))add("Current smoker");
+      for(const x of c.pregnancy||[])if(!/^not/i.test(x))add(x);
+      if(yes(s.pregnant))add("Pregnant");if(yes(s.breastfeeding))add("Breastfeeding");if(yes(s.planPregnancy))add("Planning pregnancy");
+      for(const [k,v] of Object.entries(s.substances||{}))if(v==="Current"||v==="Past")add(k==="Marijuana/THC"||k==="Other substances"?"Recreational drug use: "+k+" ("+v.toLowerCase()+")":k+" use ("+v.toLowerCase()+")");
+      if(yes(s.withdrawal))add("Withdrawal symptoms from alcohol or a substance");
+    }
+    const dx=[...(p.dx||[]),...(noteDraft&&noteDraft.patient===p.id&&Array.isArray(noteDraft.dx)?noteDraft.dx:[])].filter(Array.isArray).map(d=>[String(d[0]||""),String(d[1]||"")]);
+    const born=/^\d{4}-\d{2}-\d{2}$/.test(p.dob||"")?Math.floor((Date.now()-Date.parse(p.dob))/31557600000):null;
+    return {allergies:String(p.allergies||"").slice(0,4000),sex:String(p.sex||""),age:born,dx:dx.filter((d,i)=>dx.findIndex(x=>x[0]===d[0]&&x[1]===d[1])===i).slice(0,200),history:[...new Set(out.map(x=>x.slice(0,300)))].slice(0,200)};
+  }
   function context(form){
     if(!enabled()||!form?.isConnected)return null;
     const action=form.dataset.form;
@@ -48,10 +72,10 @@
         if(["Discontinue","Hold","Not taking"].includes(decision))continue;
         medications.push({name:input.value.trim(),strength:"",status:"Proposed"});
       }
-      return {medications,candidate:null};
+      return {medications,candidate:null,patient:chartFacts(p)};
     }
     if(!p||candidate&&!candidate.name)return null;
-    return {medications:activeList(p,exclude),candidate};
+    return {medications:activeList(p,exclude),candidate,patient:chartFacts(p)};
   }
   function panelFor(form){
     let p=panels.get(form);if(p?.box.isConnected)return p;
@@ -59,12 +83,39 @@
     if(!target)return null;
     const box=element("section",null,"edge-med-review");box.setAttribute("aria-label","Medication safety review");
     const title=element("strong","Medication safety review");
-    const status=element("p","Enter or review medications to run the limited pilot check.","muted");status.setAttribute("role","status");
+    const status=element("p","Enter or review medications to run the check.","muted");status.setAttribute("role","status");
     const result=element("div");const refresh=element("button","Refresh check","btn small");refresh.type="button";
     box.append(title,refresh,status,result);
     if(form.id==="noteForm")target.after(box);else target.append(box);
     p={box,status,result,seq:0,timer:null,key:""};panels.set(form,p);
     refresh.addEventListener("click",()=>scheduleReview(form,true));return p;
+  }
+  const SEVERITY={contraindicated:"Contraindicated",major:"Serious caution",monitor:"Monitor",review:"Confirm"};
+  function alertCard(a){
+    const item=element("div",null,"edge-med-alert");item.dataset.severity=a.severity;item.dataset.kind=a.kind||"interaction";
+    const title=a.kind==="allergy"?"Allergy · "+a.medications[0]:a.kind==="history"||a.kind==="federal"?SEVERITY[a.severity]+" · "+a.medications[0]+" with "+a.conditions.join(", "):
+      (a.severity==="contraindicated"?"Labeled contraindication":a.severity==="major"?"Major risk":a.severity==="monitor"?"Dose or monitoring review":a.kind==="class-overlap"?"Same medication class":"Possible duplicate ingredient")+" · "+a.medications.join(" + ");
+    item.append(element("strong",title));
+    for(const e of a.evidence||[])item.append(element("p",e,"edge-med-evidence"));
+    item.append(element("p",a.risk),element("p",a.review));
+    if(a.source){const link=element("a",a.section?"DailyMed prescribing information (§ "+a.section+")":"Look up this drug on DailyMed");link.href=a.source;link.target="_blank";link.rel="noopener noreferrer";item.append(link)}
+    return item;
+  }
+  const labelSearch=name=>"https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=human&query="+encodeURIComponent(name);
+  async function federal(data,p,seq,slot,none){
+    slot.append(element("p","Checking NLM contraindication data…","muted"));
+    const live=()=>seq===p.seq&&p.box.isConnected;
+    try{
+      const r=await api("contraindications",data);if(!live()||!enabled())return;
+      slot.replaceChildren(...r.alerts.map(alertCard));
+      if(r.alerts.length)none.remove();
+      if(r.failed.length)slot.append(element("p","The NLM contraindication data couldn't be reached for "+r.failed.join("; ")+". Check the label.","edge-med-unmapped"));
+      for(const o of r.others){
+        if(!o.listed){slot.append(element("p","NLM has no contraindication data for "+o.name+". Check the label.","edge-med-unmapped"));continue}
+        if(!o.conditions.length)continue;
+        const d=element("details"),s=element("summary","Other contraindications NLM lists for "+o.name);d.append(s,element("p",o.conditions.join("; ")));slot.append(d);
+      }
+    }catch{if(live())slot.replaceChildren(element("p","The NLM contraindication data couldn't be reached. Check the label.","edge-med-unmapped"))}
   }
   function scheduleReview(form,force=false){
     if(!enabled()||!form?.isConnected)return;
@@ -75,25 +126,31 @@
     p.key=key;clearTimeout(p.timer);const seq=++p.seq;
     p.result.replaceChildren();
     if(!data){p.status.textContent="Enter an active medication or select a medication review.";return}
-    p.status.textContent="Checking local medication rules…";
+    p.status.textContent="Checking medications…";
     p.timer=setTimeout(async()=>{
       try{
         const r=await api("screen",data);
         if(seq!==p.seq||!p.box.isConnected||!enabled()||JSON.stringify(context(form))!==key)return;
         p.status.textContent=r.enabled?
-          "Pilot only — draft, incomplete interaction library. Not a clearance. "+r.recognized+" of "+r.screened+" medication entries matched RxNorm. Independent medication review is required.":
+          "Limited check. It can miss problems, so review each medication yourself. "+r.recognized+" of "+r.screened+" medication entries matched RxNorm.":
           r.message||"Interaction screening is not enabled.";
         if(!r.enabled)return;
         for(const a of r.alerts){
-          const item=element("div",null,"edge-med-alert");item.dataset.severity=a.severity;
-          item.append(element("strong",(a.severity==="contraindicated"?"Labeled contraindication":a.severity==="major"?"Major risk":a.severity==="monitor"?"Dose or monitoring review":a.kind==="class-overlap"?"Same medication class":"Possible duplicate ingredient")+" · "+a.medications.join(" + ")));
-          item.append(element("p",a.risk),element("p",a.review));
-          if(a.source){const link=element("a","DailyMed prescribing information (§ "+a.section+")");link.href=a.source;link.target="_blank";link.rel="noopener noreferrer";item.append(link)}
-          p.result.append(item);
+          p.result.append(alertCard(a));
         }
-        if(!r.alerts.length)p.result.append(element("p","No matches in the limited draft rules. This does NOT mean the medications are safe together."));
+        const lost=data.candidate&&r.unresolved.some(x=>x.index===0);
+        const none=element("p",lost?"This medication wasn't recognized, so it was NOT checked. Pick it from the suggestion list, or review it yourself.":"No alerts from these limited rules. This does NOT mean the medication is safe for this patient.");
+        if(!r.alerts.length)p.result.append(none);
+        if(r.allergy){
+          if(!r.allergy.documented)p.result.append(element("p","No allergies are documented on this chart, so allergies were not checked. Ask the patient.","edge-med-unmapped"));
+          if(r.allergy.unread.length)p.result.append(element("p","Allergy entries not matched to a drug. Check these yourself: "+r.allergy.unread.join("; "),"edge-med-unmapped"));
+          if(!r.chart.diagnoses&&!r.chart.history)p.result.append(element("p","No diagnoses or history forms are on this chart, so there was nothing to compare.","edge-med-unmapped"));
+        }
+        const slot=element("div",null,"edge-med-federal");p.result.append(slot);if(!lost)federal(data,p,seq,slot,none);
         if(r.unresolved.length)p.result.append(element("p","Not automatically mapped — review manually: "+r.unresolved.map(x=>x.name).join("; "), "edge-med-unmapped"));
-        p.result.append(element("small","RxNorm "+r.release+" · rules "+r.ruleVersion+" · "+r.ruleCount+" rule groups. Dose, timing, allergies, disease and patient-specific factors are not screened.","muted"));
+        p.result.append(element("small","RxNorm "+r.release+" · rules "+r.ruleVersion+" · "+r.ruleCount+" interaction rules · allergy and history rules "+(r.historyRules||"off")+". Draft rules, not yet reviewed by a pharmacist. Dose, timing and lab results are not checked. Contraindication data: RxClass (MED-RT).","muted"));
+        p.result.append(element("small","This product uses publicly available data from the U.S. National Library of Medicine (NLM), National Institutes of Health, Department of Health and Human Services; NLM is not responsible for the product and does not endorse or recommend this or any other product.","muted edge-med-nlm"));
+        if(data.candidate){const link=element("a","Open the DailyMed label search for "+data.candidate.name,"edge-med-label");link.href=labelSearch(data.candidate.name);link.target="_blank";link.rel="noopener noreferrer";p.status.append(" ",link)}
       }catch{
         if(seq===p.seq&&p.box.isConnected){p.status.textContent="Medication safety check unavailable. Review interactions independently; no clearance was performed.";p.result.replaceChildren()}
       }

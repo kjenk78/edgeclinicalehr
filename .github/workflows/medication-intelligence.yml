@@ -5,6 +5,8 @@ on:
       - 'dist/edge-medication-intelligence.*'
       - 'lib/medication-intelligence.mjs'
       - 'lib/medication-data/**'
+      - 'lib/medication-history-*'
+      - 'tests/medication-history*'
       - 'dist/edge-pharmacy.*'
       - 'dist/edge-rx-defaults.*'
       - 'tests/rx-defaults*'
@@ -44,6 +46,7 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/medication-intelligence-browser.cjs
+      - run: node tests/medication-history-browser.cjs
       - run: node tests/pharmacy-directory-browser.cjs
       - run: node tests/rx-defaults-browser.cjs
       - run: node tests/med-refill-browser.cjs
