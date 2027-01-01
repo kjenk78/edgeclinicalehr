@@ -63,6 +63,23 @@ test("failures are clear, never retried, and an early callback is kept",async()=
   [id,r]=await send(net(()=>new Response(JSON.stringify({sid:"FXpolled-123456",status:"queued"}),{status:201})));
   const l=await log(doc,net(()=>new Response(JSON.stringify({sid:"FXpolled-123456",status:"no-answer",error_code:"123"}))));assert.equal(l.faxes.find(f=>f.id===id).status,"no-answer");
 });
+test("only signed orders of that patient can be faxed, and one cancelled after the preview isn't sent",async()=>{
+  const o=(id,x={})=>row("orders",{id,clinic:"c1",patient:"p1",kind:"Laboratory",test:"CBC",status:"Signed \u2022 not sent",signedAt:"2026-12-01T00:00:00Z",...x}),pick=id=>({...base,sections:[{kind:"face",blocks:[{t:"p",text:"Face"}]},{kind:"order",id,blocks:[{t:"h1",text:"Diagnostic requisition"}]}]});
+  await store.commit([o("o1"),o("o2",{status:"Draft",signedAt:null}),o("o3",{patient:"p2"}),o("o4",{clinic:"c2"}),o("o5",{status:"Cancelled"})]);
+  for(const id of ["o2","o3","o4","o5","nope"])await assert.rejects(post("preview",pick(id)),{status:409},id);
+  const p=await post("preview",pick("o1"));assert.deepEqual(p.records,["Face sheet","Orders and referrals (1)"]);await store.commit([o("o1",{status:"Cancelled"})]);await assert.rejects(post("send",{clinic:"c1",id:p.id}),{status:409});
+});
+test("the Fax documents permission lets other staff fax only what they can already open, and removing it stops them",async()=>{
+  const who=(id,role,access)=>[store.commit([row("staff",{id,clinic:"c1",name:id,role,access})]),{uid:id,kind:"staff",role,clinic:"c1",recordId:id,name:id}][1],on={status:"Active",grants:["fax"]},txt=[{t:"p",text:"x"}],one=(kind,id)=>({...base,sections:[{kind,...(id?{id}:{}),blocks:txt}]});
+  await store.commit([row("orders",{id:"o9",clinic:"c1",patient:"p1",kind:"Laboratory",test:"CBC",status:"Signed \u2022 not sent",signedAt:"2026-12-01T00:00:00Z",events:[]}),row("notes",{id:"n9",clinic:"c1",patient:"p1",status:"Signed",...signed})]);
+  const desk=who("desk","Front desk",on),nurse=who("nurse","Nurse",on);await new Promise(r=>setTimeout(r,20));
+  assert.ok((await post("preview",one("face"),desk)).id);for(const k of [["meds"],["history"],["order","o9"],["note","n9"]])await assert.rejects(post("preview",one(...k),desk),{status:403},k[0]);
+  await assert.rejects(post("preview",one("note","n9"),nurse),{status:403});const p=await post("preview",one("order","o9"),nurse);await post("send",{clinic:"c1",id:p.id},nurse);
+  const o=JSON.parse((await store.get("records","orders__o9")).data);assert.match(o.faxes[0].to,/Dr\. Receiver/);assert.equal(o.status,"Signed \u2022 not sent");
+  await assert.rejects(post("preview",one("face"),{...desk,clinic:"c2"}),{status:403});
+  const q=await post("preview",one("face"),desk);who("desk","Front desk",{status:"Active",grants:[]});await new Promise(r=>setTimeout(r,20));await assert.rejects(post("send",{clinic:"c1",id:q.id},desk),{status:403});
+  who("desk","Front desk",{status:"Suspended",grants:["fax"]});await new Promise(r=>setTimeout(r,20));await assert.rejects(post("preview",one("face"),desk),{status:403});calls.length=0;
+});
 test("expired previews and links stop working; a note unlocked after preview isn't sent",async()=>{
   const p=await post("preview",base),j=await store.get("faxJobs",p.id),{_id,...f}=j;await store.commit([{coll:"faxJobs",id:p.id,fields:{...f,expires:"2020-01-01T00:00:00Z"}}]);await assert.rejects(post("send",{clinic:"c1",id:p.id}),{status:410});
   await post("preview",base);assert.equal(await store.get("faxJobs",p.id),null,"stale preview is deleted");

@@ -1,0 +1,34 @@
+name: Diagnostic order regression
+on:
+  pull_request:
+    paths:
+      - 'dist/workspace.html'
+      - 'dist/preventive-care.cjs'
+      - 'lib/patient-portal-policy.mjs'
+      - 'lib/shared-branch-charts.mjs'
+      - 'tests/multi-test-orders-browser.cjs'
+      - 'tests/order-details-browser.cjs'
+      - 'lib/staff-read-access.mjs'
+      - 'lib/api.mjs'
+      - '.github/workflows/diagnostic-orders-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic-orders:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      EDGE_STORE: memory
+      EDGE_AUTH: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/multi-test-orders-browser.cjs
+      - run: node tests/order-details-browser.cjs

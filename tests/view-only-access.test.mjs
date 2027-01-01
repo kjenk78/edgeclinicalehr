@@ -8,7 +8,7 @@ const access=(viewGrants,grants=[])=>({status:"Active",grants,viewGrants});
 test("view-only staff cannot save the records they may read",()=>{
   const note={id:"n1",p:"Original"};
   assert.equal(guard(access(["encounters"]),staff("Front desk"),"notes",{id:"n1",p:"Changed"},note),note);
-  for(const [coll,view,role] of [["notes","encounters","Billing"],["nurseNotes","encounters","Front desk"],["orders","clinicalchart","Nurse"],["patientPayments","payments","Nurse"],["patientCredits","payments","Clinician"],["appointments","schedule","Billing"],["templates","templates","Front desk"]]){
+  for(const [coll,view,role] of [["notes","encounters","Billing"],["nurseNotes","encounters","Front desk"],["orders","clinicalchart","Front desk"],["patientPayments","payments","Nurse"],["patientCredits","payments","Clinician"],["appointments","schedule","Billing"],["templates","templates","Front desk"]]){
     assert.throws(()=>guard(access([view]),staff(role),coll,{id:"x"},null),/view-only/,coll);
     assert.throws(()=>guard(access([view]),staff(role),coll,null,{id:"x"}),/view-only/,coll);
   }
