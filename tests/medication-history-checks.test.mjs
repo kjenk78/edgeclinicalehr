@@ -23,6 +23,8 @@ test("diagnoses are matched by code, and unrelated diagnoses stay quiet",()=>{
   assert.deepEqual(sev("bupropion",{dx:[["G40.909","Epilepsy"]]}),["history:contraindicated"]);
   assert.deepEqual(sev("Ozempic",{dx:[["E31.22","MEN 2A"]]}),["history:contraindicated"]);
   assert.deepEqual(sev("lithium carbonate 300 MG Oral Capsule",{dx:[["N18.4","CKD 4"]]}),["history:major"]);
+  assert.deepEqual(sev("phentermine hydrochloride 37.5 MG Oral Tablet",{dx:[["E11.9","Type 2 diabetes"]]}),["history:monitor"]);
+  assert.deepEqual(sev("phentermine",{dx:[["N18.4","CKD 4"]]}),["history:major"]);
   assert.deepEqual(sev("bupropion",{dx:[["J06.9","Cold"],["Z00.00","Exam"]]}),[]);
   assert.deepEqual(sev("sertraline",{dx:[["F33.1","Depression"]]}),[]);
 });
