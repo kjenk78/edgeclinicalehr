@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 process.env.EDGE_STORE = "memory"; process.env.EDGE_AUTH = "mock";
-const { store } = await import("../lib/store.mjs"), { saveRecords } = await import("../lib/api.mjs"), { THEMES, clinicThemeApi } = await import("../lib/clinic-theme.mjs");
+const { store } = await import("../lib/store.mjs"), { saveRecords, setHighContrast } = await import("../lib/api.mjs"), { THEMES, clinicThemeApi } = await import("../lib/clinic-theme.mjs");
 const row = (coll, x) => ({ coll: "records", id: coll + "__" + x.id, fields: { coll, rid: x.id, clinic: coll === "clinics" ? x.id : x.clinic, patient: "", data: JSON.stringify(x) } });
 await store.commit([row("clinics", { id: "a", name: "Fictional A" }), row("clinics", { id: "b", name: "Fictional B" })]);
 const owner = { uid: "o", kind: "admin", role: "Administrator", clinic: "", recordId: "" }, sub = { uid: "s", kind: "staff", role: "Subadministrator", clinic: "a", recordId: "s" };
@@ -49,4 +49,13 @@ test("the picker and the server list the same themes, and every theme is readabl
 test("themes never reach printed pages, and Classic Blue has no rules of its own", () => {
   const rules = css.split('"]{--dark:').length - 1; assert.equal(rules, Object.keys(THEMES).length - 1); assert.ok(css.includes("<style id=\"edge-themes\">@media screen{:root{--tile:")); assert.doesNotMatch(css, /data-clinic-theme="blue"/);
   const page = readFileSync(new URL("../dist/workspace.html", import.meta.url), "utf8"); for (const m of page.matchAll(/var\(--t-[a-z-]+([,)])/g)) assert.equal(m[1], ",", "every theme color needs its standard fallback");
+});
+test("High contrast is saved on the person's own login and nothing else", async () => {
+  const user = { email: "s@example.invalid", kind: "staff", role: "Front desk", clinic: "a", recordId: "s", status: "Active", defaultClinic: "a" }, me = { uid: "hc", kind: "staff", role: "Front desk", clinic: "a" }, clinic = await at("a");
+  await store.commit([{ coll: "users", id: "hc", fields: user }, { coll: "users", id: "other", fields: { ...user, email: "x@example.invalid" } }]);
+  assert.deepEqual(await setHighContrast(me, { on: true }), { highContrast: true }); const { _id, ...on } = await store.get("users", "hc"); assert.deepEqual(on, { ...user, highContrast: "on" });
+  assert.equal((await store.get("users", "other")).highContrast, undefined); assert.deepEqual(await at("a"), clinic);
+  await setHighContrast(me, { on: false }); const { _id: id, ...off } = await store.get("users", "hc"); assert.deepEqual(off, user);
+  for (const on of ["true", 1, null, undefined]) await assert.rejects(setHighContrast(me, { on }), { status: 400 });
+  await assert.rejects(setHighContrast({ uid: "hc", kind: "patient" }, { on: true }), { status: 403 });
 });
