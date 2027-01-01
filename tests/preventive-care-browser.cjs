@@ -14,9 +14,11 @@ const base="http://127.0.0.1:18991";
  try{
   const page=await browser.newPage({viewport:{width:1450,height:950}});page.setDefaultTimeout(10000);page.on("pageerror",e=>errors.push(e.message));await page.addInitScript(()=>window===window.top&&sessionStorage.setItem("edge-session",JSON.stringify({idToken:"mock:preventive-owner@example.invalid",refreshToken:"",exp:Date.now()+3600000})));await page.goto(base+"/app");await page.waitForFunction(()=>typeof window.db_ref==="function");
   await page.evaluate(id=>{chart(id);chartTab="Health record";render()},patient);
-  assert.equal(await page.locator('[data-action="chartsub:Health maintenance"]').count(),0);
-  await page.evaluate(()=>nav("settings"));await page.locator('[data-action="hcsettings"]').click();
-  const modal=page.locator("#modal-root");
+  // Off: staff don't see the tab; someone who can turn it on sees it with a Turn on button and every category chosen.
+  assert.equal(await page.evaluate(()=>{const f=canManageTeam;canManageTeam=()=>false;const v=hcOffer();canManageTeam=f;return v}),false);
+  await page.locator('[data-action="chartsub:Health maintenance"]').click();await page.locator('[data-action="hcturnon"]').click();
+  const modal=page.locator("#modal-root");assert.equal(await modal.locator('[name="enabled"]').isChecked(),true);assert.equal(await modal.locator('[name^="cat_"]:checked').count(),await modal.locator('[name^="cat_"]').count());
+  for(const name of ["cat_pediatric","cat_behavioral","cat_monitoring"])await modal.locator('[name="'+name+'"]').uncheck();
   for(const name of ["enabled","cat_adult","cat_lab","cat_vaccine","encounterReminder"])await modal.locator('[name="'+name+'"]').check();
   await modal.getByRole("button",{name:"Save settings"}).click();await modal.locator(".modal").waitFor({state:"detached"});await page.evaluate(()=>EdgeSync.flushConfirmed());
   assert.equal(JSON.parse((await store.get("records","clinics__"+clinic)).data).preventiveCare.enabled,true);
@@ -46,7 +48,7 @@ const base="http://127.0.0.1:18991";
   await modal.locator('[name="details"]').fill("Fictional deferral until next visit");await modal.locator('[name="confirmed"]').check();await modal.getByRole("button",{name:"Document action"}).click();await modal.locator(".modal").waitFor({state:"detached"});
   assert.match(await page.evaluate(()=>buildText(noteDraft)),/HbA1c \/ fasting glucose: Deferred/);
   assert.doesNotMatch(await page.evaluate(()=>buildText(noteDraft)),/Lipid panel: Verify history/);
-  await page.evaluate(()=>hcOrder(noteDraft.patient,"a1c"));await modal.locator('#orderTest').waitFor();assert.equal(await modal.locator('#orderTest').inputValue(),"Hemoglobin A1c");await page.evaluate(()=>close());
+  await page.evaluate(()=>hcOrder(noteDraft.patient,"a1c"));await modal.locator('#orderTests').waitFor();assert.equal(await modal.locator('[name="tests"]').inputValue(),'["Hemoglobin A1c"]');await page.evaluate(()=>close());
   await page.evaluate(async()=>{saveNote("Draft");await EdgeSync.flushConfirmed()});
   const draft=JSON.parse((await store.get("records","notes__preventive-draft")).data);assert.equal(draft.preventiveCareActions.a1c.action,"Deferred");
   await page.evaluate(async()=>{saveNote("Signed");await EdgeSync.flushConfirmed()});

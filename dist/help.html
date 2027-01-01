@@ -200,9 +200,10 @@ mark{background:#fff1a8;padding:0}
   <h3>Upload a file</h3>
   <p>Choose <b class="ui">Upload file</b> or <b class="ui">Add scanned file</b> in the chart's Documents tile and pick a PDF or image.</p>
   <h3 id="fax">Fax records</h3>
-  <p>Clinicians, supervising physicians, subadministrators who are also providers, and the organization administrator can fax records at clinics where faxing is turned on. The fax number only sends; it can't receive faxes.</p>
+  <p>Clinicians, supervising physicians, subadministrators who are also providers, and the organization administrator can fax records at clinics where faxing is turned on. Other staff, such as nurses and the front desk, can too if <b>Fax documents</b> is set to <b>Allowed</b> in their access settings. They can only fax what they can already open. The fax number only sends; it can't receive faxes.</p>
   <ol>
     <li>Open the chart and choose <b class="ui">Fax records</b> from the <b class="ui">⋯</b> menu or from <b>Print &amp; share records</b>. To fax several notes, choose <b class="ui">Encounters…</b> there, select them and choose <b class="ui">Fax selected</b>. In a signed note, choose <b class="ui">Fax note</b>.</li>
+    <li><b>Orders and referrals:</b> open a signed order and choose <b class="ui">Fax order</b>, or choose <b class="ui">Fax orders</b> in the chart&rsquo;s Orders &amp; results. The face sheet is already checked; uncheck it if it isn&rsquo;t needed, and check any other orders to send with it. Unsigned and cancelled orders can&rsquo;t be faxed.</li>
     <li>Enter the recipient and type the fax number twice. If the patient's primary care fax is on file, you can fill it in with one click.</li>
     <li>Choose the records: face sheet, history, medications, vaccines, measurements, signed notes or scanned documents.</li>
     <li>The cover page is included unless you clear <b class="ui">Include a cover page</b>. It lists the clinic, recipient, page count, types of records and a HIPAA confidentiality notice, but never the patient's name.</li>
@@ -210,7 +211,7 @@ mark{background:#fff1a8;padding:0}
   </ol>
   <p><b>Fax history</b> in the same window shows whether each fax was delivered, busy, unanswered or failed.</p>
   <details><summary>It says "Check SignalWire"</summary><p>The fax service didn't confirm the request, so the fax may or may not have gone out. Check with the recipient or your administrator before sending it again.</p></details>
-  <details><summary>I don't see the fax buttons, or it says faxing is turned off</summary><p>The organization administrator turns faxing on for each clinic. Ask them, then reload the EHR. Until then you can print or save records as a PDF.</p></details>
+  <details><summary>I don't see the fax buttons, or it says faxing is turned off</summary><p>The organization administrator turns faxing on for each clinic. Ask them, then reload the EHR. If faxing is on and you still don&rsquo;t see the buttons, ask for the <b>Fax documents</b> permission. Until then you can print or save records as a PDF.</p></details>
   <h3 id="fax-switch">Turn faxing on or off for a clinic</h3>
   <p>Only the organization administrator can do this. Open <b>Administrator console</b>, choose <b class="ui">Manage site</b> for the clinic, then <b class="ui">Settings</b> next to <b>Outbound fax</b>. Each clinic starts off. Turning it off hides the fax buttons and stops new faxes; past fax records are kept. The activity log records each change.</p>
   <details><summary>I sent a fax to the wrong number</summary><p>Tell your clinic's privacy contact right away. Call the number if you can and ask them to destroy the pages.</p></details>
@@ -419,6 +420,17 @@ mark{background:#fff1a8;padding:0}
     <li><b>What the review can miss:</b> it's a limited check with draft rules that a pharmacist hasn't reviewed. It doesn't check dose, timing or lab results, and it can't read every allergy entry; the ones it can't match are listed for you to check. Changes made inside eNavvi aren't rechecked. No alert doesn't mean a medication is safe for the patient.</li>
     <li><b>Record an outside prescription:</b> <b class="ui">Record medication in chart</b>.</li>
     <li><b>Labs and tests:</b> <b class="ui">Add test order</b> or <b class="ui">New order</b>, then <b class="ui">Sign order</b>. Print the requisition with <b class="ui">Print / PDF requisition</b>.</li>
+    <li><b>Several tests on one order:</b> check each test you want, such as CBC and CMP. They share one signature and one requisition. Put labs and imaging on separate orders.</li>
+    <li><b>A test that isn't listed:</b> type it under <b>Test not listed?</b> and choose <b class="ui">Add test</b>. It's printed exactly as you type it. Short names such as <b>cmp, cbc, a1c</b> pick the full test. Tests your clinic has ordered before come up as suggestions.</li>
+    <li><b>Imaging:</b> set the order category to Imaging, then open a group or use <b>Find a study</b>. Choose the side and contrast where they&rsquo;re asked for, and the views for X-rays. You can type a study too, such as <b>CT head without contrast</b> or <b>CXR PA and lateral</b>.</li>
+    <li><b>Special instructions (optional):</b> add them for the whole order or for one test, such as fasting, or a trough drawn just before the next dose. Choose a common one or type your own. They print with the order.</li>
+    <li><b>Ordering provider:</b> a provider is filled in automatically and can pick any other active clinician at the site. A nurse chooses the clinician. When the nurse chooses <b class="ui">Sign &amp; send to clinician</b>, it goes to that clinician&rsquo;s Work inbox as <b>Needs your signature</b>. It isn&rsquo;t a complete order until the clinician signs. Changing it after the nurse signs means the nurse signs again.</li>
+    <li><b>Health maintenance:</b> shows which screenings, labs and vaccines may be due for a patient. Find it in the chart under <b class="ui">Health record</b>. It&rsquo;s off until an administrator or the clinic&rsquo;s subadministrator opens that tab and chooses <b class="ui">Turn on</b>. Each clinic is turned on separately.</li>
+    <li><b>Facility is optional.</b> Leave it blank if the patient will choose where to go. The printed order then says &ldquo;Not specified&rdquo;.</li>
+    <li><b>Referrals and other orders:</b> choose <b class="ui">New referral / misc order</b> for outpatient PT or OT, specialists, home health, equipment and anything else. They have their own list in the chart and their own tile on the Orders &amp; results page.</li>
+    <li><b>Orders in a visit note:</b> orders added in the note show in the chart right away. Checking a test under <b>Testing ordered</b>, or a specialist under <b>Referrals</b>, starts a draft order for you to complete and sign. Cancelling that order unchecks it in an unsigned note. Orders entered from the chart the same day can be added to the visit.</li>
+    <li><b>Printed orders and referrals</b> show the ordering provider&rsquo;s NPI and the clinic&rsquo;s phone and fax. NPIs come from Provider credentials; phone and fax come from the clinic&rsquo;s details in settings.</li>
+    <li><b>When results come back separately:</b> on an order with several tests, check which tests each report covers. The order shows what's still awaiting and isn't marked Reviewed until every test has a reviewed result or you choose <b class="ui">Cancel remaining tests</b>.</li>
     <li><b>Results:</b> results show in <b class="ui">Orders &amp; results</b>. Choose <b class="ui">Review result</b>, then <b class="ui">Release reviewed result</b> to share it with the patient.</li>
     <li><b>Vaccines and injections:</b> <b class="ui">Record vaccine or injection</b>.</li>
   </ul>
@@ -781,7 +793,7 @@ mark{background:#fff1a8;padding:0}
   <ul>
     <li><b>Subadministrator:</b> runs their clinic and its branches: schedule, checkout, patients, review queue, patient payments, reports, team, forms, templates, inventory, portal access and scanners. A subadministrator who is also a provider can chart too.</li>
     <li><b>Clinician:</b> schedule, rooming, patients, encounters, orders and results, telehealth, inventory, reports and record releases.</li>
-    <li><b>Nurse:</b> schedule, rooming and vitals, patients, forms and inventory.</li>
+    <li><b>Nurse:</b> schedule, rooming and vitals, patients, forms and inventory. Nurses can also prepare draft orders and referrals for a clinician to sign.</li>
     <li><b>Front desk:</b> schedule, checkout, patients, patient payments, forms, kiosk and reports.</li>
     <li><b>Billing:</b> checkout, patients, claims and billing, patient payments, reports and billing setup.</li>
   </ul>
