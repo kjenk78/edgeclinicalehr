@@ -49,4 +49,20 @@ test("Telnyx clinic routing, pilot, privacy, signatures, holds and delivery",asy
   assert.equal(rows.length,1);assert.equal(rows[0].body,"");assert.equal(rows[0].kind,"opt-out");
   await assert.rejects(sms.sendSms(to,"blocked",{clinic}),{code:"opted_out"});
   assert.equal(requests,2);
+  const other="staff-demo";
+  delete process.env.TELNYX_CLINIC_ID;
+  Object.assign(process.env,{TELNYX_STAFF_CLINIC_ID:other,SIGNALWIRE_CLINIC_ID:other,
+    SIGNALWIRE_MODE:"live",SIGNALWIRE_LIVE_APPROVED:"true",SIGNALWIRE_FROM:"+16155550130",
+    SIGNALWIRE_BRAND:"Demo",SIGNALWIRE_HELP_PHONE:from,SIGNALWIRE_PROJECT_ID:randomUUID(),
+    SIGNALWIRE_SPACE:"demo.signalwire.com",SIGNALWIRE_SIGNING_KEY:"dummy",SIGNALWIRE_API_TOKEN:"dummy"});
+  assert.equal(sms.smsSender(other).provider,"SignalWire");
+  assert.equal(sms.smsSender(other).telnyxStaffOnly,true);
+  assert.equal(sms.messagingConfig(other).from,"+16155550130");
+  assert.equal(sms.smsConfigured(other),true);
+  await assert.rejects(sms.sendSms(from,"no",{clinic:other,test:true}),{code:"test_recipient"});
+  assert.equal((await sms.sendSms(to,"no",{clinic:other,test:true})).provider,"Telnyx");
+  assert.equal(requests,3);
+  await assert.rejects(fire("message.received",{...reply,from:{phone_number:"+16155550129"}}),{status:403});
+  await fire("message.received",{...reply,id:randomUUID()});
+  assert.equal(await sms.smsSuppressed(other,to),true);
 });
