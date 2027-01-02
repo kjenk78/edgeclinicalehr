@@ -1,0 +1,43 @@
+name: Radiology integration preparation
+on:
+  pull_request:
+    paths:
+      - 'lib/radiology-*.mjs'
+      - 'dist/edge-radiology.js'
+      - 'dist/workspace.html'
+      - 'server.mjs'
+      - 'tests/radiology-*'
+      - 'docs/radiology-integration.md'
+      - '.github/workflows/radiology-integration-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  radiology-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      EDGE_STORE: memory
+      EDGE_AUTH: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax and local API regressions
+        run: |
+          node --check server.mjs
+          node --check dist/edge-radiology.js
+          node --test tests/radiology-interface.test.mjs tests/radiology-setup-http.test.mjs tests/labcorp-interface.test.mjs
+      - name: Install test Chromium
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Clinic integrations and existing diagnostic order workflows
+        run: |
+          node tests/radiology-setup-browser.cjs
+          node tests/labcorp-setup-browser.cjs
+          node tests/multi-test-orders-browser.cjs
+          node tests/order-details-browser.cjs
