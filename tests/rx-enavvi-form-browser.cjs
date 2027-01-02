@@ -35,6 +35,9 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
  assert.deepEqual([await v("method"),await v("dose"),await v("route"),await v("frequency"),await v("daysSupply"),await v("quantity"),await v("refills")],["Take","1 capsule","by mouth","three times daily","30","90 capsules","0"]);
  await form.getByText(/clinic’s saved standard.*Check every field/).waitFor();
  await pick("frequency").selectOption({label:"Twice daily (BID)"});assert.equal(await v("dose"),"1 capsule");await f("quantity").fill("45 capsules");await f("daysSupply").fill("14");assert.equal(await v("quantity"),"45 capsules");
+ // The first click after picking a drug counts, even though it also moves focus off the drug field.
+ await page.evaluate(()=>{for(const r of db.rxOrders)r.rxStandard=false});await open();await search("pregabalin 150",/^pregabalin 150 MG Oral Capsule/i);await pick("frequency").selectOption({label:"3× daily (TID)"});
+ await form.getByRole("button",{name:"30 days",exact:true}).click();assert.deepEqual([await v("daysSupply"),await v("quantity")],["30","90 capsules"]);await page.evaluate(()=>{for(const r of db.rxOrders)r.rxStandard=true});
  // Changing the drug takes back the last drug's values.
  await open();await search("pregabalin 150",/^pregabalin 150 MG Oral Capsule/i);await f("name").fill("");await f("strength").fill("");await page.waitForTimeout(500);
  assert.deepEqual([await v("dose"),await v("route"),await v("frequency"),await v("daysSupply"),await v("quantity")],["","","","",""]);

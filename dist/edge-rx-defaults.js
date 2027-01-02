@@ -152,12 +152,14 @@ window.EdgeRx=(()=>{
   }
   // Looks up the product code while prescribing. The server matches again from the saved order before sending.
   function mountCode(form,nameInput,strength){
-    const hidden=el("input");hidden.type="hidden";hidden.name="productCode";form.append(hidden);let timer,seq=0;
+    const hidden=el("input");hidden.type="hidden";hidden.name="productCode";form.append(hidden);let timer,seq=0,asked=null;
     const look=()=>{
-      clearTimeout(timer);hidden.value="";const mine=++seq,name=nameInput.value.trim(),str=strength.value.trim();hint(strength,"");if(!name||!str)return;
+      const name=nameInput.value.trim(),str=strength.value.trim(),ask=JSON.stringify([name,str]);if(ask===asked)return;asked=ask;// Same drug: keep the code and its message in place.
+      clearTimeout(timer);hidden.value="";const mine=++seq;hint(strength,"");if(!name||!str)return;
       timer=setTimeout(async()=>{
         let r;try{r=await EdgeAuth.api("/api/medication-intelligence/ndc",{method:"POST",body:JSON.stringify({name,strength:str})})}catch{r={status:"unavailable"}}
         if(mine!==seq||!form.isConnected)return;
+        if(r.status==="unavailable")asked=null;// Leaving the field tries again.
         if(r.status==="found"){hidden.value=JSON.stringify({ndc:r.ndc,packageNdc:r.packageNdc,schedule:r.schedule,name,strength:str});hint(strength,"NDC "+r.packageNdc+" matched"+(r.schedule?" · Schedule "+r.schedule.slice(1):"")+". The pharmacy may use another manufacturer.")}
         else hint(strength,r.status==="unavailable"?"Product code lookup isn’t available right now.":r.reason==="strength"?"This strength doesn’t match the medication name. Check both.":"No exact product code. This drug will need to be entered in eNavvi.");
       },350);
@@ -225,7 +227,10 @@ window.EdgeRx=(()=>{
     if(dose)combo(dose,()=>{const h=past("dose").here.slice(0,6),seen=new Set(h.map(x=>norm(x.text))),d=doseDefault(orders(),med().name,med().strength);return [group("here","Used for this medication",h.map(used)),group("form","From the product",d&&d.from==="form"&&!seen.has(norm(d.dose))?[d.dose]:[])]});
     const fillIndication=ind?mountIndication(form,ind,patient,note):()=>{};
     let autoDose=null;
+    let filledFor=null;
     function fillDose(){
+      // Leaving the drug field without changing it must not refill: the page would move under the next click.
+      if(rx){const k=norm(med().name)+"|"+norm(med().strength);if(k===filledFor)return;filledFor=k}
       if(rx&&autoDose!=null&&dose.value===autoDose){autoDose=null;hint(dose,"");setValue(dose,"")}
       if(rx?.fill())return;
       if(!dose||dose.value.trim()&&dose.value!==autoDose)return;
