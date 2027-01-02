@@ -1,0 +1,32 @@
+name: Clinic automations regression
+on:
+  pull_request:
+    paths:
+      - 'dist/workspace.html'
+      - 'dist/edge-automations.js'
+      - 'lib/clinic-automations.mjs'
+      - 'lib/api.mjs'
+      - 'server.mjs'
+      - 'tests/clinic-automations*'
+      - '.github/workflows/clinic-automations-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  automations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      EDGE_STORE: memory
+      EDGE_AUTH: mock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/clinic-automations.test.mjs tests/clinic-automations-log.test.mjs tests/record-removal.test.mjs
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/clinic-automations-browser.cjs
