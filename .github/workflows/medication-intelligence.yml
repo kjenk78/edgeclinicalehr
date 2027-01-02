@@ -10,6 +10,7 @@ on:
       - 'dist/edge-pharmacy.*'
       - 'dist/edge-rx-defaults.*'
       - 'tests/rx-defaults*'
+      - 'tests/rx-enavvi-form*'
       - 'tests/med-refill*'
       - 'tests/rx-queue*'
       - 'tests/rx-ndc*'
@@ -49,6 +50,7 @@ jobs:
       - run: node tests/medication-history-browser.cjs
       - run: node tests/pharmacy-directory-browser.cjs
       - run: node tests/rx-defaults-browser.cjs
+      - run: node tests/rx-enavvi-form-browser.cjs
       - run: node tests/med-refill-browser.cjs
       - run: node tests/rx-queue-browser.cjs
       - run: node tests/medication-delete-browser.cjs

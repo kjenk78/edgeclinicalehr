@@ -29,10 +29,22 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
  await f("indication").fill("Typed reason");assert.equal(await form.locator(".erx-chip").count(),1);
  await f("name").fill("phentermine hydrochloride 37.5 MG Oral Tablet");await f("strength").fill("37.5 MG Oral Tablet");await f("strength").press("Tab");
  await page.waitForFunction(()=>document.querySelector('form[data-form="rxorder"] [name="dose"]').value==="1/2 tablet");
- await f("dose").fill("2 tablets");await f("strength").fill("15 MG Oral Tablet");await f("strength").press("Tab");await page.waitForTimeout(100);assert.equal(await f("dose").inputValue(),"2 tablets");
- await f("route").click();await form.getByRole("option",{name:"by mouth",exact:true}).click();assert.equal(await f("route").inputValue(),"by mouth");
- await f("frequency").click();await form.getByRole("option",{name:/every morning with food/}).click();await f("frequency").click();await form.getByRole("option",{name:"for 14 days"}).click();
- assert.equal(await f("frequency").inputValue(),"every morning with food for 14 days");await f("frequency").fill("my own directions");assert.equal(await f("frequency").inputValue(),"my own directions");
+ // The clinic's usual signed directions fill the whole set, and a drug change takes back what wasn't edited.
+ const pick=n=>form.locator('select[data-erx="'+n+'"]'),chosen=n=>pick(n).evaluate(s=>s.selectedOptions[0].text);
+ assert.deepEqual([await f("route").inputValue(),await f("frequency").inputValue(),await f("quantity").inputValue()],["by mouth","every morning with food","30"]);
+ assert.deepEqual([await chosen("route"),await chosen("frequency"),await form.getByLabel("Additional sig instructions").inputValue()],["Oral","Every morning (QAM)","with food"]);
+ await form.getByText(/usual signed directions \(2 orders\)/).waitFor();
+ await f("dose").fill("2 tablets");await f("strength").fill("15 MG Oral Tablet");await f("strength").press("Tab");await page.waitForTimeout(100);assert.equal(await f("dose").inputValue(),"2 tablets");assert.equal(await f("frequency").inputValue(),"");
+ // Lists match eNavvi's wording and order; the order keeps plain wording.
+ assert.deepEqual((await pick("route").locator("option").allTextContents()).slice(1,-1),["Oral","Sublingual","Buccal","Rectal","Intravenous","Intramuscular","Subcutaneous","Nasal","Inhalation","Vaginal","Transdermal","Topical","Ophthalmic","Otic","Dental","Intradermal","Transmucosal"]);
+ await pick("route").selectOption({label:"Subcutaneous"});assert.equal(await f("route").inputValue(),"subcutaneously");assert.equal(await f("method").inputValue(),"Inject");
+ await pick("route").selectOption({label:"Oral"});assert.equal(await f("route").inputValue(),"by mouth");assert.equal(await f("method").inputValue(),"Take");
+ await pick("frequency").selectOption({label:"3× daily (TID)"});await form.getByLabel("Additional sig instructions").fill("with meals");assert.equal(await f("frequency").inputValue(),"three times daily with meals");
+ await form.getByText("Patient directions: Take 2 tablets by mouth three times daily with meals").waitFor();
+ // Tablets are counted only while the clinician hasn't typed a quantity.
+ await form.getByLabel("Additional sig instructions").fill("");await form.getByRole("button",{name:"30 days",exact:true}).click();assert.deepEqual([await f("daysSupply").inputValue(),await f("quantity").inputValue()],["30","180 tablets"]);
+ await pick("frequency").selectOption("other");await f("frequency").fill("");await f("frequency").click();await form.locator(".erx-option",{hasText:"every morning with food"}).click();await pick("frequency").selectOption("other");await f("frequency").click();await form.getByRole("option",{name:"for 14 days"}).click();
+ assert.equal(await f("frequency").inputValue(),"every morning with food for 14 days");await pick("frequency").selectOption("other");await f("frequency").fill("my own directions");assert.equal(await f("frequency").inputValue(),"my own directions");
  if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+"-rx.png"});
  await page.evaluate(()=>{close();stockDetail("itm")});await page.getByRole("button",{name:"Set up instructions"}).click();const setup=page.locator('form[data-form="stockinstructions"]');
  for(const [i,v] of [["1 tablet","by mouth","once daily","30"],["1 tablet","by mouth","twice daily",""]].entries()){for(const [k,x] of ["dose","route","frequency","quantity"].map((k,j)=>[k,v[j]]))await setup.locator('[name="'+k+"_"+i+'"]').fill(x)}

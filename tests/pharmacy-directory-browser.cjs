@@ -23,7 +23,7 @@ const api=async(path,body,token=auth,expected=200)=>{const r=await fetch(base+pa
  assert.equal(await form.locator('[name="savePreferredPharmacy"]').isChecked(),false);
  await form.getByRole("button",{name:"Add to clinic favorites"}).click();await form.getByRole("button",{name:"Remove from clinic favorites"}).waitFor();
  assert.equal((await api("/api/session")).db.clinics[0].pharmacyFavorites[0].npi,rows[1].npi);
- const vals={name:"Fictional medication",strength:"10 mg",dose:"10 mg",route:"Oral",frequency:"Daily",quantity:"30 tablets",indication:"Fictional test",provider:"Fictional Provider"};
+ const vals={name:"Fictional medication",strength:"10 mg",dose:"10 mg",route:"Oral",frequency:"Daily",daysSupply:"30",quantity:"30 tablets",indication:"Fictional test",provider:"Fictional Provider"};
  await page.evaluate(vals=>{const f=document.querySelector('form[data-form="rxorder"]');for(const [k,v] of Object.entries(vals)){const e=f.elements[k];if(e.tagName==="SELECT"){const o=new Option(v,v);e.add(o);e.value=v}else e.value=v}saveRx(Object.fromEntries(new FormData(f)))},vals);
  await page.evaluate(()=>EdgeSync.flushConfirmed());
  let state=(await api("/api/session")).db,order=state.rxOrders.find(r=>r.patient===patient.id);assert.ok(order);assert.match(order.pharmacy,/#102/);assert.equal(order.pharmacyDirectory.npi,rows[1].npi);assert.equal((await getPatient()).preferredPharmacy.npi,rows[0].npi);

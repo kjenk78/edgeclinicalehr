@@ -23,3 +23,12 @@
 .rxq-side{display:grid;gap:8px;align-content:start;min-width:190px}
 .rxq-copy{margin:8px 0}.rxq-copy summary{cursor:pointer;padding:6px 0}
 .rxq-result{border:1px solid var(--line,#d5e0e7);border-radius:10px;padding:8px 14px 14px;margin:0 0 10px;min-width:0}
+.erx-wrap[hidden],.erx-extra[hidden]{display:none}
+.erx-select{width:100%}.erx-select+.erx-wrap,.erx-extra{margin-top:8px}
+.erx-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.erx-quick button{min-height:36px;padding:0 12px;font-weight:400;border:1px solid var(--line,#cfd9e0);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit;cursor:pointer}
+.erx-quick button:hover{background:#edf5fb}
+.erx-source:empty,.erx-preview:empty{display:none}
+.erx-source,.erx-preview,form[data-form="rxorder"] .check.span{grid-column:1/-1}
+.erx-source{font-size:13px;color:var(--muted,#526576)}
+.erx-preview{padding:10px 12px;border-radius:8px;background:#edf5fb;color:#21455c;font-size:14px;overflow-wrap:anywhere}

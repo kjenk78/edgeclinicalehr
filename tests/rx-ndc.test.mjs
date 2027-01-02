@@ -39,3 +39,8 @@ test("prefill item keeps directions intact and omits uncertain quantities",()=>{
   assert.equal(prefillItem({...r,frequency:"Take 1 tablet daily"},code).rx.directions,"Take 1 tablet daily");
   for(const x of [prefillItem(r,{ndc:"1",solid:false}),prefillItem({...r,quantity:"1/2"},code),prefillItem({...r,quantity:"thirty"},code)])assert.equal("quantity" in x.rx,false);
 });
+test("method leads the directions sent to eNavvi, without repeating a verb",()=>{
+  const d=r=>prefillItem(r,{ndc:"1"}).rx.directions,base={method:"Take",dose:"1 capsule",route:"by mouth",frequency:"three times daily"};
+  assert.equal(d(base),"Take 1 capsule by mouth three times daily");assert.equal(d({...base,method:""}),"1 capsule by mouth three times daily");
+  assert.equal(d({...base,frequency:"Take 1 capsule at night"}),"Take 1 capsule at night");assert.equal(d({...base,dose:"Take 2 capsules"}),"Take 2 capsules by mouth three times daily");
+});

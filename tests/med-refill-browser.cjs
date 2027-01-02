@@ -30,7 +30,7 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
  assert.deepEqual([await v("name"),await v("strength"),await v("dose"),await v("route"),await v("frequency"),await v("quantity"),await v("refills"),await v("pharmacy"),await v("provider"),await v("indication")],[name,strength,"1 tablet","by mouth","twice daily","60 tablets","0",pharmLabel,"Ada Prescriber","Fictional (Z00.0)"]);
  assert.equal(JSON.parse(await v("pharmacyDirectory")).npi,pharm.npi);
  if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+"-refill.png"});
- await form.locator('[name="frequency"]').fill("once daily");await form.getByRole("button",{name:"Save draft"}).click();
+ await form.locator('select[data-erx="frequency"]').selectOption({label:"Once daily (QD)"});await form.locator('[name="daysSupply"]').fill("60");await form.getByRole("button",{name:"Save draft"}).click();
  await page.getByRole("button",{name:"Prescribe in eNavvi"}).click();await page.getByRole("button",{name:"Yes, update and continue"}).waitFor();
  if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+"-prompt.png"});
  await page.getByRole("button",{name:"Yes, update and continue"}).click();const rec=page.locator('form[data-form="enavvirecord"]');await rec.waitFor();
@@ -43,7 +43,7 @@ const api=async(path,body)=>{const r=await fetch(base+path,{method:body===undefi
  const draft=async(id,n)=>{await page.evaluate(([id,n,strength])=>{db.rxOrders.push({id,clinic:clinicId,patient:"rf",encounter:"",name:n,strength,dose:"1 tablet",route:"by mouth",frequency:"at bedtime",quantity:"30",refills:0,indication:"Test",pharmacy:"Manual",provider:"Ada Prescriber",date:today(),status:"Draft",createdAt:new Date().toISOString(),events:[]});save();enavviModal(id)},[id,n,strength])};
  await draft("n1","newdrugone 10 MG Oral Tablet");await page.getByRole("button",{name:"No, continue to eNavvi"}).click();await rec.waitFor();assert.equal((await state()).patients.find(x=>x.id==="rf").medications.length,2);
  await draft("n2","newdrugtwo 10 MG Oral Tablet");await page.getByRole("button",{name:"Yes, add and continue"}).click();await rec.waitFor();p=(await state()).patients.find(x=>x.id==="rf");assert.equal(p.medications.length,3);assert.equal(p.erxChoices.length,3);
- await page.evaluate(()=>{close();rxForm("rf","n2")});await form.waitFor();await form.locator('[name="dose"]').fill("2 tablets");await form.getByRole("button",{name:"Save draft"}).click();await page.evaluate(()=>EdgeSync.flushConfirmed());
+ await page.evaluate(()=>{close();rxForm("rf","n2")});await form.waitFor();await form.locator('[name="dose"]').fill("2 tablets");await form.locator('[name="daysSupply"]').fill("30");await form.getByRole("button",{name:"Save draft"}).click();await page.evaluate(()=>EdgeSync.flushConfirmed());
  p=(await state()).patients.find(x=>x.id==="rf");assert.equal(p.medications.length,3);assert.equal(p.medications[2].dose,"2 tablets");
  await page.evaluate(()=>enavviModal("n2"));await rec.waitFor();assert.equal(await page.getByRole("button",{name:"Yes, add and continue"}).count(),0);
  // Starting a visit shows Refill in the chart panel beside the note.
