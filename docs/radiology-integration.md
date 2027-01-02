@@ -40,7 +40,7 @@ commitments during onboarding.
   clinics, arbitrary endpoints, additional fields and nonadmins, including
   subadministrators. Saves use versioned preconditions and atomic audit
   writes. Switching vendors clears prior identifiers and requires saving
-  the new vendor disabled first. Reopening restores the chosen clinic's setup.
+  the new vendor disabled first. Reopening restores the chosen clinic's setup. Confirmed test-clinic removal clears its setup and onboarding audit only, while preserving the other clinics.
 - Secret references identify the clinic/provider scope only. No credentials
   or endpoint configuration can be entered through this UI. Future credentials
   must be provisioned separately in Google Secret Manager with least-privilege

@@ -6,6 +6,9 @@ on:
       - 'dist/edge-radiology.js'
       - 'dist/workspace.html'
       - 'server.mjs'
+      - 'lib/record-removal.mjs'
+      - 'tests/record-removal.test.mjs'
+      - 'tests/medication-rate-names-and-stock-adjust.test.mjs'
       - 'tests/radiology-*'
       - 'docs/radiology-integration.md'
       - '.github/workflows/radiology-integration-tests.yml'
@@ -30,7 +33,7 @@ jobs:
         run: |
           node --check server.mjs
           node --check dist/edge-radiology.js
-          node --test tests/radiology-interface.test.mjs tests/radiology-setup-http.test.mjs tests/labcorp-interface.test.mjs
+          node --test tests/radiology-interface.test.mjs tests/radiology-setup-http.test.mjs tests/labcorp-interface.test.mjs tests/record-removal.test.mjs tests/medication-rate-names-and-stock-adjust.test.mjs
       - name: Install test Chromium
         run: |
           npm install --no-save --no-package-lock --ignore-scripts playwright@1.51.1
