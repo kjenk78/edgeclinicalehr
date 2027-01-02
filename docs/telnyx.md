@@ -5,6 +5,15 @@ One dedicated US number and messaging profile per configured clinic in this rele
 
 For a clinic already using SignalWire, leave TELNYX_CLINIC_ID unset. Set TELNYX_STAFF_CLINIC_ID to its setup ID instead, with TELNYX_MODE=pilot, TELNYX_LIVE_APPROVED=false and the same key, profile, sender, public key and staff destination as below. Never set both clinic selectors. Only the administrator test action uses Telnyx. Normal messages retain the primary provider. The staff recipient must be dedicated to testing. Replies from that phone share clinic suppression rules, including holds on the primary route. Other inbound numbers are rejected. Use a dedicated, unpublished test sender. Remove the staff selector to end the trial.
 
+## One EdgeClinical EHR number (staff codes and patient texts)
+
+Set TELNYX_BRAND to exactly `EdgeClinical EHR` to match the registered brand. In live mode:
+
+- Patient texts start "EdgeClinical EHR for <clinic>:". They go only to patients whose chart says they agreed to texts from EdgeClinical EHR (`smsConsentFrom`). Online registration, online booking, the MedWoRx consent form (v1.5) and the patient details form record it. Permission given only to the clinic does not count.
+- TELNYX_STAFF_CODES=true sends sign-in and password reset codes for every clinic from this number. Leave it unset until the campaign covers them. To go back, remove it.
+
+Password reset codes go only to people who set up texted codes after the consent box named password reset. They get the emailed link, then a texted code (or a recovery code). Everyone else keeps the emailed link alone. Anyone can still ask Identity Platform directly for its standard reset email; two-step sign-in still protects the account after such a reset.
+
 ## Exclusive routing for isolated clinics
 
 1. Deploy the branch to staging first. Configure Standard webhooks for the staging origin plus /api/sms/telnyx/webhook. After production deployment use https://edgeclinicalehr.com/api/sms/telnyx/webhook (POST JSON, inbound and delivery). No failover or MM7. Enable US destinations only. Assign the verified sender to the profile. Configure carrier STOP, START and HELP responses. START requires manual EHR consent review. Replies are not automatic appointment confirmations.

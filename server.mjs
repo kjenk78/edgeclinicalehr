@@ -23,7 +23,7 @@ import { mockClassFetch } from "./lib/medication-history-checks.mjs";
 import { enavviApi, receiveWebhook } from "./lib/enavvi.mjs";
 import { payApi, publicPayApi, receiveStripe, visitPayment, assertVisitPaid, payClinics, runPayReminders } from "./lib/patient-payments.mjs";
 import { readFileSync, existsSync } from "node:fs";
-import { publicLimit, telehealthLink, checkVisitLink, insuranceCardViaVisit, vitalsViaVisit, session, loadDb, saveRecords, setDefaultClinic, setHighContrast, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
+import { publicLimit, telehealthLink, checkVisitLink, insuranceCardViaVisit, vitalsViaVisit, session, loadDb, saveRecords, setDefaultClinic, setHighContrast, setClinicStatus, deletePatient, invite, activateOwner, passwordReset, resetLink, billingUsage, billingSettingsSave, signForm, notifySignRequests, notifyScreeningAssignment, openQuestionnaireLink, submitQuestionnaireLink, createSignLink, openSignLink, signViaLink, publicLoginInfo, intakeViaLink, photoIdViaLink, startPacket, runPacketReminders, HttpError, exchangeSetupLink, wlFollowup, smsStatus, smsTest, smsInbox, smsReview, smsAdministrativeText, smsFollowupLink, runSmsReminders, followupViaLink, publicRegister, publicBookInfo, publicBook , runTelehealthReminders} from "./lib/api.mjs";
 import { isMock } from "./lib/identity.mjs";
 import { telnyxCallback, signalwireInbound, signalwireDelivery } from "./lib/sms.mjs";
 import { reviewRequest } from "./lib/trust-request.mjs";
@@ -236,6 +236,7 @@ async function handleApi(req, path) {
   if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock, workforceMfaEnrollment: process.env.EDGE_WORKFORCE_MFA_ENROLLMENT==="true", workforceMfaRequired:process.env.EDGE_REQUIRE_WORKFORCE_MFA==="true" };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
   if (path === "/api/password-reset" && req.method === "POST") return passwordReset(await readBody(req, 4096));
+  if (path === "/api/reset-link" && req.method === "POST") return resetLink(await readBody(req, 4096), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   if (path === "/api/setup-link" && req.method === "POST") return exchangeSetupLink(await readBody(req, 4096), String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim());
   const clientIp = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
   if (path === "/api/public-screening/open" && req.method === "POST") return openQuestionnaireLink(await readBody(req,4096),clientIp);
