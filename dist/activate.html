@@ -30,6 +30,15 @@
       <p class="pw-rules">At least 12 characters. A short phrase you'll remember works well.</p>
       <button type="submit" class="button primary large full" id="set-btn">Set password and sign in</button>
     </form>
+    <form id="code-form" hidden novalidate>
+      <button type="button" class="button primary large full" id="send-code">Text me a code</button>
+      <div id="code-entry" hidden>
+        <label class="login-label" for="reset-code">Code</label>
+        <input id="reset-code" autocomplete="one-time-code" maxlength="16">
+        <button type="submit" class="button primary large full" id="check-code" style="margin-top:14px">Continue</button>
+      </div>
+      <p class="pw-rules" style="margin-top:14px">Don't have that phone? Use one of your recovery codes, or ask your administrator. <button type="button" id="have-code" style="background:none;border:0;padding:0;color:#0a6aa1;text-decoration:underline;font:inherit;cursor:pointer">Enter a recovery code</button></p>
+    </form>
     <p class="msg" id="msg" role="status"></p>
   </div>
 </main>
@@ -57,6 +66,27 @@
       if (!r.ok || !j.oobCode) { intro.textContent = j.error || j.message || "This setup link couldn't be opened. Try again in a moment."; return; }
       code = j.oobCode;
     } catch { intro.textContent = "This setup link couldn't be opened. Check your connection and try again."; return; }
+  }
+  const resetToken = q.get("reset") || "";
+  if (!code && reset && resetToken) {
+    const ask = async (body = {}) => {
+      const r = await fetch("/api/reset-link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: resetToken, ...body }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error || j.message || "Something went wrong. Try again in a moment."), { status: r.status });
+      return j;
+    };
+    const codeForm = document.getElementById("code-form"), entry = document.getElementById("code-entry"), box = document.getElementById("reset-code"), send = document.getElementById("send-code"), check = document.getElementById("check-code");
+    const open = () => { entry.hidden = false; box.focus(); };
+    try { intro.textContent = "First, confirm it's you. We'll text a code to the number ending in " + (await ask()).phone.slice(-4) + "."; }
+    catch (e) { if (e.status === 410) expired(); else intro.textContent = e.message; return; }
+    codeForm.hidden = false;
+    code = await new Promise(done => {
+      const problem = e => { if (e.status === 410) { codeForm.hidden = true; show(""); expired(); } else show(e.message, true); };
+      document.getElementById("have-code").onclick = open;
+      send.onclick = async () => { send.disabled = true; show("Sending\u2026"); try { await ask({ action: "send" }); show("Code sent. It expires in 10 minutes."); send.textContent = "Send a new code"; open(); } catch (e) { problem(e); } send.disabled = false; };
+      codeForm.addEventListener("submit", async ev => { ev.preventDefault(); if (!box.value.trim()) return show("Enter the code.", true); check.disabled = true; show("Checking\u2026"); try { done((await ask({ action: "verify", code: box.value })).oobCode); } catch (e) { problem(e); } check.disabled = false; });
+    });
+    codeForm.hidden = true; show("");
   }
   if (!code) { intro.textContent = "This page needs the link from your email."; return; }
   let email = "";
