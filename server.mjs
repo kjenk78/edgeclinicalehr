@@ -226,6 +226,12 @@ function automaticTelehealthOptions(){
   const config=pilotConfig(process.env,videoSdkAvailable&&!isMock);
   return {videoAvailable:(clinic,patient)=>clinicVideoAvailability(config,clinic,patient)};
 }
+const automationListSeen=new Map();
+function automationListLogged(me,clinic,r){
+  if(!r.runs?.length&&!r.waitlist?.length&&!r.history?.length)return false;
+  const key=me.uid+"|"+clinic,now=Date.now();if(now-(automationListSeen.get(key)||0)<3600e3)return false;
+  if(automationListSeen.size>5000)automationListSeen.clear();automationListSeen.set(key,now);return true;
+}
 async function handleApi(req, path) {
   if (path === "/api/config" && req.method === "GET") return { apiKey: process.env.WEB_API_KEY || "", mock: isMock, workforceMfaEnrollment: process.env.EDGE_WORKFORCE_MFA_ENROLLMENT==="true", workforceMfaRequired:process.env.EDGE_REQUIRE_WORKFORCE_MFA==="true" };
   if (path === "/api/owner-activation" && req.method === "POST") return activateOwner();
@@ -368,7 +374,8 @@ async function handleApi(req, path) {
   if (path.startsWith("/api/clinic-automations/") && ["GET","POST"].includes(req.method)) {
     const action=path.slice("/api/clinic-automations/".length),q=new URL(req.url,"http://x").searchParams,b=req.method==="POST"?await readBody(req,8192):null;
     const result=await automationApi(me,req.method,action,q,b,Date.now(),clinicAutomationDeps());
-    if(req.method==="GET")await recordDisclosure(me,"clinic-automation-"+action,{clinic:q.get("clinic"),patient:result.patient||"",target:result.id||"",counts:{runs:result.runs?.length||0,waitlist:result.waitlist?.length||result.candidates?.length||0}});
+    // Open screens re-check this list every 30 seconds: log it once an hour, and only when it holds patient items.
+    if(req.method==="GET"){if(action!=="list"||automationListLogged(me,q.get("clinic"),result))await recordDisclosure(me,"clinic-automation-"+action,{clinic:q.get("clinic"),patient:result.patient||"",target:result.id||"",counts:{runs:result.runs?.length||0,waitlist:result.waitlist?.length||result.candidates?.length||0}});}
     else await recordDisclosure(me,"clinic-automation-"+action,{clinic:b.clinic,target:b.id||"",counts:{}});
     return result;
   }
