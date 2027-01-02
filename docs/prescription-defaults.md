@@ -3,9 +3,11 @@
 All values are starting points and stay editable.
 
 - **Ordering provider:** visit clinician, signed-in clinician, today's only appointment provider, the patient's last signed prescriber, or the clinic's only provider, in that order.
-- **Dose:** the dose used on more than half of this clinic's signed orders for the same product and strength (at least two orders). Otherwise "1 tablet" or "1 capsule" for a solid oral product. Liquids and injections are left blank. No published dosing reference is used.
-- **Route:** common routes, or free text.
-- **Frequency:** remembered from this clinic's saved orders and dispenses, plus common frequencies and durations. Nothing extra is stored.
+- **Starting directions (new prescriptions):** picking a drug and strength fills method, dose, route, frequency, days supply and quantity from, in order, (1) the newest signed or sent order marked **Use these directions as the clinic's standard**, or (2) directions used on more than half of this clinic's signed orders for the same product and strength (at least two). Otherwise only the product form is used: "1 tablet" or "1 capsule", plus the route named in the product. Injections get no route. Frequency and days supply are never guessed, and no published dosing reference is used. Refills stay at 0. Refills, edits and medication-list entries keep their own directions. A field the clinician changes is never filled again; changing the drug takes back untouched values.
+- **Route and frequency:** the same choices, in the same order, as eNavvi's prescribing page (checked January 2, 2027). The order saves plain wording ("by mouth", "three times daily") because it prints on labels and is sent as the directions. Extra words go in **Additional sig instructions**. Directions that don't fit a choice stay exactly as typed under **Other**.
+- **Method:** the verb that starts the directions. eNavvi's own Method list has not been compared item by item.
+- **Days supply:** required, 1 to 365, with 30, 60 and 90 day buttons. For tablets and capsules on a plain daily or weekly schedule the quantity is worked out from it until the clinician types one. It is not passed to eNavvi, because eNavvi has not confirmed a field for it; the hand-off panel lists it to check.
+- **Stock orders and inventory instructions:** unchanged, with common routes and remembered frequencies as free text.
 - **Inventory instructions:** set per stock item (`rxInstructions`, up to 8, one optional default). With none set, the clinic dosing schedule is offered but never applied automatically. An existing order or visit plan always wins over the default.
 - **Indication:** diagnoses from the open visit, or else the chart (first four; the rest are in the list).
 
